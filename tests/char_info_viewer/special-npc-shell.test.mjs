@@ -52,7 +52,8 @@ test('立绘角色卡 exposes a reusable visual token contract without changing 
   assert.match(portraitPane, /\.illustrated-portrait-pane\s*\{[\s\S]*?background:\s*var\(--illustrated-portrait-pane-background\)/);
   assert.match(sheet, /\.illustrated-data-pane\s*\{[\s\S]*?background:\s*var\(--illustrated-data-pane-background\)/);
   assert.match(sheet, /\.import-action-menu\s*\{[\s\S]*?background:\s*var\(--illustrated-import-menu-background\)/);
-  assert.match(header, /\.illustrated-name\s*\{[\s\S]*?color:\s*var\(--illustrated-fg\)/);
+  assert.match(header, /\.illustrated-name\s*\{[\s\S]*?color:\s*var\(--illustrated-name-fg\)/);
+  assert.match(sheet, /--illustrated-name-fg:\s*var\(--illustrated-fg\)/);
   assert.match(navigation, /\.illustrated-tabs\s*\{[\s\S]*?background:\s*var\(--illustrated-nav-background\)/);
   assert.match(itemCard, /\.illustrated-list-item\s*\{[\s\S]*?background:\s*var\(--illustrated-surface-card\)/);
   assert.match(profilePanel, /\.illustrated-text-block\s*\{[\s\S]*?var\(--illustrated-text-block-background\)/);
@@ -152,19 +153,22 @@ test('立绘角色卡 手机首页将台词与资料直接叠在立绘渐变上�
   );
   assert.match(
     portraitPane,
-    /\.illustrated-shell\.is-special-npc\.is-overview-tab\s+#\{\$root\} \.illustrated-mobile-header-overlay\s*\{[\s\S]*?border:\s*0;[\s\S]*?background:\s*transparent;[\s\S]*?box-shadow:\s*none/,
+    /\.illustrated-shell\.is-special-npc\.is-overview-tab\s+#\{\$root\} \.illustrated-mobile-header-overlay\s*\{[\s\S]*?border:\s*var\(--illustrated-mobile-header-border\);[\s\S]*?background:\s*var\(--illustrated-mobile-header-background\);[\s\S]*?box-shadow:\s*var\(--illustrated-mobile-header-shadow\)/,
   );
+  assert.match(sheet, /--illustrated-mobile-header-border:\s*0;/);
+  assert.match(sheet, /--illustrated-mobile-header-background:\s*transparent;/);
+  assert.match(sheet, /--illustrated-mobile-header-shadow:\s*none;/);
   // 手机首页叠层已随立绘视觉一起迁入 PortraitPane，父级只保留跨组件覆盖。
   assert.match(portraitPane, /class="illustrated-mobile-overview-overlay"/);
   assert.match(portraitPane, /class="illustrated-mobile-entrance-quote"/);
   assert.match(portraitPane, /<component :is="headerModule" :vm="vm" compact \/>/);
   assert.match(
     sheet,
-    /:deep\(\.illustrated-mobile-header-overlay\s*\n\s*\.illustrated-name:not\(\.illustrated-name-measure\)\)\s*\{[\s\S]*?order:\s*1/,
+    /:deep\(\.illustrated-mobile-header-overlay\s+\.illustrated-name:not\(\.illustrated-name-measure\)\)\s*\{[\s\S]*?order:\s*1/,
   );
   assert.match(
     sheet,
-    /\.illustrated-shell\.is-special-npc\.is-overview-tab[\s\S]*?:deep\(\.illustrated-mobile-header-overlay\s*\n\s*\.illustrated-subtitle\),[\s\S]*?:deep\(\.illustrated-mobile-header-overlay\s*\n\s*\.illustrated-level-tier\)\s*\{[\s\S]*?display:\s*none/,
+    /\.illustrated-shell\.is-special-npc\.is-overview-tab[\s\S]*?:deep\(\.illustrated-mobile-header-overlay\s+\.illustrated-subtitle\),[\s\S]*?:deep\(\.illustrated-mobile-header-overlay\s+\.illustrated-level-tier\)\s*\{[\s\S]*?display:\s*none/,
   );
 });
 
@@ -221,7 +225,7 @@ test('立绘角色卡 手机登神页使用紧凑分隔行', async () => {
     readFile(shellPath, 'utf8'),
     readFile(defaultDivinityPath, 'utf8'),
   ]);
-  assert.match(sheet, /<IllustratedDefaultDivinityPanel[\s\S]*?:compact="specialNpc"/);
+  assert.match(sheet, /<component[\s\S]*?:is="divinityModule"[\s\S]*?:compact="specialNpc"/);
   assert.match(defaultDivinity, /'is-compact': compact/);
   assert.match(defaultDivinity, /v-if="!compact \|\| vm\.divinityGodTitle \|\| vm\.divinityKingdom" class="default-divinity-hero"/);
   assert.match(defaultDivinity, /<h3 v-if="vm\.divinityGodTitle \|\| !compact">\{\{ vm\.divinityGodTitle \|\| '登神长阶' \}\}<\/h3>/);

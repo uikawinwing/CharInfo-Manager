@@ -15,30 +15,45 @@ const profilePanel = await readFile(
   'utf8',
 );
 const divinityPanel = await readFile(
-  new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedDefaultDivinityPanel.vue', import.meta.url),
+  new URL(
+    '../../src/char_info_viewer/components/illustrated/default/IllustratedDefaultDivinityPanel.vue',
+    import.meta.url,
+  ),
   'utf8',
 );
 const characterPanel = await readFile(
   new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedCharacterPanel.vue', import.meta.url),
   'utf8',
 );
-const dxSheet = await readFile(
-  new URL('../../src/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue', import.meta.url),
-  'utf8',
-);
+const dxThemeStyles = (
+  await Promise.all(
+    ['iris', 'anastasia'].map(theme =>
+      readFile(
+        new URL(`../../src/char_info_viewer/components/illustrated/dx/themes/${theme}.css`, import.meta.url),
+        'utf8',
+      ),
+    ),
+  )
+).join('\n');
 
 function themeBlock(theme) {
   const marker = `.illustrated-v2-theme-${theme} .illustrated-wrapper {`;
-  const start = dxSheet.indexOf(marker);
+  const start = dxThemeStyles.indexOf(marker);
   assert.ok(start >= 0, `必须找到 ${theme} theme block`);
-  const end = dxSheet.indexOf('\n}', start);
+  const end = dxThemeStyles.indexOf('\n}', start);
   assert.ok(end > start, `必须找到 ${theme} theme block 结尾`);
-  return dxSheet.slice(start, end);
+  return dxThemeStyles.slice(start, end);
 }
 
 test('mobile compact skill / holding surfaces consume theme tokens instead of dark literals', () => {
-  assert.match(itemCard, /\.illustrated-list-item\.is-compact-skill\s*\{[\s\S]*?background:\s*var\(--illustrated-compact-skill-background\)/u);
-  assert.match(itemCard, /\.illustrated-list-item\.is-compact-holding\s*\{[\s\S]*?background:\s*var\(--illustrated-compact-holding-background\)/u);
+  assert.match(
+    itemCard,
+    /\.illustrated-list-item\.is-compact-skill\s*\{[\s\S]*?background:\s*var\(--illustrated-compact-skill-background\)/u,
+  );
+  assert.match(
+    itemCard,
+    /\.illustrated-list-item\.is-compact-holding\s*\{[\s\S]*?background:\s*var\(--illustrated-compact-holding-background\)/u,
+  );
   assert.match(itemCard, /border-bottom-color:\s*var\(--illustrated-compact-mobile-divider-color\)/u);
   assert.doesNotMatch(itemCard, /rgba\(4, 7, 11, 0\.(?:5|48|26|24)\)/u);
 });
@@ -73,14 +88,17 @@ test('Iris and Anastasia provide light compact-surface assignments', () => {
     const block = themeBlock(theme);
     assert.match(block, /--illustrated-compact-skill-background:\s*var\(--illustrated-compact-row-background\)/u);
     assert.match(block, /--illustrated-compact-holding-background:\s*var\(--illustrated-compact-row-background\)/u);
-    assert.match(block, /--illustrated-compact-tag-background:\s*(?:#ffffff|#f8fbfd)/u);
+    assert.match(block, /--illustrated-compact-tag-background:\s*linear-gradient\(180deg, #ffffff/u);
     assert.match(block, /--illustrated-radar-card-background:\s*rgba\(255, 255, 255,/u);
     assert.match(block, /--illustrated-divinity-body-fg:\s*#[0-9a-fA-F]{6}/u);
   }
 });
 
 test('default dark renderer keeps explicit fallback values for the same semantic tokens', () => {
-  assert.match(defaultSheet, /--illustrated-compact-skill-background:\s*linear-gradient\(90deg, rgba\(4, 7, 11, 0\.5\)/u);
+  assert.match(
+    defaultSheet,
+    /--illustrated-compact-skill-background:\s*linear-gradient\(90deg, rgba\(4, 7, 11, 0\.5\)/u,
+  );
   assert.match(defaultSheet, /--illustrated-compact-tag-background:\s*rgba\(3, 5, 8, 0\.32\)/u);
   assert.match(defaultSheet, /--illustrated-radar-card-background:\s*rgba\(0, 0, 0, 0\.1\)/u);
 });

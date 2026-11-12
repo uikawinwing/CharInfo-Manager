@@ -127,16 +127,16 @@ const sections = computed(() => buildDivinitySections(props.vm));
 .default-divinity-card strong {
   color: var(--illustrated-divinity-fg);
   font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
-  font-size: calc(18px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(19px + var(--ci-font-size-adjust, 0px));
   letter-spacing: 0.04em;
 }
 
 .default-divinity-card p {
   margin: 0;
   color: var(--illustrated-divinity-body-fg);
-  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(15px + var(--ci-font-size-adjust, 0px));
   font-weight: 600;
-  line-height: 1.72;
+  line-height: 1.76;
   white-space: pre-line;
 }
 
@@ -209,13 +209,13 @@ const sections = computed(() => buildDivinitySections(props.vm));
   }
 
   .illustrated-default-divinity.is-compact .default-divinity-card strong {
-    font-size: calc(14px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(19px + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-default-divinity.is-compact .default-divinity-card p {
-    font-size: calc(11px + var(--ci-font-size-adjust, 0px)) !important;
+    font-size: calc(13.5px + var(--ci-font-size-adjust, 0px));
     font-weight: 500;
-    line-height: 1.6 !important;
+    line-height: 1.72;
   }
 
   .illustrated-default-divinity.is-compact .default-divinity-card-details {

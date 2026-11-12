@@ -148,7 +148,8 @@ const radarValuePoints = computed(() =>
 
 .illustrated-radar-label {
   fill: var(--illustrated-fg, #e8edf3);
-  font-size: calc(11px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(12.5px + var(--ci-font-size-adjust, 0px));
+  font-weight: 700;
   text-anchor: middle;
 }
 
@@ -174,7 +175,7 @@ const radarValuePoints = computed(() =>
 .illustrated-panel-resources span {
   display: block;
   color: var(--illustrated-race-accent);
-  font-size: calc(11px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -183,7 +184,7 @@ const radarValuePoints = computed(() =>
   display: block;
   margin-top: 6px;
   font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
-  font-size: calc(20px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(22px + var(--ci-font-size-adjust, 0px));
 }
 
 .illustrated-panel-statuses {

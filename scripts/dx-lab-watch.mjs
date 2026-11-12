@@ -14,6 +14,7 @@ const { watch } = await import(pathToFileURL(path.join(toolchainRoot, 'node_modu
 
 const inputs = [
   path.join(projectRoot, 'src'),
+  path.join(scriptDir, 'dx-lab-assets.mts'),
   path.join(scriptDir, 'dx-lab-build.mjs'),
   path.join(scriptDir, 'dx-lab-format.mjs'),
   path.join(scriptDir, 'dx-lab.webpack.config.mjs'),

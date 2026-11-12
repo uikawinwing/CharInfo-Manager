@@ -116,7 +116,7 @@ const emit = defineEmits<{
   min-width: var(--flag-width);
   max-width: var(--flag-width);
   min-height: var(--flag-min-height);
-  padding: 15px 5px 36px;
+  padding: var(--illustrated-attribute-padding-top, 15px) 5px 36px;
   border: var(--illustrated-attribute-border);
   border-top: var(--illustrated-attribute-border-top);
   /* 显式声明下边框色：default 下与 border 简写算出的值相同（严格等价），
@@ -146,23 +146,26 @@ const emit = defineEmits<{
 }
 
 .illustrated-attribute:hover {
-  background: rgba(var(--illustrated-race-accent-rgb), 0.1);
+  background: var(--illustrated-attribute-hover-background);
   border-color: rgba(var(--illustrated-race-accent-rgb), 0.4);
-  box-shadow: 0 5px 20px rgba(var(--illustrated-race-accent-rgb), 0.15);
-  transform: translateY(-3px);
+  box-shadow: var(--illustrated-attribute-hover-shadow);
+  transform: var(--illustrated-attribute-hover-transform);
 }
 
 .illustrated-attribute-name {
   margin-bottom: 6px;
-  font-size: calc(1rem + var(--ci-font-size-adjust, 0px));
+  color: var(--illustrated-attribute-name-fg);
+  font-family: var(--illustrated-attribute-name-font-family);
+  font-size: calc(var(--illustrated-attribute-name-font-size, 1rem) + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
   line-height: 1.05;
+  letter-spacing: var(--illustrated-attribute-name-letter-spacing);
 }
 
 .illustrated-attribute-total {
   color: var(--illustrated-attribute-total-fg);
   font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
-  font-size: calc(2rem + var(--ci-font-size-adjust, 0px));
+  font-size: calc(var(--illustrated-attribute-total-font-size, 2rem) + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
   line-height: 1;
   text-shadow: var(--illustrated-attribute-value-shadow);
@@ -385,7 +388,7 @@ const emit = defineEmits<{
 
   .illustrated-overview.overview-density-compact .illustrated-attribute {
     min-height: 136px;
-    padding: 12px 5px 36px;
+    padding: var(--illustrated-attribute-padding-top, 12px) 5px 36px;
   }
 
   .illustrated-overview.overview-density-compact .illustrated-resources {
@@ -423,16 +426,16 @@ const emit = defineEmits<{
 
   .illustrated-overview.overview-density-dense .illustrated-attribute {
     min-height: 116px;
-    padding: 10px 4px 30px;
+    padding: var(--illustrated-attribute-padding-top, 10px) 4px 30px;
   }
 
   .illustrated-overview.overview-density-dense .illustrated-attribute-name {
     margin-bottom: 3px;
-    font-size: calc(0.9rem + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-attribute-name-font-size, 0.9rem) + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-overview.overview-density-dense .illustrated-attribute-total {
-    font-size: calc(1.75rem + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-attribute-total-font-size, 1.75rem) + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-overview.overview-density-dense .illustrated-resources {
@@ -511,6 +514,16 @@ const emit = defineEmits<{
   .illustrated-entrance-quote-tail {
     width: min(34%, 112px);
     margin-top: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .illustrated-attribute {
+    transition: none;
+  }
+
+  .illustrated-attribute:hover {
+    transform: none;
   }
 }
 </style>

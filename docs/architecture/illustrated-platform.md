@@ -9,7 +9,7 @@
 
 ## 1. 当前状态
 
-Phase 0–5 已完成。默认 renderer 已从「单文件壳 + 大半 CSS」拆成 `core/` 行为层与 `default/` 视觉层，旧文件名只保留兼容 wrapper，五个可替换模块已有 fallback seam。
+Phase 0–5 已完成。默认 renderer 已从「单文件壳 + 大半 CSS」拆成 `core/` 行为层与 `default/` 视觉层，旧文件名只保留兼容 wrapper。原五个可替换模块已有 fallback seam；Venus 接入后增加了独立的登神模块边界。
 
 ### 当前 ownership 事实
 
@@ -171,7 +171,15 @@ Phase 4 之后，sheet 里已不再有 domain-detail markup：故事与完整台
 
 ### 3.4 dx
 
-DX 专属实现。DX 分支尚未合入，本层当前为空。
+DX 专属实现。当前源码的归属为：
+
+- `dx/IllustratedV2Sheet.vue` 组合默认 renderer 与当前主题的装饰，不复制 controller。
+- `dx/themes/` 只设置主题 token；共享字号、间距与导航排版由 `default/` 对应组件拥有。
+- DX 装饰组件拥有各自的 SVG、气泡、光点与动画，不把实验 CSS 覆盖链留在 Lab 导出模板中。
+
+默认 renderer 在根节点输出只读状态标记：`data-illustrated-tab` 是当前分页，
+`data-illustrated-force-mobile` 仅在强制移动布局时存在。DX 装饰通过这些标记与容器查询调整显隐，
+不依赖默认 renderer 的私有 class，也不复制分页状态。主题与装饰的动画遵守减少动态效果偏好。
 
 
 ---
@@ -198,9 +206,13 @@ overview?    IllustratedOverviewPanel
 portrait?    IllustratedPortraitPane
 itemCard?    IllustratedItemCard
 navigation?  IllustratedTabNav
+divinity?    IllustratedDefaultDivinityPanel
 ```
 
-五项**全部可选**，逐项独立回落。`IllustratedDefaultSheet.vue` 用五个 `computed` 逐项解析（`props.overrides?.x ?? Default`），模板用 `<component :is>` 绑定。
+六项**全部可选**，逐项独立回落。`IllustratedDefaultSheet.vue` 用 `computed` 逐项解析（`props.overrides?.x ?? Default`），模板用 `<component :is>` 绑定。
+
+`divinity` 为 Venus 的完整幕帘剧场提供整块替换边界，接收现有 `vm` 与 `compact`。
+只有 Venus 显式使用该模块；其他主题继续回落到默认登神面板。模块复用 `buildDivinitySections`，不恢复旧角色注册、自动注入或独立数据解析路径。
 
 不提供 registry、plugin loader、slot、JSON layout DSL、动态发现、创作者配置项。需要时用显式 import + props 表达。
 
@@ -268,8 +280,9 @@ DefaultSheet ──:item-card-module▶  CharacterPanel
 | `portrait` | `vm`, `portrait`, `isOverviewTab`, `forceMobileLayout` | `fallbackToDefault`, `openEntranceQuote(event)` | `captureCurrentFrame()` |
 | `itemCard` | `item`, `showCost?`, `variant?` | — | — |
 | `navigation` | `tabs`, `activeTab`, `savePhase`, `showImportAction`, `forceMobileLayout?`, `sideRail?` | `setTab(tab)`, `toggleImportMenu` | — |
+| `divinity` | `vm`, `compact?` | — | — |
 
-当前阶段刻意保持 `Component`，不做 Vue generic 化——五个模块共用一个槽位类型已经够用，等真的出现类型冲突再拆。
+当前阶段刻意保持 `Component`，不做 Vue generic 化——这些模块共用一个槽位类型已经够用，等真的出现类型冲突再拆。
 
 ---
 

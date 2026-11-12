@@ -66,9 +66,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 
-import IllustratedV2Sheet from '@/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue';
+import IllustratedV2Sheet, {
+  type IllustratedV2Theme,
+} from '@/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue';
 import { dxLabFixtures, dxLabThemes } from './fixtures';
 import {
   ATTRIBUTE_KEYS,
@@ -78,6 +80,10 @@ import {
 } from '@/char_info_viewer/services/attributeWarning';
 import { buildCharacterViewModel, pickField } from '@/char_info_viewer/services/characterViewModel';
 import { resolveCharacterVisualPreview } from '@/char_info_viewer/services/themeService';
+import {
+  REMOTE_GALLERY_REVALIDATE_MS,
+  resolveRemoteGalleryConfig,
+} from '@/char_info_viewer/services/remoteGalleryService';
 import type { AttributeView } from '@/char_info_viewer/components/illustrated/types';
 
 type ViewportId = 'desktop' | 'narrow' | 'mobile';
@@ -109,7 +115,7 @@ function attributeLabel(key: string): string {
   }
 }
 
-const theme = ref<'default' | 'iris' | 'anastasia'>('iris');
+const theme = ref<IllustratedV2Theme>('iris');
 const viewport = ref<ViewportId>('desktop');
 const fixtureId = ref('iris-full');
 const fallbackActive = ref(false);
@@ -124,13 +130,13 @@ const viewportSize = computed(() => VIEWPORTS.find(v => v.id === viewport.value)
 /**
  * 主题按钮默认切到该主题自己的 canonical fixture。
  *
- * Fixture 控件仍保持独立，方便之后刻意做跨主题压力测试；但用户直接点 Iris /
- * Anastasia 时，不应该继续拿另一名角色的资料来“换皮”。
+ * Fixture 控件仍保持独立，方便跨主题预览；主题按钮先选中该角色的完整资料。
  */
-function selectTheme(nextTheme: 'default' | 'iris' | 'anastasia'): void {
+function selectTheme(nextTheme: IllustratedV2Theme): void {
   theme.value = nextTheme;
   if (nextTheme === 'iris') fixtureId.value = 'iris-full';
   if (nextTheme === 'anastasia') fixtureId.value = 'anastasia-full';
+  if (nextTheme === 'venus') fixtureId.value = 'venus-full';
 }
 
 /**
@@ -142,6 +148,35 @@ function selectTheme(nextTheme: 'default' | 'iris' | 'anastasia'): void {
  */
 const characterName = computed(() => String(pickField(current.value.data, '姓名') ?? '').trim());
 
+const visualConfig = shallowRef<unknown>();
+
+watch(
+  current,
+  (fixture, _previous, onCleanup) => {
+    const config = fixture.visualConfig;
+    visualConfig.value = config;
+    if (!config?.gallery_pack_url) return;
+
+    let active = true;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    onCleanup(() => {
+      active = false;
+      if (refreshTimer !== undefined) clearTimeout(refreshTimer);
+    });
+
+    async function syncGallery(): Promise<void> {
+      const synced = await resolveRemoteGalleryConfig(config);
+      // 切换角色或卸载后，旧请求不能覆盖当前预览，也不再安排刷新。
+      if (!active) return;
+      visualConfig.value = synced;
+      refreshTimer = setTimeout(() => void syncGallery(), REMOTE_GALLERY_REVALIDATE_MS);
+    }
+
+    void syncGallery();
+  },
+  { immediate: true },
+);
+
 /**
  * 走**正式** preview chain。
  *
@@ -151,8 +186,8 @@ const characterName = computed(() => String(pickField(current.value.data, '姓�
  * 识别的 Lab-only visualConfig（见 fixtures.ts）。
  */
 const resolvedData = computed(() =>
-  current.value.visualConfig
-    ? resolveCharacterVisualPreview(current.value.data as never, characterName.value, current.value.visualConfig)
+  visualConfig.value
+    ? resolveCharacterVisualPreview(current.value.data as never, characterName.value, visualConfig.value)
     : (current.value.data as never),
 );
 
@@ -162,24 +197,24 @@ const resolvedData = computed(() =>
  * 产品的 `buildCharacterViewModel` / `normalizePortraitMediaUrlForBrowser` 故意只接受
  * 正式媒体 URL（https / 本地 gallery），**不要**为了 Lab 允许 data: URL 而放宽产品规则。
  *
- * fixture 把真实外链放在第一顺位，并把 embedded data URI 放在最后作为 offline
- * fallback。这样正常设计预览看到真实角色图，而完全断网 / 图床失败时仍能由现有
- * portrait controller 自动切换到内嵌图。
+ * 保留正式预览链路解析的全部图库和镜像来源，只在每组末尾追加 Lab 的内嵌图。
+ * 完全断网 / 图床失败时，现有 portrait controller 仍可自动切换到内嵌图。
  *
  * 这不是业务逻辑，也不复制 fallback 状态机 —— 它只是把 Lab 的 source group 接到
  * 真实 renderer 已经消费的字段上。
  */
 const vm = computed(() => {
   const base = buildCharacterViewModel(resolvedData.value, ['local', 'remote']);
-  const portraitSources = [...current.value.portraitSources];
-  const primaryPortraitUrl = portraitSources[0];
-  if (!primaryPortraitUrl) return base;
+  if (base.imageSourceGroups.length === 0) return base;
+  const offlineSources = current.value.portraitSources.filter(source => source.startsWith('data:'));
+  const imageSourceGroups = base.imageSourceGroups.map(sources => [...sources, ...offlineSources]);
+  const imageUrls = imageSourceGroups.map(sources => sources[0]);
 
   return {
     ...base,
-    imageUrl: primaryPortraitUrl,
-    imageUrls: [primaryPortraitUrl],
-    imageSourceGroups: [portraitSources],
+    imageUrl: imageUrls[0],
+    imageUrls,
+    imageSourceGroups,
     randomizeInitialImage: false,
   };
 });

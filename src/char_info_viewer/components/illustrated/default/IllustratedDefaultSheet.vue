@@ -8,6 +8,8 @@
       'is-scaled-desktop': isScaledDesktop,
     }"
     :style="illustratedWrapperStyle"
+    :data-illustrated-tab="activeSpecialTab"
+    :data-illustrated-force-mobile="forceMobileLayout ? '' : undefined"
   >
     <main
       ref="shellElement"
@@ -69,11 +71,7 @@
           />
 
           <template v-else-if="activeSpecialTab === 'profile'">
-            <nav
-              v-if="specialNpc && hasCustomStorySections"
-              class="illustrated-profile-subnav"
-              aria-label="档案内容"
-            >
+            <nav v-if="specialNpc && hasCustomStorySections" class="illustrated-profile-subnav" aria-label="档案内容">
               <button
                 type="button"
                 :class="{ active: activeProfileSubview === 'info' }"
@@ -104,7 +102,9 @@
             />
 
             <article v-else class="illustrated-profile-story-view">
-              <p v-if="vm.storyAuthorText" class="illustrated-profile-story-author">故事作者 · {{ vm.storyAuthorText }}</p>
+              <p v-if="vm.storyAuthorText" class="illustrated-profile-story-author">
+                故事作者 · {{ vm.storyAuthorText }}
+              </p>
               <section
                 v-for="(section, index) in vm.storySections"
                 :key="`${index}:${section.title}`"
@@ -228,11 +228,7 @@
             </section>
           </template>
 
-          <IllustratedDefaultDivinityPanel
-            v-else-if="activeSpecialTab === 'divinity'"
-            :vm="vm"
-            :compact="specialNpc"
-          />
+          <component :is="divinityModule" v-else-if="activeSpecialTab === 'divinity'" :vm="vm" :compact="specialNpc" />
 
           <template v-else-if="activeSpecialTab === 'statusEffects'">
             <component
@@ -310,11 +306,7 @@ import {
   VIEWER_IMPORT_WORLDBOOK_LABEL,
   type ViewerSavePhase,
 } from '../../../../char_info_shared/viewerSaveUi';
-import type {
-  AttributeView,
-  IllustratedPortraitModuleHandle,
-  IllustratedRendererOverrides,
-} from '../types';
+import type { AttributeView, IllustratedPortraitModuleHandle, IllustratedRendererOverrides } from '../types';
 import { useIllustratedPortrait } from '../core/useIllustratedPortrait';
 import { useIllustratedSheetController } from '../core/useIllustratedSheetController';
 import IllustratedCharacterPanel from './IllustratedCharacterPanel.vue';
@@ -359,6 +351,7 @@ const overviewModule = computed(() => props.overrides?.overview ?? IllustratedOv
 const portraitModule = computed(() => props.overrides?.portrait ?? IllustratedPortraitPane);
 const itemCardModule = computed(() => props.overrides?.itemCard ?? IllustratedItemCard);
 const navigationModule = computed(() => props.overrides?.navigation ?? IllustratedTabNav);
+const divinityModule = computed(() => props.overrides?.divinity ?? IllustratedDefaultDivinityPanel);
 
 const DESKTOP_REFERENCE_WIDTH = 1200;
 const DESKTOP_REFERENCE_HEIGHT = 800;
@@ -584,11 +577,10 @@ watch(
   --illustrated-soft-accent-rgb: var(--illustrated-race-accent-rgb);
   --illustrated-shell-border-color: var(--illustrated-border-soft);
   --illustrated-shell-background: var(--illustrated-bg);
+  --illustrated-shell-background-clip: border-box;
   --illustrated-shell-shadow:
-    0 0 0 1px rgba(var(--illustrated-tier-accent-rgb), 0.35),
-    0 0 26px rgba(var(--illustrated-tier-accent-rgb), 0.32),
-    0 0 54px rgba(var(--illustrated-tier-accent-rgb), 0.18),
-    0 24px 64px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(var(--illustrated-tier-accent-rgb), 0.35), 0 0 26px rgba(var(--illustrated-tier-accent-rgb), 0.32),
+    0 0 54px rgba(var(--illustrated-tier-accent-rgb), 0.18), 0 24px 64px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --illustrated-group-panel-background: rgba(5, 9, 14, 0.2);
   --illustrated-group-panel-collapsed-background: rgba(5, 9, 14, 0.12);
@@ -611,10 +603,18 @@ watch(
   --illustrated-profile-story-mobile-background: rgba(7, 10, 15, 0.46);
   --illustrated-mobile-summary-background: var(--illustrated-surface-muted);
   --illustrated-compact-row-background: transparent;
+  --illustrated-compact-row-border: 0;
+  --illustrated-compact-row-border-left-width: 0;
+  --illustrated-compact-row-radius: 0;
+  --illustrated-compact-row-hover-transform: none;
+  --illustrated-compact-row-hover-shadow: var(--illustrated-item-shadow);
+  --illustrated-compact-effect-name-background: var(--illustrated-surface-card);
 
   // Compact content surfaces need their own semantic seam because the mobile renderer
   // intentionally differs from the desktop card surface in the default dark theme.
   --illustrated-tag-border-color: rgba(255, 255, 255, 0.1);
+  --illustrated-tag-radius: 2px;
+  --illustrated-tag-shadow: none;
   --illustrated-compact-divider-color: rgba(255, 255, 255, 0.08);
   --illustrated-compact-mobile-divider-color: rgba(255, 255, 255, 0.11);
   --illustrated-compact-skill-background: linear-gradient(90deg, rgba(4, 7, 11, 0.5), rgba(4, 7, 11, 0.26));
@@ -648,6 +648,7 @@ watch(
   // #42a996，而 active 指示色是 #f078a6），绑死会让浅色主题失效。
   --illustrated-nav-border-color: var(--illustrated-border-soft);
   --illustrated-tab-fg: var(--illustrated-fg-muted);
+  --illustrated-nav-save-fg: var(--illustrated-race-accent);
   --illustrated-tab-active-fg: var(--illustrated-race-accent);
   --illustrated-tab-active-indicator: var(--illustrated-race-accent);
   // 桌面底栏的 active 没有背景，只有前景变化，所以默认透明。
@@ -659,6 +660,12 @@ watch(
     rgba(var(--illustrated-race-accent-rgb), 0.12),
     transparent
   );
+  --illustrated-side-rail-tab-radius: 0;
+  --illustrated-tab-hover-fg: var(--illustrated-tab-active-fg);
+  --illustrated-tab-hover-background: var(--illustrated-tab-active-background);
+  --illustrated-tab-active-shadow: none;
+  --illustrated-tab-active-icon-fg: var(--illustrated-tab-active-fg);
+  --illustrated-tab-active-icon-shadow: none;
   --illustrated-tier-shadow: 0 0 8px rgba(var(--illustrated-tier-accent-rgb), 0.4);
   // 属性旗标视觉 token。属性卡的边框造型（top 高亮条、下边框色）与
   // race-accent / border-faint 都不同，因此独立成组，不复用通用 surface token。
@@ -671,6 +678,16 @@ watch(
   --illustrated-attribute-fg: var(--illustrated-fg);
   --illustrated-attribute-shadow: none;
   --illustrated-attribute-total-fg: var(--illustrated-race-accent);
+  --illustrated-attribute-padding-top: initial;
+  --illustrated-attribute-name-font-family: inherit;
+  --illustrated-attribute-name-letter-spacing: normal;
+  --illustrated-attribute-name-font-size: initial;
+  --illustrated-attribute-name-fg: var(--illustrated-attribute-fg);
+  --illustrated-attribute-total-font-size: initial;
+  --illustrated-attribute-total-margin-top: 16px;
+  --illustrated-attribute-hover-transform: translateY(-3px);
+  --illustrated-attribute-hover-background: rgba(var(--illustrated-race-accent-rgb), 0.1);
+  --illustrated-attribute-hover-shadow: 0 5px 20px rgba(var(--illustrated-race-accent-rgb), 0.15);
   // 立绘媒体（img / video）视觉 token。当前默认没有边框 / 圆角 / 阴影 / 裁切，
   // 所以 default 分别是 none / 0 / none / none —— 与「未设置」严格等价。
   --illustrated-portrait-media-border: none;
@@ -678,10 +695,36 @@ watch(
   --illustrated-portrait-media-object-position: top center;
   --illustrated-portrait-media-shadow: none;
   --illustrated-portrait-media-clip-path: none;
+  --illustrated-portrait-pane-padding: 0;
+  --illustrated-portrait-pane-border-right: none;
+  --illustrated-portrait-frame-content: none;
+  --illustrated-portrait-frame-border: none;
+  --illustrated-portrait-frame-inset: 0;
+  --illustrated-portrait-frame-radius: 0;
+  --illustrated-portrait-frame-shadow: none;
+  --illustrated-portrait-frame-clip-path: none;
+  --illustrated-portrait-overlay-background: initial;
+  --illustrated-portrait-overlay-inset: 0;
+  --illustrated-portrait-frame-background: none;
+  --illustrated-level-order: 0;
+  --illustrated-portrait-overlay-clip-path: none;
+  --illustrated-mobile-header-padding: 0 2px;
+  --illustrated-mobile-header-border: 0;
+  --illustrated-mobile-header-radius: 0;
+  --illustrated-mobile-header-background: transparent;
+  --illustrated-mobile-header-shadow: none;
   // 内容面板视觉 token。group-panel 的边框用 tier-accent 派生、text-block 用
   // 独立低透明度白、story-block 与 border-faint 同值但语义不同，因此不共用。
   --illustrated-group-panel-border-color: rgba(var(--illustrated-tier-accent-rgb), 0.2);
   --illustrated-group-panel-shadow: inset 0 1px 0 var(--illustrated-group-panel-highlight);
+  --illustrated-group-panel-border-width: 1px;
+  --illustrated-group-panel-radius: 4px;
+  --illustrated-group-toggle-border-bottom: 1px solid rgba(var(--illustrated-tier-accent-rgb), 0.18);
+  --illustrated-group-toggle-fg: color-mix(in srgb, var(--illustrated-race-accent) 68%, #d7e0e5);
+  --illustrated-group-toggle-font-family: inherit;
+  --illustrated-group-toggle-shadow: none;
+  --illustrated-group-icon-fg: var(--illustrated-race-accent);
+  --illustrated-group-icon-shadow: none;
   --illustrated-group-panel-mobile-border-color: rgba(var(--illustrated-tier-accent-rgb), 0.24);
   --illustrated-group-panel-mobile-background: rgba(3, 7, 11, 0.18);
   --illustrated-story-block-background: radial-gradient(
@@ -701,12 +744,45 @@ watch(
   --illustrated-import-menu-hover-background: rgba(255, 255, 255, 0.08);
   --illustrated-import-menu-hover-border: rgba(255, 255, 255, 0.12);
   --illustrated-name-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  --illustrated-name-fg: var(--illustrated-fg);
+  --illustrated-name-letter-spacing: normal;
+  --illustrated-name-filter: none;
+  --illustrated-subtitle-padding: 0;
+  --illustrated-subtitle-border: none;
+  --illustrated-subtitle-border-top: var(--illustrated-subtitle-border);
+  --illustrated-subtitle-border-bottom: var(--illustrated-subtitle-border);
+  --illustrated-subtitle-border-radius: 0;
+  --illustrated-subtitle-background: transparent;
+  --illustrated-subtitle-shadow: none;
+  --illustrated-subtitle-font-weight: normal;
+  --illustrated-subtitle-letter-spacing: normal;
+  --illustrated-subtitle-fg: var(--illustrated-fg-soft);
+  --illustrated-subtitle-font-size: initial;
+  --illustrated-meta-separator-fg: rgba(var(--illustrated-race-accent-rgb), 0.7);
+  --illustrated-level-badge-padding: 4px 0;
+  --illustrated-level-badge-border: none;
+  --illustrated-level-badge-radius: 0;
+  --illustrated-level-badge-background: transparent;
+  --illustrated-level-badge-shadow: none;
+  --illustrated-level-fg: var(--illustrated-tier-accent);
+  --illustrated-level-letter-spacing: 0.1em;
+  --illustrated-level-font-size: initial;
+  --illustrated-level-line-width: 40px;
+  --illustrated-level-line-height: 1px;
+  --illustrated-level-line-background: linear-gradient(90deg, transparent, var(--illustrated-tier-accent), transparent);
+  --illustrated-badge-separator-fg: rgba(var(--illustrated-tier-accent-rgb), 0.5);
+  --illustrated-profile-subnav-fg: var(--illustrated-fg-muted);
+  --illustrated-profile-subnav-shadow: none;
+  --illustrated-profile-subnav-active-fg: var(--illustrated-race-accent);
+  --illustrated-profile-subnav-active-background: rgba(var(--illustrated-race-accent-rgb), 0.14);
+  --illustrated-profile-subnav-active-shadow: inset 0 0 0 1px rgba(var(--illustrated-race-accent-rgb), 0.22);
   --illustrated-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   --illustrated-heading-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
 
   // 暗底文字效果必须独立于普通 heading/name token：mobile nameplate、资源值、
   // item marker 等在 default dark renderer 需要更强对比，但 light theme 应能单独关掉。
   --illustrated-mobile-name-shadow: 0 3px 16px rgba(0, 0, 0, 0.94);
+  --illustrated-mobile-name-font-size: clamp(24px, 8cqw, 28px);
   --illustrated-mobile-subtitle-shadow: 0 2px 7px rgba(0, 0, 0, 0.95);
   --illustrated-resource-label-shadow: 0 0 10px currentColor;
   --illustrated-resource-value-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
@@ -714,6 +790,7 @@ watch(
   --illustrated-quote-shadow: 0 2px 10px rgba(0, 0, 0, 0.64);
   // mobile quote 直接压在立绘上，不与 nameplate 共用；即使 light theme 也可能需要图片对比度。
   --illustrated-mobile-quote-fg: rgba(255, 255, 255, 0.96);
+  --illustrated-mobile-quote-font-size: 11px;
   --illustrated-mobile-quote-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
   --illustrated-item-marker-shadow: 0 0 12px currentColor;
   --illustrated-skill-marker-shadow: 0 0 10px color-mix(in srgb, currentColor 70%, transparent);
@@ -728,12 +805,9 @@ watch(
 
   --illustrated-page-title-fg: var(--illustrated-race-accent);
   --illustrated-page-title-shadow:
-    0 0 8px rgba(var(--illustrated-race-accent-rgb), 0.55),
-    0 2px 10px rgba(0, 0, 0, 0.8);
+    0 0 8px rgba(var(--illustrated-race-accent-rgb), 0.55), 0 2px 10px rgba(0, 0, 0, 0.8);
   --illustrated-attribute-value-shadow: 0 2px 15px rgba(var(--illustrated-race-accent-rgb), 0.45);
-  --illustrated-item-shadow:
-    inset 0 0 40px rgba(0, 0, 0, 0.8),
-    0 10px 20px rgba(0, 0, 0, 0.5);
+  --illustrated-item-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8), 0 10px 20px rgba(0, 0, 0, 0.5);
   --illustrated-nav-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22);
   --illustrated-detail-wallpaper-filter: saturate(0.82) brightness(0.72);
   --illustrated-detail-wallpaper-opacity: 0.34;
@@ -752,11 +826,7 @@ watch(
   --illustrated-divinity-hero-overlay:
     radial-gradient(ellipse at 50% 0, rgba(var(--illustrated-tier-accent-rgb), 0.18), transparent 62%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(0, 0, 0, 0.12));
-  --illustrated-divinity-card-overlay: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.045),
-    rgba(255, 255, 255, 0.01)
-  );
+  --illustrated-divinity-card-overlay: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01));
   --illustrated-divinity-inset-highlight: rgba(255, 255, 255, 0.06);
   --illustrated-divinity-heading-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
   --illustrated-overview-width: 540px;
@@ -793,6 +863,7 @@ watch(
   border: 1px solid var(--illustrated-shell-border-color);
   border-radius: 16px;
   background: var(--illustrated-shell-background);
+  background-clip: var(--illustrated-shell-background-clip);
   box-shadow: var(--illustrated-shell-shadow);
 }
 
@@ -838,8 +909,12 @@ watch(
 }
 
 @container char-info-viewer (min-width: 901px) {
+  .illustrated-shell.is-detail-tab .illustrated-data-pane {
+    padding: 28px 34px;
+  }
+
   .illustrated-shell.is-special-npc.is-overview-tab .illustrated-data-pane {
-    padding-top: 72px;
+    padding: 54px 40px 28px;
   }
 
   .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-desktop-header) {
@@ -851,7 +926,7 @@ watch(
     max-height: 1.5em;
     flex-wrap: nowrap;
     gap: 5px;
-    font-size: calc(clamp(11px, 2.8cqw, 13px) + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-subtitle-font-size, clamp(11px, 2.8cqw, 13px)) + var(--ci-font-size-adjust, 0px));
     white-space: nowrap;
   }
 
@@ -866,7 +941,7 @@ watch(
 
   .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-attribute-total) {
     display: inline-block;
-    margin-top: 16px;
+    margin-top: var(--illustrated-attribute-total-margin-top);
     transform: none;
   }
 
@@ -875,17 +950,9 @@ watch(
     padding-bottom: 26px;
   }
 
-  .illustrated-shell.is-special-npc.is-overview-tab.overview-density-compact .illustrated-data-pane {
-    padding-top: 64px;
-  }
-
   .illustrated-shell.overview-density-dense .illustrated-data-pane {
     padding-top: 28px;
     padding-bottom: 18px;
-  }
-
-  .illustrated-shell.is-special-npc.is-overview-tab.overview-density-dense .illustrated-data-pane {
-    padding-top: 56px;
   }
 }
 
@@ -938,9 +1005,9 @@ watch(
 
 .illustrated-group-panel {
   overflow: hidden;
-  margin-inline: 10px 14px;
-  border: 1px solid var(--illustrated-group-panel-border-color);
-  border-radius: 4px;
+  margin-inline: 0;
+  border: var(--illustrated-group-panel-border-width) solid var(--illustrated-group-panel-border-color);
+  border-radius: var(--illustrated-group-panel-radius);
   background: var(--illustrated-group-panel-background);
   box-shadow: var(--illustrated-group-panel-shadow);
 }
@@ -951,13 +1018,12 @@ watch(
 
 .illustrated-group-body {
   min-width: 0;
-  padding: 2px 10px 8px;
+  padding: 6px 12px 12px;
 }
 
 .illustrated-detail-title-spacer {
-  min-height: 38px;
-  margin: 0 0 13px;
-  border-bottom: 1px solid var(--illustrated-compact-divider-color);
+  min-height: 10px;
+  margin: 0 0 10px;
 }
 
 .illustrated-group-title {
@@ -970,19 +1036,20 @@ watch(
   align-items: center;
   gap: 7px;
   width: 100%;
-  min-height: 38px;
-  padding: 8px 14px 8px 10px;
+  min-height: 46px;
+  padding: 10px 18px 10px 16px;
   border: 0;
-  border-bottom: 1px solid rgba(var(--illustrated-tier-accent-rgb), 0.18);
+  border-bottom: var(--illustrated-group-toggle-border-bottom);
   background: var(--illustrated-group-toggle-background);
-  color: color-mix(in srgb, var(--illustrated-race-accent) 68%, #d7e0e5);
+  color: var(--illustrated-group-toggle-fg);
   font: inherit;
-  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
+  font-family: var(--illustrated-group-toggle-font-family);
+  font-size: calc(16px + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   line-height: 1.35;
   text-align: left;
-  text-shadow: none;
+  text-shadow: var(--illustrated-group-toggle-shadow);
   cursor: pointer;
 }
 
@@ -997,9 +1064,10 @@ watch(
 }
 
 .illustrated-group-icon {
-  color: var(--illustrated-race-accent);
-  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+  color: var(--illustrated-group-icon-fg);
+  font-size: calc(15px + var(--ci-font-size-adjust, 0px));
   text-align: center;
+  text-shadow: var(--illustrated-group-icon-shadow);
 }
 
 .illustrated-group-label {
@@ -1072,6 +1140,7 @@ watch(
   border: 1px solid rgba(var(--illustrated-race-accent-rgb), 0.22);
   border-radius: 999px;
   background: var(--illustrated-profile-subnav-background);
+  box-shadow: var(--illustrated-profile-subnav-shadow);
 }
 
 .illustrated-profile-subnav button {
@@ -1080,18 +1149,18 @@ watch(
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgba(226, 232, 240, 0.66);
+  color: var(--illustrated-profile-subnav-fg);
   font: inherit;
-  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
   letter-spacing: 0.08em;
   cursor: pointer;
 }
 
 .illustrated-profile-subnav button.active {
-  background: rgba(var(--illustrated-race-accent-rgb), 0.14);
-  color: var(--illustrated-race-accent);
-  box-shadow: inset 0 0 0 1px rgba(var(--illustrated-race-accent-rgb), 0.22);
+  background: var(--illustrated-profile-subnav-active-background);
+  color: var(--illustrated-profile-subnav-active-fg);
+  box-shadow: var(--illustrated-profile-subnav-active-shadow);
 }
 
 .illustrated-profile-subnav button:focus-visible {
@@ -1108,8 +1177,9 @@ watch(
 
 .illustrated-profile-story-author {
   margin: -2px 4px 0;
-  color: rgba(226, 232, 240, 0.52);
-  font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+  color: var(--illustrated-fg-muted);
+  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-align: right;
 }
@@ -1134,8 +1204,8 @@ watch(
 .illustrated-profile-story-section p {
   margin: 0;
   color: var(--illustrated-profile-story-body-fg);
-  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
-  line-height: 1.9;
+  font-size: calc(15px + var(--ci-font-size-adjust, 0px));
+  line-height: 1.82;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -1327,33 +1397,25 @@ watch(
   }
 
   .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-header.compact) {
+    :deep(.illustrated-mobile-header-overlay .illustrated-header.compact) {
     gap: 4px;
   }
 
   .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-name:not(.illustrated-name-measure)) {
+    :deep(.illustrated-mobile-header-overlay .illustrated-name:not(.illustrated-name-measure)) {
     order: 1;
     margin: 0 !important;
-    font-size: calc(clamp(24px, 8cqw, 28px) + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-mobile-name-font-size) + var(--ci-font-size-adjust, 0px));
     line-height: 1.12;
     text-shadow: var(--illustrated-mobile-name-shadow);
   }
 
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-subtitle),
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-level-tier) {
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-subtitle),
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-level-tier) {
     display: none;
   }
 
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-subtitle) {
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-subtitle) {
     order: 2;
     gap: 5px;
     font-size: calc(10px + var(--ci-font-size-adjust, 0px));
@@ -1361,26 +1423,19 @@ watch(
     text-shadow: var(--illustrated-mobile-subtitle-shadow);
   }
 
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-level-tier) {
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-level-tier) {
     order: 3;
     margin: 2px 0 0;
     padding: 2px 0;
   }
 
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-level),
-  .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-tier) {
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-level),
+  .illustrated-shell.is-special-npc.is-overview-tab :deep(.illustrated-mobile-header-overlay .illustrated-tier) {
     font-size: calc(10px + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-shell.is-special-npc.is-overview-tab
-    :deep(.illustrated-mobile-header-overlay
-      .illustrated-badge-separator) {
+    :deep(.illustrated-mobile-header-overlay .illustrated-badge-separator) {
     margin: 0 10px;
   }
 
@@ -1426,7 +1481,7 @@ watch(
   .illustrated-profile-subnav button {
     min-height: 42px;
     padding: 8px 12px;
-    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(14px + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-profile-story-view {
@@ -1436,7 +1491,7 @@ watch(
 
   .illustrated-profile-story-author {
     margin-right: 2px;
-    font-size: calc(10px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(13px + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-profile-story-section {
@@ -1451,8 +1506,8 @@ watch(
   }
 
   .illustrated-profile-story-section p {
-    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
-    line-height: 1.78;
+    font-size: calc(13.5px + var(--ci-font-size-adjust, 0px));
+    line-height: 1.72;
   }
 
   .illustrated-panels > :deep(.illustrated-overview) {
@@ -1533,9 +1588,6 @@ watch(
   .illustrated-group-toggle {
     grid-template-columns: 13px minmax(0, 1fr) 18px;
     gap: 7px;
-    min-height: 34px;
-    padding: 7px 12px 7px 28px;
-    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
     letter-spacing: 0.07em;
   }
 
@@ -1560,5 +1612,4 @@ watch(
   @include illustrated-mobile-content;
   @include illustrated-compact-mobile-content;
 }
-
 </style>

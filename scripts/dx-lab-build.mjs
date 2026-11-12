@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { extractEmbeddedAssets } from './dx-lab-assets.mts';
 import {
   EDITABLE_ZONE_NAMES,
   LAB_FORMAT,
@@ -57,10 +58,7 @@ execFileSync(process.execPath, args, {
 // 新版 Toolchain 可能把 JS/CSS 直接内联在 index.html；旧版保留 dx-lab.js。
 const webpackHtmlFile = path.join(workDir, 'index.html');
 const webpackHtml = fs.existsSync(webpackHtmlFile) ? fs.readFileSync(webpackHtmlFile, 'utf8') : '';
-const embeddedScript = webpackHtml.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)?.[1] ?? '';
-const embeddedStyles = [...webpackHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
-  .map(match => match[1])
-  .join('\n');
+const { embeddedScript, embeddedStyles } = extractEmbeddedAssets(webpackHtml);
 if (!embeddedScript && !fs.existsSync(bundleFile)) {
   console.error('[dx-lab] webpack emitted neither an inline script nor dx-lab.js');
   process.exit(1);
@@ -89,7 +87,7 @@ const manifest = {
   dirty,
   renderer: 'IllustratedV2Sheet',
   platform: 'Illustrated Platform',
-  baseThemes: ['default', 'iris', 'anastasia'],
+  baseThemes: ['default', 'iris', 'anastasia', 'venus'],
   editableZones: EDITABLE_ZONE_NAMES,
   recommendedHooks: RECOMMENDED_HOOKS,
   coreHash: '',

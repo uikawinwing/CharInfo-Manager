@@ -14,18 +14,24 @@ const itemCard = await readFile(
   new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedItemCard.vue', import.meta.url),
   'utf8',
 );
-const dxSheet = await readFile(
-  new URL('../../src/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue', import.meta.url),
-  'utf8',
-);
+const dxThemeStyles = (
+  await Promise.all(
+    ['iris', 'anastasia'].map(theme =>
+      readFile(
+        new URL(`../../src/char_info_viewer/components/illustrated/dx/themes/${theme}.css`, import.meta.url),
+        'utf8',
+      ),
+    ),
+  )
+).join('\n');
 
 function themeBlock(theme) {
   const marker = `.illustrated-v2-theme-${theme} .illustrated-wrapper {`;
-  const start = dxSheet.indexOf(marker);
+  const start = dxThemeStyles.indexOf(marker);
   assert.ok(start >= 0, `必须找到 ${theme} theme block`);
-  const end = dxSheet.indexOf('\n}', start);
+  const end = dxThemeStyles.indexOf('\n}', start);
   assert.ok(end > start, `必须找到 ${theme} theme block 结尾`);
-  return dxSheet.slice(start, end);
+  return dxThemeStyles.slice(start, end);
 }
 
 test('mobile specialNpc name shadow 由 theme token 控制，不再写死暗底黑影', () => {
@@ -39,8 +45,7 @@ test('mobile specialNpc name shadow 由 theme token 控制，不再写死暗底�
 
   const anastasia = themeBlock('anastasia');
   const anastasiaMobileNameShadow = anastasia.match(/--illustrated-mobile-name-shadow:\s*([^;]+);/u)?.[1] ?? '';
-  assert.match(anastasiaMobileNameShadow, /rgba\(10, 45, 78, 0\.16\)/u);
-  assert.doesNotMatch(anastasiaMobileNameShadow, /rgba\(0, 0, 0,/u);
+  assert.equal(anastasiaMobileNameShadow, 'none');
 });
 
 test('light themes can disable resource and item-marker glows without changing dark defaults', () => {

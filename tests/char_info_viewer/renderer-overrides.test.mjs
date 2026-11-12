@@ -44,6 +44,7 @@ const DEFAULT_MODULES = [
   'IllustratedPortraitPane',
   'IllustratedItemCard',
   'IllustratedTabNav',
+  'IllustratedDefaultDivinityPanel',
 ];
 
 /** 复刻 IllustratedDefaultSheet 的 fallback 解析表达式。 */
@@ -54,6 +55,7 @@ function resolve(overrides) {
     portraitModule: overrides?.portrait ?? 'IllustratedPortraitPane',
     itemCardModule: overrides?.itemCard ?? 'IllustratedItemCard',
     navigationModule: overrides?.navigation ?? 'IllustratedTabNav',
+    divinityModule: overrides?.divinity ?? 'IllustratedDefaultDivinityPanel',
   };
 }
 
@@ -62,24 +64,26 @@ test('不传 overrides 与传空 overrides 解析到同一组默认模块', () =
   assert.deepEqual(Object.values(resolve(undefined)), DEFAULT_MODULES);
 });
 
-test('逐项回落：只覆盖 header 时其余四项仍为默认', () => {
+test('逐项回落：只覆盖 header 时其余五项仍为默认', () => {
   const resolved = resolve({ header: 'CustomHeader' });
   assert.equal(resolved.headerModule, 'CustomHeader');
   assert.equal(resolved.overviewModule, 'IllustratedOverviewPanel');
   assert.equal(resolved.portraitModule, 'IllustratedPortraitPane');
   assert.equal(resolved.itemCardModule, 'IllustratedItemCard');
   assert.equal(resolved.navigationModule, 'IllustratedTabNav');
+  assert.equal(resolved.divinityModule, 'IllustratedDefaultDivinityPanel');
 });
 
-test('五项互相独立，可任意组合覆盖', () => {
+test('六项互相独立，可任意组合覆盖', () => {
   const all = resolve({
     header: 'H',
     overview: 'O',
     portrait: 'P',
     itemCard: 'C',
     navigation: 'N',
+    divinity: 'D',
   });
-  assert.deepEqual(Object.values(all), ['H', 'O', 'P', 'C', 'N']);
+  assert.deepEqual(Object.values(all), ['H', 'O', 'P', 'C', 'N', 'D']);
 
   const partial = resolve({ portrait: 'P', navigation: 'N' });
   assert.equal(partial.portraitModule, 'P');
@@ -87,6 +91,7 @@ test('五项互相独立，可任意组合覆盖', () => {
   assert.equal(partial.headerModule, 'IllustratedHeader');
   assert.equal(partial.overviewModule, 'IllustratedOverviewPanel');
   assert.equal(partial.itemCardModule, 'IllustratedItemCard');
+  assert.equal(partial.divinityModule, 'IllustratedDefaultDivinityPanel');
 });
 
 test('renderer 用逐项 computed 解析，而不是解构或三元表达式散落各处', () => {
@@ -96,6 +101,7 @@ test('renderer 用逐项 computed 解析，而不是解构或三元表达式散�
     'portraitModule',
     'itemCardModule',
     'navigationModule',
+    'divinityModule',
   ]) {
     assert.match(
       sheetSource,
@@ -105,13 +111,14 @@ test('renderer 用逐项 computed 解析，而不是解构或三元表达式散�
   }
 });
 
-test('模板用 :is 绑定解析结果，不再直接写死五个默认组件标签', () => {
+test('模板用 :is 绑定解析结果，不再直接写死六个默认组件标签', () => {
   for (const name of [
     'portraitModule',
     'headerModule',
     'overviewModule',
     'itemCardModule',
     'navigationModule',
+    'divinityModule',
   ]) {
     assert.ok(
       sheetSource.includes(`:is="${name}"`),
@@ -124,6 +131,7 @@ test('模板用 :is 绑定解析结果，不再直接写死五个默认组件标
     '<IllustratedPortraitPane',
     '<IllustratedItemCard',
     '<IllustratedTabNav',
+    '<IllustratedDefaultDivinityPanel',
   ]) {
     assert.ok(!sheetSource.includes(tag), `${tag} 不应再直接出现在模板里`);
   }
@@ -160,7 +168,7 @@ test('只有 DefaultSheet 持有 header / overview / itemCard 的 default import
 });
 
 test('nested child 不再直接渲染 header / overview / itemCard', () => {
-  // 这三个是「可能被 override 的模块」；PageTitle / Story / Quote / Divinity 不在 seam 内。
+  // 这三个会嵌套调用可替换模块；PageTitle / Story / Quote 不在 seam 内。
   for (const [name, source] of Object.entries(defaultDirSources)) {
     if (name === 'IllustratedDefaultSheet.vue') continue;
     for (const tag of ['IllustratedHeader', 'IllustratedOverviewPanel', 'IllustratedItemCard']) {
@@ -261,7 +269,7 @@ test('platform contract 定义了窄的 portrait capability', () => {
   );
 });
 
-test('五个模块的 props / emits / expose contract 已在 types.ts 写明', () => {
+test('六个模块的 props / emits / expose contract 已在 types.ts 写明', () => {
   for (const needle of [
     '`vm`, `compact?`',
     '`layoutChange`',
@@ -275,6 +283,7 @@ test('五个模块的 props / emits / expose contract 已在 types.ts 写明', (
   ]) {
     assert.ok(typesSource.includes(needle), `contract 注释缺少：${needle}`);
   }
+  assert.match(typesSource, /divinity\?: Component;/);
   // 不得引入 generic type framework / registry。
   assert.ok(!/interface\s+\w*Registry/.test(typesSource));
   assert.ok(!/Component<[^>]/.test(typesSource), '保持简单的 Component，不做 Vue generic 化');

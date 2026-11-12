@@ -67,6 +67,7 @@ export type IllustratedPortraitModuleHandle = {
  * - **itemCard** — props `item`, `showCost?`, `variant?`
  * - **navigation** — props `tabs`, `activeTab`, `savePhase`, `showImportAction`,
  *   `forceMobileLayout?`, `sideRail?`；emits `setTab(tab)`, `toggleImportMenu`
+ * - **divinity** — props `vm`, `compact?`；登神页的完整展示模块
  */
 export type IllustratedRendererOverrides = {
   /** 首页姓名 / 等级 / 身份块。props: `vm`, `compact?`；emits: `layoutChange`。 */
@@ -79,4 +80,6 @@ export type IllustratedRendererOverrides = {
   itemCard?: Component;
   /** 导航栏（桌面侧栏 / 移动底栏共用）。props 含 `tabs`, `activeTab`, `savePhase` 等。 */
   navigation?: Component;
+  /** 登神页。props: `vm`, `compact?`。 */
+  divinity?: Component;
 };

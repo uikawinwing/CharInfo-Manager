@@ -1,12 +1,10 @@
 <template>
-  <header
-    ref="headerElement"
-    class="illustrated-header"
-    :class="{ compact, 'has-wrapped-name': hasWrappedName }"
-  >
-    <h1 class="illustrated-name">{{ vm.nameText }}</h1>
+  <header ref="headerElement" class="illustrated-header" :class="{ compact, 'has-wrapped-name': hasWrappedName }">
+    <h1 class="illustrated-name" :aria-label="shownName === vm.nameText ? undefined : vm.nameText">
+      {{ shownName }}
+    </h1>
     <span ref="nameMeasurementElement" class="illustrated-name illustrated-name-measure" aria-hidden="true">
-      {{ vm.nameText }}
+      {{ shownName }}
     </span>
 
     <div v-if="metaItems.length > 0" class="illustrated-subtitle">
@@ -21,7 +19,6 @@
       <span class="illustrated-badge-separator">✦</span>
       <span class="illustrated-tier">{{ vm.tierText }}</span>
     </div>
-
   </header>
 </template>
 
@@ -34,15 +31,18 @@ const props = withDefaults(
   defineProps<{
     vm: CharacterViewModel;
     compact?: boolean;
+    displayName?: string;
   }>(),
   {
     compact: false,
+    displayName: undefined,
   },
 );
 
 const metaItems = computed(() =>
   [props.vm.raceText, props.vm.identityText, props.vm.classText].filter(item => item && item !== '-'),
 );
+const shownName = computed(() => props.displayName ?? props.vm.nameText);
 const emit = defineEmits<{
   layoutChange: [];
 }>();
@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
   nameResizeObserver?.disconnect();
 });
 
-watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
+watch(shownName, updateNameLayout, { flush: 'post' });
 </script>
 
 <style scoped>
@@ -103,13 +103,18 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
 }
 
 .illustrated-level-tier {
+  order: var(--illustrated-level-order);
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-top: 8px;
   margin-bottom: 2px;
-  padding: 4px 0;
+  padding: var(--illustrated-level-badge-padding);
+  border: var(--illustrated-level-badge-border);
+  border-radius: var(--illustrated-level-badge-radius);
+  background: var(--illustrated-level-badge-background);
+  box-shadow: var(--illustrated-level-badge-shadow);
 }
 
 .illustrated-level-tier::before,
@@ -117,9 +122,9 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
   content: '';
   position: absolute;
   top: 50%;
-  width: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--illustrated-tier-accent), transparent);
+  width: var(--illustrated-level-line-width);
+  height: var(--illustrated-level-line-height);
+  background: var(--illustrated-level-line-background);
   transform: translateY(-50%);
 }
 
@@ -136,23 +141,23 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
 .illustrated-level,
 .illustrated-tier {
   font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Noto Sans SC', serif;
-  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(var(--illustrated-level-font-size, 13px) + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--illustrated-level-letter-spacing);
   text-shadow: var(--illustrated-tier-shadow);
 }
 
 .illustrated-level {
-  color: var(--illustrated-tier-accent);
+  color: var(--illustrated-level-fg);
 }
 
 .illustrated-tier {
-  color: var(--illustrated-tier-accent);
+  color: var(--illustrated-level-fg);
 }
 
 .illustrated-badge-separator {
   margin: 0 16px;
-  color: rgba(var(--illustrated-tier-accent-rgb), 0.5);
+  color: var(--illustrated-badge-separator-fg);
   font-size: calc(10px + var(--ci-font-size-adjust, 0px));
 }
 
@@ -164,12 +169,14 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--illustrated-fg);
+  color: var(--illustrated-name-fg);
   font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Noto Sans SC', serif;
   font-size: calc(clamp(30px, 4.2cqw, 38px) + var(--ci-font-size-adjust, 0px));
   font-weight: 700;
   line-height: 1.12;
   text-shadow: var(--illustrated-name-shadow);
+  letter-spacing: var(--illustrated-name-letter-spacing);
+  filter: var(--illustrated-name-filter);
 }
 
 .illustrated-header.has-wrapped-name .illustrated-name {
@@ -187,8 +194,17 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--illustrated-fg-soft);
-  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
+  padding: var(--illustrated-subtitle-padding);
+  border: var(--illustrated-subtitle-border);
+  border-top: var(--illustrated-subtitle-border-top);
+  border-bottom: var(--illustrated-subtitle-border-bottom);
+  border-radius: var(--illustrated-subtitle-border-radius);
+  background: var(--illustrated-subtitle-background);
+  box-shadow: var(--illustrated-subtitle-shadow);
+  color: var(--illustrated-subtitle-fg);
+  font-size: calc(var(--illustrated-subtitle-font-size, 14px) + var(--ci-font-size-adjust, 0px));
+  font-weight: var(--illustrated-subtitle-font-weight);
+  letter-spacing: var(--illustrated-subtitle-letter-spacing);
   line-height: 1.5;
   overflow: hidden;
   text-shadow: var(--illustrated-heading-shadow);
@@ -209,7 +225,7 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
 .illustrated-meta-sep {
   display: inline-block;
   flex: 0 0 auto;
-  color: rgba(var(--illustrated-race-accent-rgb), 0.7);
+  color: var(--illustrated-meta-separator-fg);
   font-size: calc(10px + var(--ci-font-size-adjust, 0px));
   transform: scale(0.8) rotate(45deg);
 }
@@ -244,7 +260,7 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
   }
 
   .illustrated-header.overview-density-dense:not(.compact) .illustrated-subtitle {
-    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-subtitle-font-size, 12px) + var(--ci-font-size-adjust, 0px));
     line-height: 1.35;
   }
 }
@@ -273,7 +289,7 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
 }
 
 .illustrated-header.compact .illustrated-subtitle {
-  font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+  font-size: calc(var(--illustrated-subtitle-font-size, 12px) + var(--ci-font-size-adjust, 0px));
 }
 
 @media (max-width: 420px) {
@@ -283,7 +299,7 @@ watch(() => props.vm.nameText, updateNameLayout, { flush: 'post' });
 
   .illustrated-header.compact .illustrated-level,
   .illustrated-header.compact .illustrated-tier {
-    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-level-font-size, 12px) + var(--ci-font-size-adjust, 0px));
   }
 }
 

@@ -126,7 +126,8 @@ const blocks = computed(() =>
      只替换底层 surface，不会被 8 层 corner 盖住。 */
   --corner: var(--illustrated-text-block-corner-color);
   position: relative;
-  padding: 28px 36px;
+  padding: 22px 26px;
+  border-radius: 10px;
   border: 1px solid var(--illustrated-text-block-border-color);
   background:
     linear-gradient(var(--corner), var(--corner)),
@@ -184,7 +185,7 @@ const blocks = computed(() =>
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 0 18px;
+  margin: 0 0 12px;
   color: var(--illustrated-race-accent);
   font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
   font-size: calc(18px + var(--ci-font-size-adjust, 0px));
@@ -206,7 +207,7 @@ const blocks = computed(() =>
   margin: 0;
   color: var(--illustrated-fg-soft);
   font-size: calc(15px + var(--ci-font-size-adjust, 0px));
-  line-height: 1.8;
+  line-height: 1.82;
   white-space: pre-line;
   text-shadow: var(--illustrated-text-shadow);
 }
@@ -235,7 +236,6 @@ const blocks = computed(() =>
   }
 
   .illustrated-info-grid.is-compact-profile .illustrated-text-block {
-    padding: 11px 0 12px;
     border: 0;
     border-bottom: 1px solid var(--illustrated-compact-divider-color);
     background: transparent;
@@ -249,8 +249,6 @@ const blocks = computed(() =>
 
   .illustrated-info-grid.is-compact-profile .illustrated-text-block h3 {
     justify-content: flex-start;
-    margin-bottom: 7px;
-    font-size: calc(14px + var(--ci-font-size-adjust, 0px));
     letter-spacing: 0.08em;
     text-align: left;
     text-shadow: none;
@@ -267,15 +265,10 @@ const blocks = computed(() =>
 
   .illustrated-info-grid.is-compact-profile .illustrated-text-block p {
     color: var(--illustrated-compact-profile-body-fg);
-    font-size: calc(11px + var(--ci-font-size-adjust, 0px)) !important;
-    line-height: 1.65 !important;
+    font-size: calc(13.5px + var(--ci-font-size-adjust, 0px));
+    line-height: 1.72;
     text-shadow: none;
   }
 }
 
-@container char-info-viewer (max-width: 640px) {
-  .illustrated-text-block {
-    padding: 22px 20px;
-  }
-}
 </style>

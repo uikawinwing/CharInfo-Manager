@@ -142,14 +142,33 @@ defineExpose({ captureCurrentFrame });
   position: relative;
   flex: 0 0 45%;
   min-width: 0;
+  padding: var(--illustrated-portrait-pane-padding);
+  border-right: var(--illustrated-portrait-pane-border-right);
   background: var(--illustrated-portrait-pane-background);
+}
+
+.illustrated-portrait-pane::before {
+  content: var(--illustrated-portrait-frame-content);
+  position: absolute;
+  inset: var(--illustrated-portrait-frame-inset);
+  z-index: 4;
+  border: var(--illustrated-portrait-frame-border);
+  background: var(--illustrated-portrait-frame-background);
+  border-radius: var(--illustrated-portrait-frame-radius);
+  box-shadow: var(--illustrated-portrait-frame-shadow);
+  clip-path: var(--illustrated-portrait-frame-clip-path);
+  pointer-events: none;
 }
 
 .illustrated-portrait-pane::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(to right, transparent 60%, var(--illustrated-bg) 100%);
+  inset: var(--illustrated-portrait-overlay-inset);
+  background: var(
+    --illustrated-portrait-overlay-background,
+    linear-gradient(to right, transparent 60%, var(--illustrated-bg) 100%)
+  );
+  clip-path: var(--illustrated-portrait-overlay-clip-path);
   pointer-events: none;
 }
 
@@ -351,7 +370,10 @@ defineExpose({ captureCurrentFrame });
   }
 
   #{$root}::after {
-    background: linear-gradient(to bottom, transparent 65%, var(--illustrated-bg) 100%);
+    background: var(
+      --illustrated-portrait-overlay-background,
+      linear-gradient(to bottom, transparent 65%, var(--illustrated-bg) 100%)
+    );
   }
 
   #{$root} .illustrated-mobile-overview-overlay {
@@ -411,7 +433,7 @@ defineExpose({ captureCurrentFrame });
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    font-size: calc(11px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(var(--illustrated-mobile-quote-font-size) + var(--ci-font-size-adjust, 0px));
     line-height: 1.5;
     text-shadow: var(--illustrated-mobile-quote-shadow);
   }
@@ -442,6 +464,7 @@ defineExpose({ captureCurrentFrame });
     overflow: hidden;
     overflow-wrap: anywhere;
     white-space: pre-line;
+    text-wrap: balance;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
@@ -460,11 +483,11 @@ defineExpose({ captureCurrentFrame });
   }
 
   .illustrated-shell.is-special-npc.is-overview-tab #{$root} .illustrated-mobile-header-overlay {
-    padding: 0 2px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    padding: var(--illustrated-mobile-header-padding);
+    border: var(--illustrated-mobile-header-border);
+    border-radius: var(--illustrated-mobile-header-radius);
+    background: var(--illustrated-mobile-header-background);
+    box-shadow: var(--illustrated-mobile-header-shadow);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }

@@ -210,7 +210,7 @@ function tabIcon(key: IllustratedTabKey): string {
 }
 
 .illustrated-nav-save-button:hover:not(:disabled) {
-  color: var(--illustrated-race-accent);
+  color: var(--illustrated-nav-save-fg);
 }
 
 .illustrated-tab-button:focus-visible,
@@ -234,15 +234,15 @@ function tabIcon(key: IllustratedTabKey): string {
 @container char-info-viewer (min-width: 901px) {
   .illustrated-tabs.is-side-rail {
     align-self: stretch;
-    flex: 0 0 72px;
-    width: 72px;
+    flex: 0 0 84px;
+    width: 84px;
     min-height: 0;
     flex-direction: column;
     justify-content: flex-start;
     margin: 0;
     border-top: 0;
     border-left: 1px solid var(--illustrated-side-rail-border-color);
-    padding: 14px 6px;
+    padding: 16px 8px;
     background: var(--illustrated-side-rail-background);
     box-shadow: var(--illustrated-side-rail-shadow);
   }
@@ -258,7 +258,7 @@ function tabIcon(key: IllustratedTabKey): string {
   .illustrated-tabs.is-side-rail .illustrated-tab-scroll {
     flex: 0 1 auto;
     flex-direction: column;
-    gap: 3px;
+    gap: 6px;
     overflow: visible;
   }
 
@@ -275,18 +275,19 @@ function tabIcon(key: IllustratedTabKey): string {
     display: flex;
     width: 100%;
     min-width: 0;
-    min-height: 62px;
+    min-height: 64px;
     align-items: center;
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
-    padding: 7px 3px;
-    color: var(--illustrated-race-accent);
+    gap: 6px;
+    padding: 8px 4px;
+    color: var(--illustrated-nav-save-fg);
     background: rgba(var(--illustrated-race-accent-rgb), 0.1);
     border: 1px solid rgba(var(--illustrated-race-accent-rgb), 0.26);
     border-radius: 10px;
-    font-size: calc(9px + var(--ci-font-size-adjust, 0px));
-    font-weight: 700;
+    font-size: calc(12.5px + var(--ci-font-size-adjust, 0px));
+    font-weight: 600;
+    letter-spacing: 0.04em;
   }
 
   .illustrated-tabs.is-side-rail .illustrated-nav-save-button:hover:not(:disabled) {
@@ -296,7 +297,7 @@ function tabIcon(key: IllustratedTabKey): string {
 
   .illustrated-tabs.is-side-rail .illustrated-save-icon {
     display: block;
-    font-size: calc(15px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(18px + var(--ci-font-size-adjust, 0px));
     line-height: 1;
   }
 
@@ -309,27 +310,42 @@ function tabIcon(key: IllustratedTabKey): string {
   .illustrated-tabs.is-side-rail .illustrated-home-button {
     width: 100%;
     min-width: 0;
-    min-height: 62px;
+    min-height: 64px;
     flex-direction: column;
-    gap: 4px;
-    padding: 7px 3px;
-    font-size: calc(9px + var(--ci-font-size-adjust, 0px));
+    gap: 6px;
+    margin: 2px 0;
+    padding: 8px 4px;
+    border-radius: var(--illustrated-side-rail-tab-radius);
+    font-size: calc(12.5px + var(--ci-font-size-adjust, 0px));
+    font-weight: 600;
+    letter-spacing: 0.04em;
   }
 
   .illustrated-tabs.is-side-rail .illustrated-tab-icon {
-    font-size: calc(15px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(18px + var(--ci-font-size-adjust, 0px));
     line-height: 1;
   }
 
   .illustrated-tabs.is-side-rail .illustrated-tab-button.active {
     background: var(--illustrated-side-rail-tab-active-background);
+    box-shadow: var(--illustrated-tab-active-shadow);
+  }
+
+  .illustrated-tabs.is-side-rail .illustrated-tab-button:hover:not(:disabled) {
+    background: var(--illustrated-tab-hover-background);
+    color: var(--illustrated-tab-hover-fg);
+  }
+
+  .illustrated-tabs.is-side-rail .illustrated-tab-button.active .illustrated-tab-icon {
+    color: var(--illustrated-tab-active-icon-fg);
+    text-shadow: var(--illustrated-tab-active-icon-shadow);
   }
 
   .illustrated-tabs.is-side-rail .illustrated-tab-button.active::after {
     top: 8px;
     right: auto;
     bottom: 8px;
-    left: -6px;
+    left: -8px;
     width: 2px;
     height: auto;
   }
@@ -375,7 +391,8 @@ function tabIcon(key: IllustratedTabKey): string {
     flex-direction: column;
     gap: 4px;
     padding: 0 2px;
-    font-size: calc(10px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+    font-weight: 600;
   }
 
   #{$root} .illustrated-tab-icon {
@@ -416,7 +433,7 @@ function tabIcon(key: IllustratedTabKey): string {
     border-radius: 0;
     background: rgba(var(--illustrated-race-accent-rgb), 0.06);
     box-shadow: none;
-    color: var(--illustrated-race-accent);
+    color: var(--illustrated-nav-save-fg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -497,7 +514,8 @@ function tabIcon(key: IllustratedTabKey): string {
     min-width: 0;
     min-height: 58px;
     padding: 0 2px;
-    font-size: calc(10px + var(--ci-font-size-adjust, 0px));
+    font-size: calc(12px + var(--ci-font-size-adjust, 0px));
+    font-weight: 600;
   }
 
   #{$root}.is-side-rail .illustrated-home-button {

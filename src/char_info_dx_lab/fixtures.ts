@@ -27,7 +27,7 @@ export type DxLabFixture = {
    *
    * 不要在这里放宽产品的 URL policy，也不要把 data: 塞进正式 resolver。
    */
-  visualConfig?: unknown;
+  visualConfig?: Record<string, unknown>;
   data: CharacterData;
 };
 
@@ -38,14 +38,15 @@ export const dxLabFixtures: DxLabFixture[] = [
   {
     id: 'iris-full',
     name: '艾璃丝（完整 specialNpc）',
-    portraitSources: [
-      'https://files.catbox.moe/wa4anv.png',
-      OFFLINE_PORTRAIT_FALLBACK,
-    ],
+    portraitSources: ['https://files.catbox.moe/wa4anv.png', OFFLINE_PORTRAIT_FALLBACK],
     // 让正式 preview resolver 判定为 viewer image profile。
-    // 正常预览使用旧 DX Lab 已有的艾璃丝真实立绘 URL。
+    // 远程图库暂不可用时，保留已有立绘。
     visualConfig: {
       schema_version: 2,
+      gallery_pack_url:
+        'https://imgbed-staging.uika.cc.cd/api/public/album-gallery/ed606ab8-774d-48d1-bafe-5d42be026186',
+      // Lab 示例台词，沿用正式角色档案的显示与展开路径。
+      登场台词: '抓紧咯——飞高高！我带你去看看，天穹上面都藏着什么！',
       gallery: [{ sources: ['https://files.catbox.moe/wa4anv.png'] }],
     },
     data: {
@@ -130,8 +131,7 @@ export const dxLabFixtures: DxLabFixture[] = [
         权能: [
           {
             名称: '梦境编织',
-            效果:
-              '她能把梦的规则编入现实，让天穹化为承载居民安眠与希望的巨大水母。对艾璃丝而言，这仍是一场必须认真完成的游戏。',
+            效果: '她能把梦的规则编入现实，让天穹化为承载居民安眠与希望的巨大水母。对艾璃丝而言，这仍是一场必须认真完成的游戏。',
           },
         ],
       },
@@ -140,10 +140,13 @@ export const dxLabFixtures: DxLabFixture[] = [
   {
     id: 'anastasia-full',
     name: '安娜斯塔西娅（当前 preview）',
-    portraitSources: ['https://files.catbox.moe/hrfym1.png', OFFLINE_PORTRAIT_FALLBACK],
+    portraitSources: ['https://files.catbox.moe/z46evh.mp4', OFFLINE_PORTRAIT_FALLBACK],
     visualConfig: {
       schema_version: 2,
-      gallery: [{ sources: ['https://files.catbox.moe/hrfym1.png'] }],
+      gallery_pack_url:
+        'https://imgbed-staging.uika.cc.cd/api/public/album-gallery/f136aea8-8378-4421-971f-b06cae2670b3',
+      登场台词: '请不要碰那枚阀门，除非你想让整条管线重新唱歌。',
+      gallery: [{ sources: ['https://files.catbox.moe/z46evh.mp4'] }],
     },
     data: {
       姓名: '安娜斯塔西娅·佛罗伦丝·瓦雷利乌斯',
@@ -218,6 +221,120 @@ export const dxLabFixtures: DxLabFixture[] = [
     } as unknown as CharacterData,
   },
   {
+    id: 'venus-full',
+    name: '维纳丝（Venus）',
+    portraitSources: ['https://files.catbox.moe/64qr7k.png', OFFLINE_PORTRAIT_FALLBACK],
+    visualConfig: {
+      schema_version: 2,
+      登场台词: '来吧，抬起头。今夜的舞台，当然也为你留了一个位置。',
+      gallery: [{ sources: ['https://files.catbox.moe/64qr7k.png'] }],
+    },
+    data: {
+      姓名: '维纳丝·珀菈·索伦蒂斯',
+      生命层级: '第六层级',
+      等级: 24,
+      种族: '半人鱼',
+      身份: ['索伦蒂斯女王', '至高的阿芙罗黛蒂'],
+      职业: ['吟游诗人'],
+      性格: '【女王特权 嗯↗哈↘哈↗哈！这个位置本王买下了！】',
+      喜爱: '歌舞、服饰、珠宝、舞台、建筑、庆典，享受站在百万人的视线中心。',
+      外貌特质:
+        '外观年龄21岁，身高160cm。浅金及臀的微卷长发，碧绿圆瞳中带有金环，鳍耳。腰腹处覆有浅金色半透明的细密鱼鳞，双腿可随时化作亮金鳞片的鱼尾。',
+      衣物装饰:
+        '白色露背丝绒短衣搭配半透明泡泡袖，前短后长的半透纱裙缀满纯金铃铛；赤足，脚踝扣着魔导水晶与精雕的黄金脚链。',
+      背景故事:
+        '索伦蒂斯初代人类国王与人鱼王后的混血独女。童年时父母忙于国政，瑟涟·赛瑞利亚代替妹妹陪伴她，使她自幼接触艺术。父母跨族建国的故事使她相信浪漫，但两族的生活与利益分歧也让她明白，必须成为故事的守护者。登基时，她将法则源质升华成【煌海梦幻大剧场】，向世人宣告新王的诞生和王国的崛起。',
+      属性: {
+        力量: '4 + 5 + 3 = 12',
+        敏捷: '5 + 5 + 5 = 15',
+        体质: '5 + 5 + 4 = 14',
+        智力: '5 + 5 + 4 = 14',
+        精神: '6 + 5 + 7 = 18',
+      },
+      资源: { HP: 56073, MP: 128000, SP: 108000 },
+      技能: [
+        {
+          名称: '晶钻进行曲·快板',
+          品质: '神话',
+          类型: '主动',
+          消耗: '攻击: 16000 MP 与 8000 SP',
+          标签: '[精神][范围:5][伤害][增益][控制][艺术][威力:7000][连击]',
+          效果: {
+            晶钻爆奏: '对范围内敌方造成70%能量伤害 + 30%精神伤害',
+            喝彩进行曲: '范围内友方获得先攻检定+6、伤害增幅+25%、暴击倍率+0.1、状态抵抗+6，持续3回合',
+            '微弱法则[煌海梦幻大剧场]':
+              '展开[晶钻舞台]3回合；敌方进行精神+d20 DC28检定，失败则[眩晕]1回合并[魅惑]1回合：无法对维纳丝及其友方主动攻击',
+          },
+          描述: '她抬足叩响金铃，晶钻沿节拍炸开；喝彩越盛，队友的步伐便越无可阻挡。',
+        },
+        {
+          名称: '碎星剑舞',
+          品质: '神话',
+          类型: '主动',
+          消耗: '动作: 12000 MP 与 10000 SP',
+          标签: '[敏捷][范围:5][伤害][增益][控制][艺术][威力:6000][多段]',
+          效果: {
+            星屑斩击: '对范围内敌方造成100%物理伤害',
+            共演舞步: '自身获得闪避检定+8、先攻检定+6；范围内友方获得敏捷检定+5，持续5回合',
+            '微弱法则[煌海梦幻大剧场]': '敌方进行精神+d20 DC28检定，失败则[易伤]3回合：受到的伤害增加25%',
+          },
+          描述: '她以剑锋划出明亮的节拍，连钻石也会应和旋律，碎成环绕舞台的星尘。',
+        },
+        {
+          名称: '金铃咏叹调',
+          品质: '神话',
+          类型: '主动',
+          消耗: '动作: 12000 MP 与 10000 SP',
+          标签: '[精神][范围:5][增益][防护][艺术][持续]',
+          效果: {
+            晶钻护盾: '范围内友方获得10000点晶钻护盾，持续3回合',
+            璀璨守护: '持有晶钻护盾时，防御+2000、伤害减免+25%',
+            '微弱法则[煌海梦幻大剧场]': '受影响友方首次抵抗恐惧、魅惑、混乱等精神类负面状态失败时可重骰1次，1次/战斗',
+          },
+          描述: '她挥手洒下如雨的宝石，所有共演者都披上星光般坚不可摧的礼服。',
+        },
+        {
+          名称: '天生的主角',
+          品质: '神话',
+          类型: '被动',
+          标签: '[体质][自身][功能][表演]',
+          效果: {
+            完美体魄: '体质检定+6、精神检定+6',
+            艺术优势: '使用所有艺术相关技能时，相关检定获得[优势]',
+            '微弱法则[煌海梦幻大剧场]': '使用艺术相关技能时，若处于[劣势]，可取消该次劣势，1次/战斗',
+          },
+          描述: '她的呼吸、肌肉与灵魂都为舞台而生；只要幕布升起，便没有任何人能演得比她更好。',
+        },
+      ],
+      装备: [
+        {
+          名称: '潮汐星核冠冕',
+          品质: '神话',
+          类型: '头饰',
+          标签: '[防御:1500][徽记:索伦蒂斯王室]',
+          效果: { 精神检定修正: '+8', 法力恢复: '每回合恢复5%最大MP' },
+          描述: '汇聚了无尽海深处魔力结晶的王冠，是权力的绝对象征。',
+        },
+      ],
+      登神长阶: {
+        神位: '至高的阿芙罗黛蒂',
+        法则: [
+          {
+            名称: '煌海梦幻大剧场',
+            被动效果: { 吾乃主角: '观众（包含敌方）愈多，技能的威力和效果愈高' },
+            主动效果: {
+              万众注目: '将方圆500米内的所有单位强制拉进剧场，展开覆盖整个王国的全息天空投影，全国直播',
+              共演守则:
+                '宣告禁止离场、隐身、下毒、背刺、暗杀等不合乎美学的行为；违规者陷入【劣势】及全五维暴降的【何等失态】状态，直至剧场关闭',
+              谢幕: '剧场内战败或死亡者，强制化为彩色泡沫飘散',
+            },
+            描述: '美丽、梦幻、绝对公平的世界级舞台。在百万人的注视中寻找唯一的共演者。',
+          },
+        ],
+      },
+    } as unknown as CharacterData,
+  },
+  {
     id: 'plain',
     name: '普通角色（无立绘路径）',
     portraitSources: [],
@@ -242,4 +359,5 @@ export const dxLabThemes: { id: IllustratedV2Theme; label: string }[] = [
   { id: 'default', label: 'Default' },
   { id: 'iris', label: 'Iris' },
   { id: 'anastasia', label: 'Anastasia' },
+  { id: 'venus', label: 'Venus' },
 ];

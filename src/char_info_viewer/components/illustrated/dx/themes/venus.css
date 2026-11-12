@@ -1,0 +1,140 @@
+.illustrated-v2-theme-venus .illustrated-wrapper {
+  color-scheme: dark;
+  color: #fffdf5;
+  --illustrated-bg: #061731;
+  --illustrated-fg: #fffdf5;
+  --illustrated-fg-soft: #e2e8f0;
+  --illustrated-fg-muted: #b9d7e8;
+  --illustrated-panel: rgba(7, 21, 45, 0.72);
+  --illustrated-race-accent: #70e5bd;
+  --illustrated-race-accent-rgb: 112, 229, 189;
+  --illustrated-tier-accent: #f6d982;
+  --illustrated-tier-accent-rgb: 246, 217, 130;
+  --illustrated-shell-border-color: transparent;
+  --illustrated-shell-background-clip: padding-box;
+  --illustrated-shell-background:
+    radial-gradient(circle at 52% -10%, rgba(246, 217, 130, 0.32), transparent 30rem),
+    radial-gradient(circle at 78% 22%, rgba(86, 171, 220, 0.16), transparent 30rem),
+    radial-gradient(circle at 86% 46%, rgba(112, 229, 189, 0.055), transparent 17rem),
+    linear-gradient(180deg, rgba(246, 217, 130, 0.18) 0%, rgba(19, 55, 98, 0.78) 34%, rgba(5, 18, 43, 0.97) 100%),
+    #051226;
+  --illustrated-shell-shadow: 0 0 28px rgba(86, 171, 220, 0.14), 0 0 64px rgba(246, 217, 130, 0.16), 0 24px 64px rgba(0, 0, 0, 0.38);
+  --illustrated-portrait-pane-padding: 14px;
+  --illustrated-portrait-pane-border-right: none;
+  --illustrated-portrait-media-radius: 8px;
+  --illustrated-portrait-media-clip-path: polygon(
+    16px 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% calc(100% - 16px),
+    calc(100% - 16px) 100%,
+    16px 100%,
+    0 calc(100% - 16px),
+    0 16px
+  );
+  --illustrated-portrait-media-shadow: 0 0 0 1px rgba(185, 215, 232, 0.2), 0 16px 36px rgba(0, 0, 0, 0.28);
+  --illustrated-portrait-frame-content: '';
+  --illustrated-portrait-frame-inset: 14px;
+  --illustrated-portrait-frame-border: 2px solid rgba(246, 217, 130, 0.95);
+  --illustrated-portrait-frame-radius: 8px;
+  --illustrated-portrait-frame-clip-path: polygon(
+    18px 0,
+    calc(100% - 18px) 0,
+    100% 18px,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    18px 100%,
+    0 calc(100% - 18px),
+    0 18px
+  );
+  --illustrated-portrait-frame-shadow: inset 0 0 0 1px rgba(185, 215, 232, 0.34), 0 0 14px rgba(246, 217, 130, 0.18);
+  --illustrated-portrait-frame-background:
+    var(--venus-portrait-corner-tl-url) left 8px top 8px / min(25%, 128px) auto no-repeat,
+    var(--venus-portrait-corner-tr-url) right 8px top 8px / min(25%, 128px) auto no-repeat,
+    var(--venus-portrait-corner-bl-url) left 8px bottom 8px / min(25%, 128px) auto no-repeat,
+    var(--venus-portrait-corner-br-url) right 8px bottom 8px / min(25%, 128px) auto no-repeat,
+    linear-gradient(135deg, rgba(255, 255, 246, 0.96) 0 12px, transparent 12px) top left / 56px 56px no-repeat,
+    linear-gradient(225deg, rgba(255, 255, 246, 0.96) 0 12px, transparent 12px) top right / 56px 56px no-repeat,
+    linear-gradient(45deg, rgba(86, 171, 220, 0.86) 0 12px, transparent 12px) bottom left / 56px 56px no-repeat,
+    linear-gradient(315deg, rgba(86, 171, 220, 0.86) 0 12px, transparent 12px) bottom right / 56px 56px no-repeat;
+  --illustrated-portrait-overlay-inset: 14px;
+  --illustrated-portrait-overlay-clip-path: var(--illustrated-portrait-media-clip-path);
+  --illustrated-portrait-overlay-background:
+    linear-gradient(
+        90deg,
+        rgba(246, 217, 130, 0.98) 0 68px,
+        transparent 68px calc(100% - 68px),
+        rgba(246, 217, 130, 0.98) calc(100% - 68px)
+      )
+      top / 100% 2px no-repeat,
+    linear-gradient(
+        90deg,
+        rgba(86, 171, 220, 0.7) 0 68px,
+        transparent 68px calc(100% - 68px),
+        rgba(86, 171, 220, 0.7) calc(100% - 68px)
+      )
+      bottom / 100% 2px no-repeat,
+    linear-gradient(
+        180deg,
+        rgba(246, 217, 130, 0.98) 0 68px,
+        transparent 68px calc(100% - 68px),
+        rgba(86, 171, 220, 0.7) calc(100% - 68px)
+      )
+      left / 2px 100% no-repeat,
+    linear-gradient(
+        180deg,
+        rgba(246, 217, 130, 0.98) 0 68px,
+        transparent 68px calc(100% - 68px),
+        rgba(86, 171, 220, 0.7) calc(100% - 68px)
+      )
+      right / 2px 100% no-repeat;
+  --illustrated-data-pane-background:
+    linear-gradient(180deg, rgba(246, 217, 130, 0.14) 0%, rgba(27, 69, 111, 0.18) 34%, rgba(4, 15, 36, 0.36) 100%),
+    radial-gradient(ellipse at 50% 12%, rgba(255, 248, 221, 0.16), transparent 22rem),
+    radial-gradient(ellipse at 50% 62%, rgba(86, 171, 220, 0.1), transparent 24rem);
+  --illustrated-header-min-height: 96px;
+  --illustrated-level-order: -1;
+  --illustrated-level-line-background: transparent;
+  --illustrated-name-fg: #fffdf5;
+  --illustrated-name-letter-spacing: 0;
+  --illustrated-name-shadow:
+    0 2px 0 rgba(12, 22, 34, 0.45), 0 3px 12px rgba(0, 0, 0, 0.68), 0 0 18px rgba(246, 217, 130, 0.22);
+  --illustrated-subtitle-fg: rgba(255, 255, 246, 0.95);
+  --illustrated-subtitle-font-weight: 700;
+  --illustrated-attribute-padding-top: 14px;
+  --illustrated-attribute-border: 1px solid rgba(185, 215, 232, 0.13);
+  --illustrated-attribute-border-top: 2px solid rgba(246, 217, 130, 0.9);
+  --illustrated-attribute-border-bottom-color: rgba(185, 215, 232, 0.13);
+  --illustrated-attribute-background:
+    radial-gradient(ellipse at 50% 0, rgba(246, 217, 130, 0.2), transparent 58%),
+    linear-gradient(180deg, rgba(42, 78, 123, 0.88), rgba(8, 27, 60, 0.92) 58%, rgba(5, 15, 38, 0.94));
+  --illustrated-attribute-shadow:
+    inset 0 1px 0 rgba(255, 250, 232, 0.08), 0 12px 28px rgba(0, 0, 0, 0.24), 0 0 18px rgba(246, 217, 130, 0.08);
+  --illustrated-attribute-hover-background:
+    radial-gradient(ellipse at 50% 0, rgba(246, 217, 130, 0.24), transparent 58%),
+    linear-gradient(180deg, rgba(52, 92, 139, 0.9), rgba(9, 31, 69, 0.94) 58%, rgba(5, 15, 38, 0.96));
+  --illustrated-attribute-hover-shadow:
+    inset 0 1px 0 rgba(255, 250, 232, 0.1), 0 14px 30px rgba(0, 0, 0, 0.26), 0 0 22px rgba(246, 217, 130, 0.12);
+  --illustrated-attribute-total-fg: #fff;
+  --illustrated-attribute-value-shadow: 0 2px 8px rgba(0, 0, 0, 0.72), 0 0 14px rgba(246, 217, 130, 0.28);
+  --illustrated-resource-label-shadow: 0 0 10px rgba(112, 229, 189, 0.42);
+  --illustrated-resource-value-shadow: 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 12px rgba(246, 217, 130, 0.18);
+  --illustrated-side-rail-background: rgba(4, 18, 38, 0.94);
+  --illustrated-side-rail-border-color: rgba(246, 217, 130, 0.2);
+  --illustrated-side-rail-tab-active-background: linear-gradient(
+    90deg,
+    rgba(246, 217, 130, 0.14),
+    rgba(86, 171, 220, 0.14)
+  );
+  --illustrated-mobile-nav-background: var(--illustrated-side-rail-background);
+  --illustrated-mobile-header-padding: 8px 12px;
+  --illustrated-mobile-header-border: 1px solid rgba(246, 217, 130, 0.35);
+  --illustrated-mobile-header-radius: 6px;
+  --illustrated-mobile-header-background: rgba(4, 18, 38, 0.78);
+  --illustrated-mobile-header-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  --illustrated-mobile-name-font-size: 24px;
+  --illustrated-mobile-name-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --illustrated-mobile-quote-font-size: 12px;
+  --illustrated-nav-save-fg: var(--illustrated-tab-fg);
+  --illustrated-tab-active-background: var(--illustrated-side-rail-tab-active-background);
+}
