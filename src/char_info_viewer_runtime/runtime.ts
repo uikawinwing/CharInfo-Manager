@@ -92,12 +92,21 @@ function readMessage(messageId: number): { message: ChatMessage; swipeId: number
 }
 
 export function createCharInfoRuntime(updates: UpdateController = createUpdateController({ storage: window.parent.localStorage })): CharInfoRuntime {
+  const scriptVariables = getVariables({ type: 'script' });
+  const settings = readRuntimeSettings(scriptVariables);
+  if (settings.portraitOptions.apiKey) {
+    // Older versions persisted the key. Keep it for this session only.
+    updateVariablesWith(variables => {
+      variables.char_info_runtime.settings.portraitOptions.apiKey = '';
+      return variables;
+    }, { type: 'script' });
+  }
   const state = reactive<RuntimeViewState>({
     update: { ...updates.state },
     messages: [],
     visualRevision: 0,
     library: null,
-    settings: readRuntimeSettings(getVariables({ type: 'script' })),
+    settings,
     settingsView: null,
     saveStateByCard: {},
     mountDiagnostics: [],

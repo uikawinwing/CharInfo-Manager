@@ -797,7 +797,7 @@
                     <input v-model="portraitOptionsDraft.apiUrl" type="url" placeholder="https://api.example.com/v1" @change="applySettings" />
                   </label>
                   <label class="char-info-collapse-rule-field">
-                    <span><strong>API Key</strong><small>保存在当前脚本设置中；无需鉴权的本地接口可留空。</small></span>
+                    <span><strong>API Key</strong><small>仅本次运行有效；无需鉴权可留空。要记住连接，请用酒馆连接配置。</small></span>
                     <input v-model="portraitOptionsDraft.apiKey" type="password" autocomplete="new-password" @change="applySettings" />
                   </label>
                   <label class="char-info-collapse-rule-field">
