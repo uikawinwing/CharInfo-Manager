@@ -165,11 +165,13 @@ export function readRuntimeSettings(scriptVariables: unknown): CharInfoUiSetting
 export function mergeRuntimeSettings(scriptVariables: unknown, settings: unknown): Record<string, unknown> {
   const root = isRecord(scriptVariables) ? { ...scriptVariables } : {};
   const namespace = isRecord(root.char_info_runtime) ? { ...root.char_info_runtime } : {};
+  const persisted = normalizeRuntimeSettings(settings);
+  persisted.portraitOptions = { ...persisted.portraitOptions, apiKey: '' };
   return {
     ...root,
     char_info_runtime: {
       ...namespace,
-      settings: normalizeRuntimeSettings(settings),
+      settings: persisted,
     },
   };
 }

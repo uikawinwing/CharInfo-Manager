@@ -253,3 +253,12 @@ test('折叠设置会规范化、保存并限制借过一下的等级差', () =>
   assert.equal(readRuntimeSettings(merged).alwaysExpandRules, '种族: 精灵');
   assert.equal(readRuntimeSettings(merged).autoCollapseRules, '身份: 魔物');
 });
+
+test('自定义连接地址可保存，运行中的密钥不会进入可导出的脚本设置', () => {
+  const live = defaultRuntimeSettings();
+  live.portraitOptions = { ...live.portraitOptions, apiKey: 'fixture-only', apiUrl: 'https://example.test/v1' };
+  const stored = mergeRuntimeSettings({}, live);
+  assert.equal(JSON.stringify(stored).includes('fixture-only'), false);
+  assert.equal(live.portraitOptions.apiKey, 'fixture-only');
+  assert.equal(readRuntimeSettings(stored).portraitOptions.apiUrl, live.portraitOptions.apiUrl);
+});
