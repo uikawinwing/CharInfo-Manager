@@ -127,7 +127,8 @@ test('世界书远程图库预览限制为六并发，不再一次打出全部�
   assert.match(librarySource, /const REMOTE_PREVIEW_CONCURRENCY = 6/u);
   assert.match(librarySource, /Math\.min\(REMOTE_PREVIEW_CONCURRENCY, loaded\.length\)/u);
   assert.match(librarySource, /Array\.from\(\{ length: workerCount \}, \(\) => worker\(\)\)/u);
-  assert.match(librarySource, /loadedSources\.map\(source => loadRemotePresentations\(source\.entries, revision, source\.worldbookName\)\)/u);
+  assert.match(librarySource, /loadRemotePresentations\(loadedSources, revision\)/u);
+  assert.match(librarySource, /onBeforeUnmount\(\(\) => \{\s*entriesLoadRevision \+= 1;/u);
 });
 
 test('世界书角色库保留紧凑列表与自适应图片卡片', () => {
