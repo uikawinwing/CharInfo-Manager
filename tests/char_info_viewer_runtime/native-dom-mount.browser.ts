@@ -119,6 +119,19 @@ test('ignores char_info elements inside thinking scopes when matching the actual
   assert.equal(result.after, result.before);
 });
 
+test('mounts the named card, not a different card mentioning the same person outside game text', async () => {
+  const other = '<char_info>姓名: Alice\n种族: 人类\n备注: Iris 的朋友</char_info>';
+  const actual = '<char_info>姓名: Iris\n种族: 精灵</char_info>';
+  const raw = other + '<gametxt>' + actual + '</gametxt>';
+  for (const html of [raw, other + actual]) {
+    const result = await mountInPage(raw, html);
+    assert.deepEqual(result.modes, ['dom-element']);
+    assert.match(result.during, /姓名: Alice/);
+    assert.doesNotMatch(result.during, /姓名: Iris/);
+    assert.equal(result.before, result.after);
+  }
+});
+
 test('retains the original text-range mount for flattened but still matching content', async () => {
   const raw = '<char_info>\n姓名: Iris\n生命层级: 3\n</char_info>';
   const html = '<p>Opening</p><p>姓名: Iris 生命层级: 3</p><p>Closing</p>';
