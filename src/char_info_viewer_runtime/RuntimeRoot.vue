@@ -23,8 +23,8 @@
           :player-level="readPlayerLevel(message.messageId)"
           :generated-portrait-url="storyPortraitViews.get(card.key)?.url"
           :on-generated-portrait-load-error="() => reportPortraitLoadError(storyPortraitViews.get(card.key)?.target)"
-          :save-state="state.saveStateByCard[card.key]"
-          :save-feedback="feedback => props.saveFeedbackHandler(card.key, feedback)"
+          :save-state="state.saveStateByCard[card.saveKey]"
+          :save-feedback="feedback => props.saveFeedbackHandler(card.saveKey, feedback)"
           embedded
         >
           <template #portrait-actions="{ authored }">

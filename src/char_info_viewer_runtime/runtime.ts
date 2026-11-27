@@ -155,6 +155,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   const pendingAffinityNames = new Set<string>();
   let previousInnerThoughts: ReadonlyMap<string, string> | null = null;
   let lifecycleRevision = 0;
+  let chatRevision = 0;
   let started = false;
 
   const setSaveState = (cardKey: string, phase: 'pending' | 'success' | 'error') => {
@@ -165,6 +166,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   };
 
   const handleViewerSaveFeedback = (cardKey: string, feedback: ViewerSaveFeedback) => {
+    if (feedback.phase !== 'pending' && state.saveStateByCard[cardKey]?.phase !== 'pending') return;
     setSaveState(cardKey, feedback.phase);
   };
 
@@ -677,6 +679,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       renderKey: projection.cards.map(card => card.renderKey).join('|'),
       cards: projection.cards.map((card, index) => ({
         key: card.id,
+        saveKey: `${chatRevision}:${card.renderKey}`,
         renderKey: card.renderKey,
         yamlText: card.content,
         host: markRaw(cardMounts[index].host),
@@ -877,6 +880,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       scheduleRecentScan();
     });
     listen(tavern_events.CHAT_CHANGED, () => {
+      chatRevision += 1;
+      state.saveStateByCard = {};
       portraits.reset();
       closeProfileEditor();
       resetLibraryForChat();
