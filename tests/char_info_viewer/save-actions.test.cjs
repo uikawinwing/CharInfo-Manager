@@ -28,24 +28,34 @@ test('保存到聊天变量时把 YAML flow mapping 标签还原为可读文本'
   );
 });
 
-test('MVU 写入 Promise 卡住但数据已可读回时仍结束保存状态', async () => {
+function mockChat(t) {
+  const context = { chat: 'A', floor: 7, swipe: 0 };
+  for (const [key, value] of Object.entries({
+    SillyTavern: { characterId: 'card', getCurrentChatId: () => context.chat },
+    getLastMessageId: () => context.floor,
+    getChatMessages: () => [{ swipe_id: context.swipe }],
+    _: require('lodash'),
+  })) {
+    const original = global[key];
+    global[key] = value;
+    t.after(() => { if (original === undefined) delete global[key]; else global[key] = original; });
+  }
+  return context;
+}
+
+test('MVU 写入 Promise 卡住但数据已可读回时仍结束保存状态', async t => {
+  mockChat(t);
   const previousMvu = global.Mvu;
   const previousWaitGlobalInitialized = global.waitGlobalInitialized;
-  const previousUnderscore = global._;
-  const variables = {};
+  let variables = {};
 
   global.waitGlobalInitialized = async () => {};
-  global._ = {
-    has(object, pathText) {
-      return pathText.split('.').every((key, index, parts) => {
-        object = index === 0 ? object : object?.[parts[index - 1]];
-        return object != null && key in object;
-      });
-    },
-  };
   global.Mvu = {
     getMvuData: () => variables,
-    replaceMvuData: () => new Promise(() => {}),
+    replaceMvuData: next => {
+      variables = structuredClone(next);
+      return new Promise(() => {});
+    },
   };
 
   try {
@@ -58,14 +68,44 @@ test('MVU 写入 Promise 卡住但数据已可读回时仍结束保存状态', a
     else global.Mvu = previousMvu;
     if (previousWaitGlobalInitialized === undefined) delete global.waitGlobalInitialized;
     else global.waitGlobalInitialized = previousWaitGlobalInitialized;
-    if (previousUnderscore === undefined) delete global._;
-    else global._ = previousUnderscore;
   }
 
   assert.ok(variables.stat_data.关系列表.测试角色);
 });
 
-test('保存到聊天世界书时只写 YAML 正文，不保留 char_info wrapper', async () => {
+test('初始化期间换聊天、翻页或收到新楼层均不写入', async t => {
+  const ctx = mockChat(t);
+  for (const [key, changed] of Object.entries({ chat: 'B', swipe: 1, floor: 8 })) {
+    const old = ctx[key];
+    global.waitGlobalInitialized = async () => { ctx[key] = changed; };
+    try {
+      await assert.rejects(importToMvuVariables({ 姓名: '测试角色' }, { type: 'message', message_id: 7 }), /已变化/);
+    } finally {
+      ctx[key] = old;
+      delete global.waitGlobalInitialized;
+    }
+  }
+});
+
+test('旧角色改等级未落盘时不能报告成功，也不原地改宿主数据', async t => {
+  mockChat(t);
+  const original = { stat_data: { 关系列表: { 'A.B': { 等级: 1 } } } };
+  global.waitGlobalInitialized = async () => {};
+  global.Mvu = {
+    getMvuData: () => original,
+    replaceMvuData: () => new Promise((_, reject) => setTimeout(() => reject(Error('写入失败')), 5)),
+  };
+  try {
+    await assert.rejects(importToMvuVariables({ 姓名: 'A.B', 等级: 7 }, { type: 'message', message_id: 7 }), /写入失败/);
+    assert.equal(original.stat_data.关系列表['A.B'].等级, 1);
+  } finally {
+    delete global.waitGlobalInitialized;
+    delete global.Mvu;
+  }
+});
+
+test('保存到聊天世界书时只写 YAML 正文，不保留 char_info wrapper', async t => {
+  mockChat(t);
   const previousWindow = global.window;
   let createdEntries = null;
 
@@ -96,7 +136,8 @@ test('保存到聊天世界书时只写 YAML 正文，不保留 char_info wrappe
   assert.doesNotMatch(createdEntries[0].content, /<\/?char_info>/i);
 });
 
-test('世界书写入 Promise 卡住但条目已可读回时仍结束保存状态', async () => {
+test('世界书写入 Promise 卡住但条目已可读回时仍结束保存状态', async t => {
+  mockChat(t);
   const previousWindow = global.window;
   let entries = [];
 
@@ -118,6 +159,23 @@ test('世界书写入 Promise 卡住但条目已可读回时仍结束保存状�
       new Promise((_, reject) => setTimeout(() => reject(new Error('世界书保存状态没有随读回成功结束')), 500)),
     ]);
     assert.equal(result.apiResult, 'verified-by-readback');
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+  }
+});
+
+test('世界书已有同名同文条目，新建失败不能由旧条目冒充成功', async t => {
+  mockChat(t);
+  const previousWindow = global.window;
+  global.window = { TavernHelper: {
+    getChatWorldbookName: () => '聊天书',
+    getOrCreateChatWorldbook: () => '聊天书',
+    getWorldbook: async () => [{ name: '测试角色', content: '---\n姓名: 测试角色' }],
+    createWorldbookEntries: () => new Promise((_, reject) => setTimeout(() => reject(Error('拒绝写入')), 5)),
+  } };
+  try {
+    await assert.rejects(saveToChatWorldbook({ 姓名: '测试角色' }, '姓名: 测试角色'), /拒绝写入/);
   } finally {
     if (previousWindow === undefined) delete global.window;
     else global.window = previousWindow;
@@ -148,8 +206,9 @@ test('Viewer Save 状态跟随真实保存结果，不再使用宿主页顶部 p
   assert.match(appSource, /target:\s*'chat-variable'[\s\S]*phase:\s*'success'/u);
   assert.match(appSource, /target:\s*'worldbook'[\s\S]*phase:\s*'pending'/u);
   assert.match(appSource, /target:\s*'worldbook'[\s\S]*phase:\s*'success'/u);
-  assert.match(runtimeRootSource, /:save-state="state\.saveStateByCard\[card\.key\]"/u);
-  assert.match(runtimeRootSource, /saveFeedbackHandler\(card\.key, feedback\)/u);
+  assert.match(runtimeRootSource, /:save-state="state\.saveStateByCard\[card\.saveKey\]"/u);
+  assert.match(runtimeRootSource, /saveFeedbackHandler\(card\.saveKey, feedback\)/u);
+  assert.match(runtimeSource, /saveKey: `\$\{chatRevision\}:\$\{card\.renderKey\}`/u);
   assert.doesNotMatch(runtimeRootSource, /char-info-save-notice|state\.saveNotice/u);
   assert.match(runtimeSource, /label:\s*phase === 'pending' \? '保存中…' : phase === 'success' \? '✓ 已保存'/u);
   assert.doesNotMatch(runtimeSource, /completePendingChatVariableSave|pendingChatVariableCards/u);
