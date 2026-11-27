@@ -165,10 +165,16 @@ test('快速模式第一次建立条目，之后保存会更新同一条目而�
     assert.equal(first.created, true);
     assert.equal(entries.length, 1);
     assert.equal(entries[0].uid, first.entryUid);
+    entries[0].enabled = false;
+    entries[0].position.order = 813;
+    entries[0].content += '\n作者补写的正文';
 
     const second = await saveFlashProfileToCurrentChatWorldbook(makeProfile('https://img.example/two.webp'));
     assert.equal(second.created, false);
     assert.equal(second.entryUid, first.entryUid);
+    assert.equal(entries[0].enabled, false);
+    assert.equal(entries[0].position.order, 813);
+    assert.ok(entries[0].content.endsWith('\n作者补写的正文'));
     assert.equal(entries.length, 1);
     const managed = extractManagedEjsBlock(entries[0].content);
     assert.equal(managed.profile.gallery[0].sources[0], 'https://img.example/two.webp');

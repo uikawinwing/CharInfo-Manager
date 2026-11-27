@@ -9,6 +9,7 @@ import {
 } from '../char_info_shared/characterProfile';
 
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
+import { upsertManagedEjsBlockWithLegacyMigration } from '../char_info_shared/legacyVisualProfile';
 
 export const FLASH_PROFILE_ENTRY_PREFIX = '[DLC][角色]';
 
@@ -76,6 +77,7 @@ export function readFlashProfileFromChatVariables(
 
   const profile = normalizeProfile({
     characterName: profileName,
+    ...(Array.isArray(stored?.aliases) ? { aliases: stored.aliases.filter((alias): alias is string => typeof alias === 'string') } : {}),
     avatarUrl: readAvatarUrl(chatVariables, name) || readAvatarUrl(chatVariables, profileName),
     coverUrl: readString(stored?.cover_url),
     raceColor: readString(stored?.custom_racecolor),
@@ -129,7 +131,9 @@ export async function saveFlashProfileToCurrentChatWorldbook(
   if (existing) {
     await updateWorldbookWith(
       worldbookName,
-      entries => entries.map(entry => (entry.uid === existing.uid ? { ...entry, ...entryInput } : entry)),
+      entries => entries.map(entry => entry.uid === existing.uid
+        ? { ...entry, name: entryInput.name, content: upsertManagedEjsBlockWithLegacyMigration(entry.content, normalized) }
+        : entry),
       { render: 'immediate' },
     );
   } else {

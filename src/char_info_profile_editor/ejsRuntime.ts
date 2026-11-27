@@ -32,7 +32,7 @@ function resolveEjsTemplateRuntime(): EjsTemplateRuntimeApi {
   throw new Error('未检测到 ST-Prompt-Template 的 EjsTemplate 接口。');
 }
 
-async function evaluateProfileEditorEjs(code: string, debugEnabled: boolean, when: string): Promise<void> {
+export async function evaluateManagedEjs(code: string, debugEnabled = false, checkChat?: () => void): Promise<void> {
   const runtime = resolveEjsTemplateRuntime();
   const evaluate = runtime.evalTemplate ?? runtime.evaltemplate;
   if (!runtime.prepareContext || !evaluate || !runtime.saveVariables) {
@@ -40,13 +40,11 @@ async function evaluateProfileEditorEjs(code: string, debugEnabled: boolean, whe
   }
 
   const context = await runtime.prepareContext();
+  checkChat?.();
   await evaluate.call(runtime, code, context, {
     logging: debugEnabled,
-    when,
+    when: 'char-info-profile-editor-apply',
   });
+  checkChat?.();
   await runtime.saveVariables();
-}
-
-export async function evaluateManagedEjs(code: string, debugEnabled = false): Promise<void> {
-  await evaluateProfileEditorEjs(code, debugEnabled, 'char-info-profile-editor-apply');
 }

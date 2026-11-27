@@ -65,6 +65,21 @@ test('兼容本地旧 d.ts 的 evaltemplate 大小写', async () => {
   assert.equal(evaluated, 'managed-only');
 });
 
+test('准备 EJS 上下文时切换聊天，不执行模板或保存变量', async () => {
+  let active = 'A';
+  const calls = [];
+  const host = { EjsTemplate: {
+    async prepareContext() { active = 'B'; return {}; },
+    async evalTemplate() { calls.push('evaluate'); },
+    async saveVariables() { calls.push('save'); },
+  } };
+  host.parent = host;
+  await assert.rejects(withFakeWindow(host, () => evaluateManagedEjs('managed', false, () => {
+    if (active !== 'A') throw Error('聊天已切换');
+  })), /聊天已切换/);
+  assert.deepEqual(calls, []);
+});
+
 test('缺少 saveVariables 时拒绝假装应用成功', async () => {
   const fakeWindow = {};
   fakeWindow.parent = fakeWindow;

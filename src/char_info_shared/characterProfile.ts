@@ -28,6 +28,7 @@ export interface CharacterProfileMetadata {
  */
 export interface CharacterProfile {
   characterName: string;
+  aliases?: string[];
   avatarUrl: string;
   coverUrl: string;
   raceColor: string;
@@ -234,6 +235,12 @@ export function validateProfile(profile: CharacterProfile, options: { pendingRem
     errors.push(`角色姓名“${characterName}”属于系统保留名称，请更换。`);
   }
   validateEjsSafeText(errors, '角色姓名', profile.characterName);
+  for (const alias of profile.aliases ?? []) {
+    if (alias.length > MAX_CHARACTER_NAME_LENGTH || hasControlCharacter(alias) || RESERVED_CHARACTER_NAMES.has(alias)) {
+      errors.push('角色别名不能超过 80 个字符，也不能使用控制字符或系统保留名称。');
+    }
+    validateEjsSafeText(errors, '角色别名', alias);
+  }
   validateEjsSafeText(errors, '头像 URL', profile.avatarUrl);
   validateEjsSafeText(errors, '封面 URL', profile.coverUrl);
   validateEjsSafeText(errors, '登场台词', profile.entranceQuote);
@@ -308,8 +315,13 @@ export function normalizeProfile(
   const remoteGalleryUrl =
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
   const metadata = normalizeProfileMetadata(profile.metadata);
+  if (profile.aliases !== undefined && (!Array.isArray(profile.aliases) || profile.aliases.some(alias => typeof alias !== 'string'))) {
+    throw new Error('角色别名必须是文字列表。');
+  }
+  const aliases = [...new Set((profile.aliases ?? []).map(alias => alias.trim()).filter(alias => alias && alias !== profile.characterName.trim()))];
   return {
     characterName: profile.characterName.trim(),
+    ...(aliases.length ? { aliases } : {}),
     avatarUrl: profile.avatarUrl.trim(),
     coverUrl: typeof profile.coverUrl === 'string' ? profile.coverUrl.trim() : '',
     raceColor: profile.raceColor.trim() ? normalizeHex(profile.raceColor) : '',
@@ -527,6 +539,7 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push('  });', '');
   lines.push('  setLocalVar(`char_info.profiles[${JSON.stringify(npcName)}]`, {');
   lines.push(`    schema_version: ${CHAR_INFO_PROFILE_SCHEMA_VERSION},`);
+  if (profile.aliases?.length) lines.push('    aliases: profile.aliases,');
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
   lines.push('    ...(profile.raceColor ? { custom_racecolor: profile.raceColor } : {}),');

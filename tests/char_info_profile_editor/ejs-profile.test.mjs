@@ -71,6 +71,15 @@ test('metadata v2 会规范化可选字段、移除空故事栏目并保持作�
   });
 });
 
+test('别名经过清理后能往返世界书，旧档案仍省略该字段', () => {
+  const code = buildManagedEjsBlock({ ...profile, aliases: [' 小雪 ', '小雪', '', profile.characterName] });
+  assert.deepEqual(extractManagedEjsBlock(code).profile.aliases, ['小雪']);
+  assert.match(code, /aliases: profile.aliases/u);
+  assert.ok(!Object.hasOwn(extractManagedEjsBlock(buildManagedEjsBlock(profile)).profile, 'aliases'));
+  assert.throws(() => buildManagedEjsBlock({ ...profile, aliases: ['bad%>'] }));
+  assert.match(inspectManagedBlock(code.replace('"小雪"', '42')).reason, /别名必须是文字列表/u);
+});
+
 test('空 metadata 不写入，metadata 文本中的 EJS 分隔符会被拒绝', () => {
   const normalized = normalizeProfile({
     ...profile,

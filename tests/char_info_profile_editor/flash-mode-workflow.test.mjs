@@ -51,10 +51,11 @@ test('已知世界书或当前聊天角色时快速建立跳过找角色步骤',
 test('快速建立和完整编辑都支持自动保存位置，并在持久化后立即应用当前聊天', () => {
   assert.match(profileEditorSource, /async function saveFlashProfile\(\)[\s\S]*?hasSelectedWorldbookTarget\.value/u);
   assert.match(profileEditorSource, /saveFlashProfileToCurrentChatWorldbook\(normalizedProfile\)/u);
-  assert.match(profileEditorSource, /async function saveFlashProfile\(\)[\s\S]*?const applied = await applyCurrentProfileToCurrentChat\(\)/u);
+  assert.match(profileEditorSource, /await saveProfile\(true\)/u);
   assert.match(profileEditorSource, /function useAutomaticProfileTarget\(\)[\s\S]*?proAutoTarget\.value = true/u);
   assert.match(profileEditorSource, /async function saveToEntry\(\)[\s\S]*?saveFlashProfileToCurrentChatWorldbook\(normalizedProfile\)/u);
-  assert.match(profileEditorSource, /async function saveToEntry\(\)[\s\S]*?const applied = await applyCurrentProfileToCurrentChat\(\)/u);
+  assert.match(profileEditorSource, /await saveProfile\(false\)/u);
+  assert.match(profileEditorSource, /const applied = await applyCurrentProfileToCurrentChat\(normalizedProfile, checkChat\)/u);
   assert.match(profileEditorSource, /保存并立即生效/u);
   assert.match(profileEditorSource, /世界书中的保存内容不会丢失/u);
 });

@@ -51,6 +51,13 @@ test('角色卡预览 默认示例资料覆盖 立绘角色卡 每个分页所�
   assert.ok(Array.isArray(parsed.登神长阶?.法则) && parsed.登神长阶.法则.length > 0);
 });
 
+test('预览保留仅相册的可见性与封面字段', () => {
+  const image = { ...profile.gallery[0], viewerVisible: false, thumbnail: 'https://example.com/poster.png' };
+  const preview = buildProfileEditorViewerVisualOverride({ ...profile, gallery: [image] });
+  assert.equal(preview.config.gallery[0].viewer_visible, false);
+  assert.equal(preview.config.gallery[0].thumbnail, image.thumbnail);
+});
+
 test('角色卡预览 预览直接使用未保存 draft 的颜色、台词和完整 fallback sources', () => {
   const override = buildProfileEditorViewerVisualOverride(profile);
 
