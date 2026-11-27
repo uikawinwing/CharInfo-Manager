@@ -978,7 +978,7 @@ async function applyParsedCharacterData(
   const name = typeof data.姓名 === 'string' ? data.姓名.trim() : '';
   const profileMatch = props.previewMode ? null : resolveCharacterProfileMatch(name, chatVariables);
   nameMatchWarning.value = profileMatch?.kind === 'ambiguous'
-    ? `姓名「${name}」忽略符号后对应多个档案（${profileMatch.keys.join('、')}），请将姓名填写为其中一个档案的完整姓名。`
+    ? `姓名「${name}」对应多个档案（${profileMatch.keys.join('、')}），请填写其中一个档案的完整姓名。`
     : '';
   authoredPortrait.value = hasStatusPortrait(chatVariables, name) ||
     (resolvedData.角色图片 !== generatedUrl && hasViewerPortrait(resolvedData));
