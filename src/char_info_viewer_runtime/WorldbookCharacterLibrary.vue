@@ -730,13 +730,14 @@ function advanceCover(character: LibraryCharacter) {
   coverIndexes[character.key] = (coverIndexes[character.key] ?? 0) + 1;
 }
 
-async function loadRemotePresentations(loaded: readonly WorldbookEntry[], revision: number, worldbookName: string) {
+async function loadRemotePresentations(sources: WorldbookEntrySource<WorldbookEntry>[], revision: number) {
+  const loaded = sources.flatMap(({ worldbookName, entries }) => entries.map(entry => ({ worldbookName, entry })));
   let nextIndex = 0;
   const worker = async () => {
     while (revision === entriesLoadRevision) {
       const index = nextIndex++;
       if (index >= loaded.length) return;
-      const entry = loaded[index];
+      const { entry, worldbookName } = loaded[index];
       const inspection = inspectManagedBlock(entry.content);
       if (inspection.state !== 'valid' || !inspection.profile.remoteGalleryUrl) continue;
       try {
@@ -1038,9 +1039,7 @@ async function loadWorldbooks() {
     const loadedSources = await loadWorldbookEntrySources(worldbooks.value, getWorldbook);
     if (revision !== entriesLoadRevision) return;
     entrySources.value = loadedSources;
-    void Promise.all(
-      loadedSources.map(source => loadRemotePresentations(source.entries, revision, source.worldbookName)),
-    );
+    void loadRemotePresentations(loadedSources, revision);
     void loadEncounteredCharacters();
   } catch (caught) {
     if (revision === entriesLoadRevision) {
@@ -1114,6 +1113,7 @@ onMounted(() => {
   void loadWorldbooks();
 });
 onBeforeUnmount(() => {
+  entriesLoadRevision += 1;
   detailVideoObserver?.disconnect();
   detailVideoObserver = null;
   pauseAllDetailVideos();
