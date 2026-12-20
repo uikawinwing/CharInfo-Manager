@@ -1,0 +1,6 @@
+.ci-normal-fonts {
+  --ci-normal-text: 'CI Normal Sans', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --ci-normal-title: 'CI Normal Serif', 'Noto Serif SC', 'Source Han Serif SC', var(--ci-normal-text);
+  --ci-normal-number: Georgia, 'Times New Roman', serif;
+  font-family: var(--ci-normal-text);
+}

@@ -1,3 +1,4 @@
+import type { ViewerSaveFeedbackPhase } from '../char_info_shared/viewerSaveUi';
 import type { CurrentCharacterSnapshot, InnerThoughtUpdate } from './currentCharacterLibrary';
 import type { CharInfoFloatingButtonPosition, CharInfoUiSettings } from './runtimeSettings';
 import type { PortraitJobStatus } from './portraitJobs';
@@ -40,8 +41,7 @@ export type RuntimeSettingsView = {
 };
 
 export type RuntimeSaveState = {
-  phase: 'pending' | 'success' | 'error';
-  label: string;
+  phase: ViewerSaveFeedbackPhase;
 };
 
 export type RuntimeMountDiagnosticEntry = {

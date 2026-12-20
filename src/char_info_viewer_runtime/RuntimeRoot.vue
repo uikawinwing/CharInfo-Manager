@@ -10,6 +10,8 @@
           :key="`${card.renderKey}:${state.visualRevision}`"
           :yaml-text="card.yamlText"
           :message-id="message.messageId"
+          :normal-card-style="state.settings.normalCardStyle"
+          :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
           :font-size-adjustment="state.settings.fontSizeAdjustment"
@@ -377,6 +379,8 @@
           :key="`${state.library.messageId}:${state.library.revision}:${selectedCharacter.name}`"
           :yaml-text="selectedCharacterYaml"
           :message-id="state.library.messageId"
+          :normal-card-style="state.settings.normalCardStyle"
+          :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
           :font-size-adjustment="state.settings.fontSizeAdjustment"
@@ -507,6 +511,16 @@
                   <select v-model="themeModeDraft" @change="applySettings">
                     <option value="dark">深色</option>
                     <option value="light">浅色</option>
+                  </select>
+                </label>
+                <label>
+                  <span>
+                    <strong>普通角色卡样式</strong>
+                    <small>用于聊天和角色资料库中的无图角色，不影响立绘角色卡。</small>
+                  </span>
+                  <select v-model="normalCardStyleDraft" aria-label="普通角色卡样式" @change="applySettings">
+                    <option value="legacy">Legacy · 经典</option>
+                    <option value="folio-02">Folio-02 · 新版</option>
                   </select>
                 </label>
               </div>
@@ -1052,6 +1066,7 @@ const floorLimitDraft = ref(props.state.settings.activeFloorLimit);
 const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
+const normalCardStyleDraft = ref(props.state.settings.normalCardStyle);
 const themeModeDraft = ref(props.state.settings.themeMode);
 const fontSizeAdjustmentDraft = ref(props.state.settings.fontSizeAdjustment);
 const debugEnabledDraft = ref(props.state.settings.debugEnabled);
@@ -1402,6 +1417,7 @@ function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   maxCardsPerMessageDraft.value = settings.maxCardsPerMessage;
   effectsEnabledDraft.value = settings.effectsEnabled;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
+  normalCardStyleDraft.value = settings.normalCardStyle;
   themeModeDraft.value = settings.themeMode;
   fontSizeAdjustmentDraft.value = settings.fontSizeAdjustment;
   debugEnabledDraft.value = settings.debugEnabled;
@@ -1434,6 +1450,7 @@ function applySettings(): void {
     unlimitedCardsPerMessage: Number(maxCardsPerMessageDraft.value) === 0,
     effectsEnabled: effectsEnabledDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,
+    normalCardStyle: normalCardStyleDraft.value,
     themeMode: themeModeDraft.value,
     fontSizeAdjustment: Number(fontSizeAdjustmentDraft.value),
     debugEnabled: debugEnabledDraft.value,

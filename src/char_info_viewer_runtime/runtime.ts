@@ -148,11 +148,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   let lifecycleRevision = 0;
   let started = false;
 
-  const setSaveState = (cardKey: string, phase: 'pending' | 'success' | 'error') => {
-    state.saveStateByCard[cardKey] = {
-      phase,
-      label: phase === 'pending' ? '保存中…' : phase === 'success' ? '✓ 已保存' : '保存失败',
-    };
+  const setSaveState = (cardKey: string, phase: ViewerSaveFeedback['phase']) => {
+    state.saveStateByCard[cardKey] = { phase };
   };
 
   const handleViewerSaveFeedback = (cardKey: string, feedback: ViewerSaveFeedback) => {
@@ -380,6 +377,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     state.settings.unlimitedCardsPerMessage = nextSettings.unlimitedCardsPerMessage;
     state.settings.effectsEnabled = nextSettings.effectsEnabled;
     state.settings.forceMobileLayout = nextSettings.forceMobileLayout;
+    state.settings.normalCardStyle = nextSettings.normalCardStyle;
     state.settings.themeMode = nextSettings.themeMode;
     state.settings.fontSizeAdjustment = nextSettings.fontSizeAdjustment;
     state.settings.debugEnabled = nextSettings.debugEnabled;

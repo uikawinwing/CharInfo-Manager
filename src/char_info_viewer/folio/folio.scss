@@ -1,0 +1,463 @@
+// The normal sheet still supplies the tabs, inventory, formula warnings and save actions.
+.ci-normal-fonts.folio {
+  --gold: color-mix(in srgb, var(--metal) 28%, #ffdda2);
+  --tone: color-mix(in srgb, var(--enamel) 36%, #16273e);
+  --serif: var(--ci-normal-title);
+  position: relative;
+  box-sizing: border-box;
+  max-width: 750px;
+  margin: auto;
+  border: 1px solid color-mix(in srgb, var(--tone) 65%, #ceb887);
+  border-radius: 10px;
+  background: linear-gradient(140deg, #192638, #101b29 65%, #162132);
+  color: #e5edf7;
+  font: 400 15px/1.65 var(--ci-normal-text);
+  .folio-heading {
+    box-sizing: border-box;
+    position: relative;
+    display: block;
+    width: 100%;
+    border: 0;
+    color: inherit;
+    background:
+      radial-gradient(ellipse 26% 120% at 80% 16%, color-mix(in srgb, var(--metal) 13%, transparent), transparent),
+      radial-gradient(ellipse 93% 157% at 55% -14%, var(--tone), #13233a 97%);
+    border-radius: 9px 9px 0 0;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+    padding: 29px 245px 25px 34px;
+    overflow: hidden;
+    isolation: isolate;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 9px 9px 0;
+      border: 1px solid #efcc8552;
+      border-bottom: 0;
+      z-index: -1;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(ellipse 81% 152% at 33% -50%, transparent 98.8%, #b9e7ff30 99%, transparent 99.2%),
+        radial-gradient(ellipse 72% 119% at 76% -26%, transparent 98.7%, #b9e7ff2b 99%, transparent 99.2%),
+        radial-gradient(#ffefc877 0.6px, transparent 1px) 0 0 / 93px 59px,
+        radial-gradient(#a5dfff80 0.6px, transparent 1px) 14px 1px / 65px 83px;
+    }
+    .folio-crest {
+      width: 226px;
+      position: absolute;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: -1;
+    }
+    .rank {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      color: var(--gold);
+      font: 600 15px/1.5 var(--ci-normal-text);
+      letter-spacing: 0.08em;
+      i {
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+        background: currentColor;
+      }
+      &::after {
+        content: '';
+        background: linear-gradient(90deg, currentColor, transparent);
+        height: 1px;
+        width: 85px;
+        opacity: 0.7;
+      }
+    }
+    .name {
+      display: block;
+      color: #fff6df;
+      margin: 10px 0;
+      font: 700 37px/1.36 var(--serif);
+      letter-spacing: 0.04em;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    .role {
+      color: #ffedce;
+      font: 600 16px/1.6 var(--ci-normal-text);
+    }
+    .identity {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-top: 6px;
+      color: #d6e3f0;
+      span + span::before {
+        content: '·';
+        margin-right: 10px;
+        color: var(--gold);
+      }
+    }
+    .chevron {
+      position: absolute;
+      right: 14px;
+      top: 12px;
+      width: 18px;
+    }
+  }
+  .card-wrapper {
+    --card-shell-radius: 0;
+    .card-background-layer,
+    .frame-layer,
+    .sheet-header,
+    &::before {
+      display: none;
+    }
+  }
+  .sheet-body {
+    padding: 0 0 60px;
+  }
+  .attributes-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0 32px;
+    background: #122237;
+    border-top: 1px solid #be965f;
+  }
+  .attribute-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    border: 0;
+    border-top: 2px solid var(--gold);
+    background: #b49261;
+    padding: 12px 0 24px;
+    gap: 5px;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 1px 1px;
+      z-index: -1;
+      clip-path: inherit;
+      background:
+        linear-gradient(90deg, #050e2055, #f3ecff0d 19%, transparent 55%, #03102238 87%, #fff1),
+        linear-gradient(165deg, color-mix(in srgb, var(--tone) 68%, #121d31), #14283d);
+    }
+    .attribute-name {
+      color: var(--gold);
+      font: 600 16px/1.4 var(--serif);
+      letter-spacing: 0.12em;
+      margin: 0;
+    }
+    .attribute-total {
+      font: normal 34px/1 var(--ci-normal-number);
+      margin: 0;
+    }
+    .attribute-total:not(.is-warning) {
+      color: #fff9ea;
+    }
+  }
+  .resource-grid {
+    display: flex;
+    justify-content: space-evenly;
+    margin: 0;
+    background: linear-gradient(#122237, #101d2e);
+    padding: 17px 1%;
+    gap: 0;
+  }
+  .resource-item {
+    flex: 1;
+    display: flex;
+    flex-flow: row;
+    min-height: 0;
+    gap: 10px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    & + .resource-item {
+      border-left: 1px solid #afc7e342;
+    }
+  }
+  .resource-item::before {
+    display: none;
+  }
+  .resource-name {
+    font: 600 15px/1 var(--ci-normal-number);
+    letter-spacing: 0.08em;
+    color: #c8ddf6;
+  }
+  .resource-value {
+    color: #fff6df;
+    font: normal 22px/1.2 var(--ci-normal-number);
+  }
+  .tab-nav {
+    margin: 0;
+    padding: 0 24px;
+    background: #0d1828;
+    border-block: 1px solid #a1beda33;
+  }
+  .tab-button {
+    color: #c1cbd9;
+    flex: 1 0 auto;
+    min-width: 0;
+    font: 500 15px/1.4 var(--ci-normal-text);
+    padding: 14px 10px;
+  }
+  .tab-button.active {
+    background: linear-gradient(transparent, #eac58018);
+    color: var(--gold);
+  }
+  .tab-content {
+    padding: 24px 32px 0;
+  }
+  .profile-row {
+    gap: 36px;
+  }
+  .subsection-title {
+    color: var(--gold);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font: 600 19px/1.5 var(--serif);
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+    border: none;
+    padding: 0;
+    &::before {
+      content: '✧';
+    }
+    &::after {
+      content: '';
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, #d8b37356, transparent);
+    }
+  }
+  .story {
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 15px;
+    line-height: 1.8;
+    color: #d0dae6;
+  }
+  &.folded {
+    .folio-heading {
+      padding: 18px 48px 12px 105px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      justify-content: space-between;
+    }
+    .folio-crest {
+      width: 76px;
+      left: 14px;
+    }
+    .chevron {
+      transform: rotate(180deg);
+    }
+    .name {
+      margin: 0;
+      font-size: 23px;
+      order: -1;
+    }
+    .rank {
+      font-size: 14px;
+      flex: none;
+      &::after {
+        display: none;
+      }
+    }
+    .tab-nav,
+    .tab-content,
+    .import-action-btn,
+    .import-action-menu {
+      display: none;
+    }
+    .sheet-body {
+      padding: 9px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .attributes-grid,
+    .resource-grid {
+      border: none;
+      padding: 0;
+      gap: 10px;
+      background: none;
+      flex: auto;
+    }
+    .attribute-item,
+    .resource-item {
+      flex-direction: row;
+      justify-content: center;
+      gap: 5px;
+      padding: 0;
+      border: 0;
+      clip-path: none;
+      background: none;
+      &::before {
+        display: none;
+      }
+    }
+    .attribute-name,
+    .resource-name {
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+    .attribute-total,
+    .resource-value {
+      font-size: 18px;
+    }
+  }
+}
+@container char-info-viewer (width < 600px) {
+  .ci-normal-fonts.folio {
+    .folio-heading {
+      padding: 21px 15px 15px;
+      &::before {
+        inset: 6px 6px 0;
+      }
+      .name,
+      .role,
+      .rank {
+        max-width: 72%;
+      }
+      .rank {
+        font-size: 13px;
+        gap: 9px;
+        &::after {
+          width: 24px;
+        }
+      }
+      .name {
+        font-size: clamp(16px, 6.5cqw, 26px);
+        letter-spacing: 0;
+        margin: 7px 0;
+      }
+      .role {
+        display: block;
+        font-size: clamp(12px, 3.8cqw, 15px);
+      }
+      .identity {
+        font-size: 13px;
+        line-height: 1.65;
+        span:first-child {
+          flex-basis: 100%;
+        }
+        span:nth-child(2)::before {
+          content: none;
+        }
+      }
+      .folio-crest {
+        width: 30%;
+        right: 1%;
+        top: 39%;
+      }
+      .chevron {
+        width: 15px;
+        top: 7px;
+        right: 8px;
+      }
+    }
+    .attributes-grid {
+      padding: 0 10px;
+      gap: 5px;
+    }
+    .attribute-item {
+      padding: 9px 0 16px;
+      gap: 3px;
+      .attribute-name {
+        font-size: 13px;
+      }
+      .attribute-total {
+        font-size: 24px;
+      }
+    }
+    .resource-grid {
+      padding: 13px 0;
+    }
+    .resource-item {
+      gap: 5px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .resource-name {
+      font-size: 12px;
+    }
+    .resource-value {
+      font-size: 16px;
+    }
+    .tab-nav {
+      padding: 0 5px;
+    }
+    .tab-button {
+      padding: 12px 4px;
+      font-size: clamp(13px, 4cqw, 15px);
+    }
+    .tab-content {
+      padding: 18px 16px 0;
+    }
+    .profile-row {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .subsection-title {
+      font-size: 17px;
+    }
+    &.folded {
+      .folio-heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+        padding: 12px 12px 10px 23%;
+      }
+      .name,
+      .rank {
+        max-width: none;
+      }
+      .name {
+        font-size: clamp(15px, 5.6cqw, 22px);
+        order: 1;
+      }
+      .rank {
+        font-size: 12px;
+      }
+      .folio-crest {
+        width: 18%;
+        left: 3%;
+        top: 50%;
+      }
+      .sheet-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        padding: 8px;
+      }
+      .attributes-grid {
+        gap: 4px;
+      }
+      .resource-grid {
+        border-top: 1px solid #fff2;
+        padding-top: 7px;
+      }
+    }
+  }
+}

@@ -1,0 +1,792 @@
+// One material, frame and ink palette from the masthead to the last line of the record.
+.ci-normal-fonts.folio.papers {
+  --paper: #edeadd;
+  --ink: #243440;
+  --print: #295761;
+  --line: color-mix(in srgb, var(--print) 36%, transparent);
+  --wash: color-mix(in srgb, var(--print) 7%, transparent);
+  --muted: color-mix(in srgb, var(--ink) 73%, var(--paper));
+  --gold: var(--print);
+  --gutter: clamp(17px, 5cqw, 38px);
+  --binding: linear-gradient(90deg, #77582f1c, transparent 8%, transparent 94%, #77582f12);
+  --grain: repeating-linear-gradient(5deg, transparent 0 3px, #64290105 3px 4px);
+  --seal: var(--print);
+  --rule: 1px solid var(--line);
+  border-radius: 5px;
+  border: var(--rule);
+  color: var(--ink);
+  background: var(--binding), var(--grain), var(--paper);
+  overflow: clip;
+  font-family: var(--serif);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: clamp(5px, 1.4cqw, 11px);
+    z-index: 2;
+    pointer-events: none;
+    border: var(--rule);
+  }
+  &.guild {
+    --grain:
+      repeating-linear-gradient(91deg, #57331105 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(4deg, #81441306 0 1px, transparent 1px 4px);
+  }
+  &.army {
+    --grain: repeating-linear-gradient(0deg, transparent 0 23px, #201b1708 23px 24px);
+    font-family: var(--ci-normal-text);
+    .bureau,
+    .name,
+    .subsection-title {
+      font-family: inherit;
+    }
+    .bureau {
+      letter-spacing: 0.18em;
+    }
+  }
+  &.arcane {
+    --grain:
+      radial-gradient(#3d2f641c 0.75px, transparent 1px) 0 0/37px 39px,
+      radial-gradient(ellipse 102% 53% at 90% -19%, transparent 99.6%, #59498620 99.8%, transparent 100%);
+  }
+  .folio-heading {
+    padding: 30px 30% 12px var(--gutter);
+    background: none;
+    color: inherit;
+    overflow-wrap: anywhere;
+    &::before,
+    &::after {
+      display: none;
+    }
+    .rank {
+      max-width: none;
+      font: 600 15px/1.5 var(--serif);
+      letter-spacing: 0.04em;
+      gap: 10px;
+      color: var(--ink);
+      i {
+        height: 13px;
+        width: 1px;
+        transform: none;
+        background: var(--line);
+      }
+      &::after {
+        display: none;
+      }
+    }
+    .rank-title {
+      color: var(--print);
+      letter-spacing: 0.18em;
+      font-weight: 700;
+    }
+    .bureau {
+      display: block;
+      margin: 8px 0 1px;
+      color: var(--print);
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+    }
+    .name,
+    .role,
+    .identity {
+      color: inherit;
+      max-width: none;
+    }
+    .name {
+      margin: 3px 0 7px;
+      font-size: clamp(20px, 5.1cqw, 37px);
+    }
+    .identity {
+      margin-top: 4px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .office-seal {
+      position: absolute;
+      right: 6%;
+      top: 52%;
+      transform: translateY(-50%);
+      width: 22%;
+      max-width: 155px;
+      color: var(--seal);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+    .chevron {
+      color: var(--print);
+      right: 3.6%;
+      top: 18px;
+    }
+  }
+  &.sharing {
+    .tab-nav {
+      display: none;
+    }
+    .folio-heading {
+      cursor: default;
+      opacity: 1;
+    }
+    .tab-content {
+      margin: 0 var(--gutter);
+      border-top: 3px double var(--line);
+      padding: 14px 0 0;
+    }
+    .sheet-body {
+      padding-bottom: 22px;
+    }
+  }
+  &:not(.folded):has(.import-action-btn) .sheet-body {
+    padding-bottom: 72px;
+  }
+  .card-wrapper,
+  .story,
+  .sheet-body,
+  .attribute-name,
+  .resource-value,
+  .tab-button.active,
+  .attribute-total:not(.is-warning) {
+    color: var(--ink);
+  }
+  .resource-name,
+  .subsection-title,
+  .card-label,
+  .attribute-formula,
+  .law-effect-title {
+    color: var(--print);
+  }
+  .attributes-grid,
+  .resource-grid,
+  .tab-nav {
+    background: transparent;
+    border: 0;
+    padding-inline: 0;
+    margin: 0 var(--gutter);
+  }
+  .resource-grid {
+    padding-block: 12px 17px;
+  }
+  .resource-item + .resource-item {
+    border-color: var(--line);
+  }
+  .tab-nav {
+    border-block: var(--rule);
+  }
+  .tab-button {
+    font-family: inherit;
+    color: var(--muted);
+    padding-block: 10px;
+    &.active {
+      color: var(--print);
+      background: var(--wash);
+      border-bottom: 2px solid var(--print);
+    }
+  }
+  .tab-content {
+    padding: 20px var(--gutter) 0;
+  }
+  .subsection-title {
+    font-size: 18px;
+    &::before {
+      display: none;
+    }
+    &::after {
+      background: var(--line);
+    }
+  }
+  .story {
+    font-family: inherit;
+    line-height: 1.85;
+  }
+  .card {
+    border: 0;
+    border-bottom: var(--rule);
+    padding: 0 0 12px;
+    border-radius: 0;
+    background: transparent;
+  }
+  .card-header,
+  .card-description {
+    border-color: var(--line);
+  }
+  .card-tag,
+  .effect-name,
+  .effect-item {
+    color: inherit;
+    background: var(--wash);
+    border: none;
+    border-radius: 2px;
+  }
+  &:not([data-rank='6']) {
+    .card-title,
+    .card-subtitle {
+      color: var(--print);
+    }
+    .quality-rare {
+      color: #185884;
+    }
+    .quality-uncommon {
+      color: #205f45;
+    }
+    .quality-epic {
+      color: #743e8e;
+    }
+    .quality-legendary {
+      color: #915016;
+    }
+    .quality-mythic {
+      color: #962453;
+    }
+    .attribute-total.is-warning,
+    .formula-part-warning {
+      color: #a51c1c;
+    }
+  }
+  .import-action-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--print);
+    padding: 4px 14px;
+    font-size: 16px;
+    border-radius: 2px;
+    bottom: 18px;
+  }
+  .sheet-body {
+    padding-bottom: 30px;
+  }
+  &:not(.folded) {
+    .attributes-grid {
+      position: relative;
+      border: 0;
+      gap: 2%;
+      padding: 0 2%;
+      margin-inline: calc(var(--gutter) - 4px);
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: clamp(2px, 0.58cqw, 5px);
+        height: clamp(4px, 0.85cqw, 7px);
+      }
+      &::before {
+        background: var(--thread);
+        border-radius: 9px;
+      }
+      &::after {
+        display: none;
+      }
+    }
+    .attribute-item {
+      clip-path: none;
+      transform: none;
+      &::before {
+        display: none;
+      }
+      border: 0;
+      padding: clamp(14px, 3.9cqw, 28px) 0 clamp(36px, calc(4.8cqw + 22px), 56px);
+      background: var(--pennant) center top/100% 100% no-repeat;
+      gap: clamp(2px, 0.7cqw, 5px);
+      .attribute-name,
+      .attribute-formula {
+        color: var(--glint);
+      }
+      .attribute-total:not(.is-warning) {
+        color: #fff6df;
+      }
+      .attribute-total.is-warning,
+      .formula-part-warning {
+        color: #ffadaa;
+      }
+      .attribute-formula {
+        font-size: clamp(10px, 2.7cqw, 14px);
+        margin: 0 12%;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+  &.folded {
+    .folio-heading {
+      display: block;
+      padding: 18px 10% 10px 18%;
+      min-height: 0;
+      .name {
+        margin: 1px 0;
+        font-size: clamp(16px, 4cqw, 24px);
+      }
+      .office-seal {
+        width: 12%;
+        left: 4%;
+        max-height: 75%;
+        top: 50%;
+      }
+    }
+    .sheet-body {
+      padding: 8px var(--gutter) 18px;
+      border-top: var(--rule);
+    }
+    .attributes-grid,
+    .resource-grid {
+      margin: 0;
+      padding: 0;
+      gap: 4px;
+    }
+  }
+}
+@container char-info-viewer (width < 600px) {
+  .ci-normal-fonts.folio.papers {
+    .folio-heading {
+      padding: 18px var(--gutter) 10px;
+      .bureau {
+        font-size: 12px;
+        margin-top: 7px;
+        letter-spacing: 0.04em;
+        max-width: 70%;
+      }
+      .rank {
+        font-size: 13px;
+        gap: 7px;
+      }
+      .office-seal {
+        top: 78px;
+        width: 24%;
+        right: 5%;
+        max-width: 94px;
+      }
+      .chevron {
+        top: 12px;
+        right: 5%;
+      }
+      .name,
+      .role {
+        max-width: 72%;
+      }
+      .name {
+        font-size: clamp(16px, 5.6cqw, 26px);
+      }
+    }
+    .tab-nav {
+      margin-inline: 12px;
+    }
+    .tab-button {
+      padding-inline: 3px;
+    }
+    .subsection-title {
+      font-size: 17px;
+    }
+
+    .tab-content {
+      padding-top: 15px;
+    }
+    .resource-grid {
+      padding-block: 10px 13px;
+    }
+    &:not(.folded) .attributes-grid {
+      gap: 0;
+      margin-inline: 10px;
+    }
+
+    .attribute-total {
+      font-size: clamp(20px, 7.5cqw, 28px);
+    }
+    &.folded .folio-heading .name {
+      max-width: none;
+    }
+  }
+}
+
+// Rank is printed into the document. The office still owns its seal and attribute layout.
+.ci-normal-fonts.folio.papers[data-rank] {
+  --etch: var(--dye);
+  border-radius: 2px;
+  &[data-rank='1'] {
+    --paper: #e4e3df;
+    --ink: #33383a;
+    --print: #505658;
+    --binding: linear-gradient(95deg, #34353708, transparent);
+    border: 1px solid #777a79;
+  }
+  &[data-rank='2'],
+  &[data-rank='3'],
+  &[data-rank='4'] {
+    border: 3px solid var(--dye);
+    --seal: var(--etch);
+    --print: var(--dye);
+    --ink: var(--shade);
+    --binding: linear-gradient(105deg, color-mix(in srgb, var(--dye) 10%, transparent), transparent 60%);
+  }
+  &[data-rank='2'] {
+    --paper: #d3e3d5;
+  }
+  &[data-rank='3'] {
+    --paper: #cfdeec;
+  }
+  &[data-rank='4'] {
+    --paper: #e5d6e3;
+  }
+  &:not(.folded) {
+    .folio-heading:has(.engraving) {
+      padding-top: 0;
+    }
+    .engraving {
+      position: relative;
+      width: calc(100% + 2 * var(--gutter));
+      margin: 0 calc(-1 * var(--gutter)) 4px;
+      padding-top: 10px;
+    }
+    &:has(.engraving) .folio-heading {
+      padding-right: var(--gutter);
+      .name,
+      .role,
+      .bureau {
+        max-width: 72%;
+      }
+      .role {
+        display: block;
+      }
+      .office-seal {
+        top: 55%;
+      }
+      .chevron {
+        top: 12px;
+        right: 4%;
+      }
+    }
+  }
+  &:is([data-rank='4'], [data-rank='5'], [data-rank='6'], [data-rank='7']) {
+    &::after {
+      border: 1px solid var(--line);
+      outline: 1px solid var(--line);
+      outline-offset: 3px;
+      inset: 8px;
+    }
+    .finish {
+      display: none;
+    }
+    &.sharing .sheet-body {
+      padding-bottom: 28px;
+    }
+    &:not(.folded) .attributes-grid {
+      margin-inline: var(--gutter);
+      padding: 0;
+      &::before {
+        height: 2px;
+        background: var(--thread);
+      }
+      &::after {
+        display: none;
+      }
+    }
+    .tab-nav {
+      margin-inline: var(--gutter);
+    }
+  }
+  &[data-rank='5'] {
+    border: 2px solid var(--shade);
+    --etch: #d3b887;
+    --paper: #f1e8d6;
+    --print: var(--dye);
+    --ink: #382627;
+    --binding: linear-gradient(100deg, #73342c10, transparent 60%);
+    .folio-heading {
+      background: var(--shade);
+      --paper: var(--shade);
+      border-radius: 0;
+      --ink: #fff1d8;
+      --print: #e3c491;
+      --seal: var(--print);
+      --muted: #dfcebc;
+      --line: #d2b58275;
+      color: var(--ink);
+      border-bottom: 3px double var(--etch);
+      .office-seal {
+        opacity: 1;
+        outline: 1px dashed #d3b88780;
+        outline-offset: 3px;
+        border-radius: 50%;
+      }
+    }
+    &:not(.folded) .folio-heading {
+      margin-bottom: 16px;
+      padding-bottom: 18px;
+    }
+    &::after {
+      border-color: #b5955b99;
+      outline-color: #b5955b66;
+    }
+  }
+  &[data-rank='6'] {
+    --paper: #171f2e;
+    --ink: #f2ebdc;
+    --print: #dfc491;
+    --etch: #ceb381;
+    --binding: radial-gradient(ellipse at 50% 0%, #344257, transparent 40%);
+    --grain: repeating-linear-gradient(32deg, #ffffff03 0 1px, transparent 1px 4px);
+    .vitals dt {
+      color: var(--print);
+    }
+    .attribute-total.is-warning,
+    .formula-part-warning {
+      color: #ffb8aa;
+    }
+  }
+  &[data-rank='7'] {
+    &:not(.folded) .attribute-item {
+      .attribute-name,
+      .attribute-formula,
+      .attribute-total:not(.is-warning) {
+        color: var(--ink);
+        text-shadow: none;
+      }
+      .attribute-total.is-warning,
+      .formula-part-warning {
+        color: #912b2c;
+      }
+    }
+    --paper: #faf7ed;
+    --ink: #302c25;
+    --print: #775823;
+    --etch: #a07b3f;
+    --binding: radial-gradient(ellipse at top, #fffef9, transparent 56%);
+    --grain: repeating-linear-gradient(55deg, #8b6a2905 0 1px, transparent 1px 5px);
+
+    .vitals dt {
+      color: var(--print);
+    }
+    .folio-heading .name {
+      letter-spacing: 0.075em;
+    }
+  }
+  &:is([data-rank='6'], [data-rank='7']) {
+    --seal: var(--print);
+    border: 1px solid var(--etch);
+    &::after {
+      border-color: var(--etch);
+    }
+    &:not(.folded) .folio-heading {
+      text-align: center;
+      padding-bottom: 18px;
+      .rank,
+      .identity {
+        justify-content: center;
+      }
+      .bureau,
+      .name,
+      .role {
+        max-width: none;
+      }
+      .bureau {
+        display: inline-block;
+        vertical-align: middle;
+        margin: 0;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+      }
+      .office-seal {
+        position: static;
+        transform: none;
+        vertical-align: middle;
+        width: 26px;
+        margin-left: 7px;
+      }
+      .name {
+        font-family: var(--serif);
+        margin: 4px 0;
+        font-size: clamp(20px, 6.3cqw, 39px);
+      }
+      .rank {
+        color: var(--print);
+        margin: 0 0 4px;
+      }
+    }
+  }
+  &:not(.folded):has(.import-action-btn) .import-action-btn {
+    bottom: 22px;
+  }
+}
+// The paper identifies rank. Each office supplies its own masthead and trim.
+.ci-normal-fonts.folio.papers[data-rank] {
+  &:is([data-rank='1'], [data-rank='2']) .folio-heading {
+    padding: 20px var(--gutter) 14px;
+    .name,
+    .role,
+    .bureau {
+      max-width: none;
+    }
+    .rank {
+      padding-right: 20px;
+    }
+  }
+  &[data-rank='1'] {
+    .bureau {
+      font-weight: 400;
+    }
+  }
+  &.register:is([data-rank='2'], [data-rank='3'], [data-rank='4']) .bureau {
+    color: color-mix(in srgb, var(--faction-ink, var(--print)) 60%, var(--print));
+    border-left: 3px solid currentColor;
+    padding-left: 9px;
+  }
+  &.guild:not(.folded) .bureau {
+    letter-spacing: 0.12em;
+  }
+  &.arcane:not(.folded) {
+    .folio-heading {
+      text-align: center;
+      padding-inline: var(--gutter);
+      .rank,
+      .identity {
+        justify-content: center;
+      }
+      .bureau,
+      .name,
+      .role {
+        max-width: none;
+      }
+      .bureau {
+        letter-spacing: 0.17em;
+      }
+    }
+    &:is([data-rank='3'], [data-rank='4'], [data-rank='5']) .folio-heading .office-seal {
+      position: static;
+      display: block;
+      margin: 3px auto;
+      transform: none;
+      width: clamp(55px, 15cqw, 85px);
+    }
+    .folio-heading::before {
+      content: '';
+      display: block;
+      inset: 0;
+      position: absolute;
+      pointer-events: none;
+      border: 0;
+      opacity: 0.18;
+      background: repeating-radial-gradient(
+        ellipse at 50% 0,
+        transparent 0 26%,
+        var(--print) 26.15%,
+        transparent 26.5% 28%
+      );
+      mask-image: linear-gradient(90deg, black, transparent 36% 64%, black);
+    }
+    .bureau::before,
+    .bureau::after {
+      content: '✧';
+      margin-inline: 7px;
+    }
+  }
+  &.army:not([data-rank='5']) {
+    --imperial: #712337;
+    --braid: #dfbe81;
+    border-inline: 3px solid var(--imperial);
+    &::after {
+      border-inline: 1px solid #b18c56;
+      outline: 0;
+    }
+    .bureau {
+      color: var(--imperial);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+    }
+    .tab-nav {
+      border-block: 3px double var(--line);
+    }
+    &:not(.folded) .folio-heading {
+      padding: 0 var(--gutter) 16px;
+      text-align: left;
+      .name,
+      .role,
+      .bureau {
+        max-width: none;
+      }
+      .chevron {
+        color: var(--braid);
+        top: 5px;
+        right: 4%;
+      }
+    }
+    .imperial-band {
+      --paper: var(--imperial);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 calc(-1 * var(--gutter)) 12px;
+      padding: 0 10%;
+      color: var(--braid);
+      background: var(--imperial);
+      border-block: 4px double var(--braid);
+      height: clamp(54px, 13cqw, 86px);
+      i {
+        flex: 1;
+        height: 6px;
+        border-block: 1px solid currentColor;
+        position: relative;
+        &::after {
+          content: '';
+          position: absolute;
+          top: 2px;
+          right: 0;
+          width: 60%;
+          border-top: 2px solid currentColor;
+        }
+      }
+      i:last-child {
+        transform: scaleX(-1);
+      }
+      .griffin {
+        height: 100%;
+        width: auto;
+        aspect-ratio: 1;
+        flex: none;
+      }
+    }
+    &[data-rank='2'] .imperial-band {
+      height: 19px;
+      gap: 0;
+      i {
+        height: 2px;
+        &::after {
+          display: none;
+        }
+      }
+    }
+    &[data-rank='4'] .imperial-band {
+      height: clamp(70px, 16cqw, 106px);
+      background: linear-gradient(115deg, #541426 20%, transparent 20% 80%, #541426 80%), var(--imperial);
+    }
+    &:is([data-rank='6'], [data-rank='7']):not(.folded) .folio-heading {
+      text-align: center;
+      .imperial-band {
+        height: clamp(84px, 19cqw, 128px);
+        background: linear-gradient(90deg, transparent 36%, var(--imperial) 36% 64%, transparent 64%);
+        border: 0;
+        color: var(--etch);
+        .griffin {
+          color: var(--braid);
+        }
+        position: relative;
+        .imperial-wings {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+        }
+      }
+      .bureau {
+        display: block;
+        color: var(--print);
+        margin-top: 5px;
+      }
+      .chevron {
+        color: var(--print);
+      }
+    }
+    &[data-rank='7'] .imperial-band {
+      clip-path: polygon(0 0, 100% 0, 100% 82%, 64% 82%, 50% 100%, 36% 82%, 0 82%);
+      padding-bottom: 12px;
+    }
+  }
+}

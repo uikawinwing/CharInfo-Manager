@@ -105,7 +105,8 @@ function splitSmartList(input: string): string[] {
   const normalizeListItem = (value: string) =>
     normalizeDisplayText(
       normalizeDisplayText(value)
-        .replace(/^(?:\[|\()+|(?:\]|\))+$/g, '')
+        .replace(/^\[+|\]+$/g, '')
+        .replace(/^\((.*)\)$/s, '$1')
         .trim(),
     );
 
@@ -156,7 +157,10 @@ export function getSmartArray(input: unknown): string[] {
   if (!str || str.toLowerCase() === 'null' || str.toLowerCase() === 'none') return [];
 
   const processed = str.replace(/\]\s*\[/g, '],[').trim();
-  const content = processed.startsWith('[') && processed.endsWith(']') ? processed.slice(1, -1) : processed;
+  const wrapped =
+    (processed.startsWith('[') && processed.endsWith(']')) ||
+    (processed.startsWith('(') && processed.endsWith(')') && !/\)\s*[,;|，；、]\s*\(/.test(processed));
+  const content = wrapped ? processed.slice(1, -1) : processed;
   return splitSmartList(content);
 }
 

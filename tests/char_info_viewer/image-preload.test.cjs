@@ -10,7 +10,15 @@ const repoRoot = path.resolve(__dirname, '../..');
 const preloadSource = readFileSync(path.join(repoRoot, 'src/char_info_viewer/services/imagePreload.ts'), 'utf8');
 const runtimeSource = readFileSync(path.join(repoRoot, 'src/char_info_viewer_runtime/runtime.ts'), 'utf8');
 const illustratedSource = readFileSync(
-  path.join(repoRoot, 'src/char_info_viewer/components/illustrated/IllustratedCharacterSheet.vue'),
+  path.join(repoRoot, 'src/char_info_viewer/components/illustrated/default/IllustratedDefaultSheet.vue'),
+  'utf8',
+);
+const portraitCoreSource = readFileSync(
+  path.join(repoRoot, 'src/char_info_viewer/components/illustrated/core/useIllustratedPortrait.ts'),
+  'utf8',
+);
+const illustratedPaneSource = readFileSync(
+  path.join(repoRoot, 'src/char_info_viewer/components/illustrated/default/IllustratedPortraitPane.vue'),
   'utf8',
 );
 
@@ -83,7 +91,15 @@ test('当前角色库和立绘 Viewer 只做小窗口预热，不扫描完整图
   assert.match(runtimeSource, /baseCharacters\.slice\(0, 8\)/);
   assert.match(runtimeSource, /resolveCharacterVisualPreloadUrls\(character\.name, chatVariables, 1, sourcePriorities\)/);
   assert.match(runtimeSource, /resolveCharacterVisualPreloadUrls\(name, chatVariables, 3, sourcePriorities\)/);
-  assert.match(illustratedSource, /activePortraitIndex\.value - 1/);
-  assert.match(illustratedSource, /activePortraitIndex\.value \+ 1/);
-  assert.match(illustratedSource, /void preloadPortraitImages\(urls\)/);
+  assert.match(portraitCoreSource, /activePortraitIndex\.value - 1/);
+  assert.match(portraitCoreSource, /activePortraitIndex\.value \+ 1/);
+  assert.match(portraitCoreSource, /void preloadPortraitImages\(urls\)/);
+});
+
+test('立绘 markup 的渐进式解码与隐私属性仍保留在立绘面板', () => {
+  assert.match(portraitCoreSource, /normalizePortraitMediaUrlForBrowser/);
+  assert.match(illustratedPaneSource, /class="illustrated-portrait-image"/);
+  assert.match(illustratedPaneSource, /loading="lazy"/);
+  assert.match(illustratedPaneSource, /decoding="async"/);
+  assert.match(illustratedPaneSource, /referrerpolicy="no-referrer"/);
 });
