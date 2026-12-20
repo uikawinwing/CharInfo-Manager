@@ -1,8 +1,9 @@
-import type { InjectionKey } from 'vue';
+import type { InjectionKey, Ref } from 'vue';
 import corners from './corners.svg?url';
 import flourish from './flourish.svg?url';
 import { hexToRgb, normalizeCustomHexColor, resolveTheme } from '../../../../services/themeService';
 
+export const astraSampling: InjectionKey<Readonly<Ref<boolean>>> = Symbol('astraSampling');
 export const astraFrame: InjectionKey<(canvas: HTMLCanvasElement | null) => void> = Symbol('astraFrame');
 
 // Use the edges for the setting and the full image for the contrasting fabric/metal colour.
@@ -14,7 +15,7 @@ export function sampleArtwork(canvas: HTMLCanvasElement) {
     pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height).data;
   } catch (error) {
     // A remote portrait may display normally without allowing canvas reads.
-    if (error instanceof DOMException && error.name === 'SecurityError') return null;
+    if (typeof error === 'object' && error && 'name' in error && error.name === 'SecurityError') return null;
     throw error;
   }
   if (!pixels) return null;

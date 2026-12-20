@@ -3,7 +3,7 @@
     ref="viewerRootRef"
     class="viewer-root"
     :class="{
-      'folio-viewer-root': props.normalCardStyle === 'folio-02' && !shouldShowSpecialNpcLayout,
+      'folio-viewer-root': props.normalCardStyle !== 'legacy' && !shouldShowSpecialNpcLayout,
       'viewer-root-embedded': props.embedded,
       'special-npc-viewer-root': shouldShowSpecialNpcLayout,
       'force-mobile-layout': props.forceMobileLayout,
@@ -94,6 +94,9 @@
         :debug-enabled="props.debugEnabled"
         :force-mobile-layout="props.forceMobileLayout"
         :special-npc="shouldShowSpecialNpcLayout"
+        :style-id="props.illustratedCardStyle"
+        :data="sheetData"
+        :effects-enabled="props.effectsEnabled"
         @toggle-attribute-formula="toggleAttributeFormula"
         @toggle-import-menu="toggleImportMenu"
         @import-mvu="onImportMvu"
@@ -102,9 +105,9 @@
       />
 
       <FolioCard
-        v-else-if="vm && theme && props.normalCardStyle === 'folio-02'"
+        v-else-if="vm && theme && props.normalCardStyle !== 'legacy'"
         :data="sheetData"
-        night
+        :night="props.normalCardStyle === 'folio-02'"
         :effects-enabled="props.effectsEnabled"
         format="auto"
         :light="props.light"
@@ -158,7 +161,9 @@ import { hasStatusPortrait } from '../char_info_shared/characterProfile';
 
 import {
   DEFAULT_NORMAL_CARD_STYLE,
+  DEFAULT_ILLUSTRATED_CARD_STYLE,
   type NormalCardStyle,
+  type IllustratedCardStyle,
   DEFAULT_VIEWER_ALWAYS_EXPAND_RULES,
   DEFAULT_VIEWER_AUTO_COLLAPSE_RULES,
   DEFAULT_VIEWER_COLLAPSE_MODE_ENABLED,
@@ -194,7 +199,7 @@ import { parseCharacterYaml, parseCharacterYamlLoose } from './services/yamlPars
 import type { CharacterData, FriendlyYamlError, ThemeResolved, ViewerSaveFeedback, ViewerSaveState } from './types';
 import FolioCard from './folio/FolioCard.vue';
 import DefaultCharacterSheet from './components/DefaultCharacterSheet.vue';
-import IllustratedCharacterSheet from './components/illustrated/IllustratedCharacterSheet.vue';
+import IllustratedCharacterSheet from './components/illustrated/RuntimeIllustratedSheet.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -203,6 +208,7 @@ const props = withDefaults(
     embedded?: boolean;
     readOnly?: boolean;
     normalCardStyle?: NormalCardStyle;
+    illustratedCardStyle?: IllustratedCardStyle;
     light?: boolean;
     effectsEnabled?: boolean;
     forceMobileLayout?: boolean;
@@ -228,6 +234,7 @@ const props = withDefaults(
     embedded: false,
     readOnly: false,
     normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
+    illustratedCardStyle: DEFAULT_ILLUSTRATED_CARD_STYLE,
     light: false,
     effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
     forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,

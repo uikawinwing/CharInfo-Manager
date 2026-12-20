@@ -80,6 +80,7 @@ test('图片源优先级随既有 char_info_runtime.settings 持久化，且保�
     effectsEnabled: false,
     forceMobileLayout: false,
     normalCardStyle: 'legacy',
+    illustratedCardStyle: 'auto',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,

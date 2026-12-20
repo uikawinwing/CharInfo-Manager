@@ -16,7 +16,8 @@
       <video
         v-if="portrait.isVideoPortrait.value"
         ref="media"
-        :key="url"
+        :key="url + (sampleRemote ? '-cors' : '')"
+        :crossorigin="sampleRemote ? 'anonymous' : undefined"
         :src="url"
         :aria-label="vm.nameText"
         muted
@@ -24,18 +25,19 @@
         loop
         playsinline
         @loadeddata="loaded"
-        @error="portrait.onPortraitLoadError"
+        @error="mediaFailed"
       />
       <img
         v-else
         ref="media"
-        :key="url"
+        :key="url + (sampleRemote ? '-cors' : '')"
+        :crossorigin="sampleRemote ? 'anonymous' : undefined"
         :src="url"
         :alt="vm.nameText"
         decoding="async"
         referrerpolicy="no-referrer"
         @load="loaded"
-        @error="portrait.onPortraitLoadError"
+        @error="mediaFailed"
       />
     </template>
     <div v-if="isOverviewTab" class="tools">
@@ -66,7 +68,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, ref, watch, type Component } from 'vue';
-import { astraFrame } from './autoPalette';
+import { astraFrame, astraSampling } from './autoPalette';
 import type { CharacterViewModel } from '../../../../services/characterViewModel';
 import type { IllustratedPortraitController } from '../../core/useIllustratedPortrait';
 const props = defineProps<{
@@ -81,14 +83,25 @@ const media = ref<HTMLImageElement | HTMLVideoElement>();
 const backdrop = ref<HTMLCanvasElement>();
 const url = computed(() => props.portrait.portraitMediaUrl.value);
 const onFrame = inject(astraFrame, null);
-watch(url, () => onFrame?.(null));
+const sampling = inject(astraSampling, null);
+const displayOnly = ref(false);
+const sampleRemote = computed(() => sampling?.value && !displayOnly.value && /^https?:/i.test(url.value));
+watch(url, () => {
+  displayOnly.value = false;
+  onFrame?.(null);
+});
+function mediaFailed() {
+  // An image server may permit display without allowing canvas reads.
+  if (sampleRemote.value) displayOnly.value = true;
+  else props.portrait.onPortraitLoadError();
+}
 const expanded = ref(false);
 const ratio = ref(0.66);
 function captureCurrentFrame() {
   const source = media.value;
   if (!source) return null;
   const [width, height] =
-    source instanceof HTMLVideoElement
+    'videoWidth' in source
       ? [source.videoWidth, source.videoHeight]
       : [source.naturalWidth, source.naturalHeight];
   return width && height ? { source, width, height } : null;

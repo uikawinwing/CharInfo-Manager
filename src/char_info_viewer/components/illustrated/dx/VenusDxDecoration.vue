@@ -41,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onBeforeUnmount, ref } from 'vue';
 import VenusInvitation from './VenusInvitation.vue';
 import serifUrl from './themes/fonts/venus-serif.woff2?url';
 import sansUrl from './themes/fonts/venus-sans.woff2?url';
@@ -56,7 +56,7 @@ const overview = ref(false);
 const activity = new AbortController();
 let observer: MutationObserver;
 onMounted(() => {
-  for (const font of fonts) document.fonts.add(font);
+  for (const font of fonts) stage.value!.ownerDocument.fonts.add(font);
   const sheet = stage.value!.parentElement!.querySelector('[data-illustrated-tab]')!;
   overview.value = sheet.getAttribute('data-illustrated-tab') === 'overview';
   const postponeChime = () => {
@@ -73,8 +73,8 @@ onMounted(() => {
   });
   observer.observe(sheet, { attributes: true, attributeFilter: ['data-illustrated-tab'] });
 });
-onUnmounted(() => {
-  for (const font of fonts) document.fonts.delete(font);
+onBeforeUnmount(() => {
+  for (const font of fonts) stage.value!.ownerDocument.fonts.delete(font);
   observer.disconnect();
   activity.abort();
 });

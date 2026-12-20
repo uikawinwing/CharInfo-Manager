@@ -378,6 +378,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     state.settings.effectsEnabled = nextSettings.effectsEnabled;
     state.settings.forceMobileLayout = nextSettings.forceMobileLayout;
     state.settings.normalCardStyle = nextSettings.normalCardStyle;
+    state.settings.illustratedCardStyle = nextSettings.illustratedCardStyle;
     state.settings.themeMode = nextSettings.themeMode;
     state.settings.fontSizeAdjustment = nextSettings.fontSizeAdjustment;
     state.settings.debugEnabled = nextSettings.debugEnabled;

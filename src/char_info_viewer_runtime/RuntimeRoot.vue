@@ -11,6 +11,7 @@
           :yaml-text="card.yamlText"
           :message-id="message.messageId"
           :normal-card-style="state.settings.normalCardStyle"
+          :illustrated-card-style="state.settings.illustratedCardStyle"
           :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
@@ -380,6 +381,7 @@
           :yaml-text="selectedCharacterYaml"
           :message-id="state.library.messageId"
           :normal-card-style="state.settings.normalCardStyle"
+          :illustrated-card-style="state.settings.illustratedCardStyle"
           :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
@@ -520,7 +522,20 @@
                   </span>
                   <select v-model="normalCardStyleDraft" aria-label="普通角色卡样式" @change="applySettings">
                     <option value="legacy">Legacy · 经典</option>
-                    <option value="folio-02">Folio-02 · 新版</option>
+                    <option value="folio-01">Folio-01 · 纹章</option>
+                    <option value="folio-02">Folio-02 · 夜刻</option>
+                  </select>
+                </label>
+                <label>
+                  <span>
+                    <strong>立绘角色卡样式</strong>
+                    <small>自动按全名匹配艾璃丝、安娜斯塔西娅、维纳丝、瑟涟和露弥的专属主题，其他角色使用经典样式。</small>
+                  </span>
+                  <select v-model="illustratedCardStyleDraft" aria-label="立绘角色卡样式" @change="applySettings">
+                    <option value="auto">自动 · DX 专属</option>
+                    <option value="default">Default · 经典</option>
+                    <option value="astra-01">Astra-01</option>
+                    <option value="astra-01-auto">Astra-01 Auto · 立绘取色</option>
                   </select>
                 </label>
               </div>
@@ -1067,6 +1082,7 @@ const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
 const normalCardStyleDraft = ref(props.state.settings.normalCardStyle);
+const illustratedCardStyleDraft = ref(props.state.settings.illustratedCardStyle);
 const themeModeDraft = ref(props.state.settings.themeMode);
 const fontSizeAdjustmentDraft = ref(props.state.settings.fontSizeAdjustment);
 const debugEnabledDraft = ref(props.state.settings.debugEnabled);
@@ -1418,6 +1434,7 @@ function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   effectsEnabledDraft.value = settings.effectsEnabled;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
   normalCardStyleDraft.value = settings.normalCardStyle;
+  illustratedCardStyleDraft.value = settings.illustratedCardStyle;
   themeModeDraft.value = settings.themeMode;
   fontSizeAdjustmentDraft.value = settings.fontSizeAdjustment;
   debugEnabledDraft.value = settings.debugEnabled;
@@ -1451,6 +1468,7 @@ function applySettings(): void {
     effectsEnabled: effectsEnabledDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,
     normalCardStyle: normalCardStyleDraft.value,
+    illustratedCardStyle: illustratedCardStyleDraft.value,
     themeMode: themeModeDraft.value,
     fontSizeAdjustment: Number(fontSizeAdjustmentDraft.value),
     debugEnabled: debugEnabledDraft.value,

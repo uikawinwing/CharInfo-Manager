@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import sirenFontUrl from './themes/fonts/siren-serif.woff2?url';
 import IllustratedCharacterSheet from '../IllustratedCharacterSheet.vue';
 import type { IllustratedRendererOverrides } from '../types';
@@ -66,7 +66,7 @@ let inView = false;
 let portraitVisible = false;
 let video: HTMLVideoElement | undefined;
 function syncPlayback() {
-  visible.value = inView && !document.hidden;
+  visible.value = inView && !surface.value?.ownerDocument.hidden;
   if (!video?.isConnected) return;
   if (props.performanceMode || !visible.value || !portraitVisible) video.pause();
   else if (video.paused)
@@ -74,42 +74,45 @@ function syncPlayback() {
       if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') throw error;
     });
 }
-const observer = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (entry.target === surface.value) inView = entry.isIntersecting;
-    if (entry.target === video) portraitVisible = entry.isIntersecting;
-  }
-  syncPlayback();
-});
+let observer: IntersectionObserver | undefined;
 function observePortrait(event: Event) {
-  if (!(event.target instanceof HTMLVideoElement)) return;
-  if (video) observer.unobserve(video);
-  video = event.target;
+  const target = event.target as HTMLElement | null;
+  if (target?.tagName !== 'VIDEO') return;
+  if (video) observer?.unobserve(video);
+  video = target as HTMLVideoElement;
   video.autoplay = false;
   portraitVisible = false;
-  observer.observe(video);
+  observer?.observe(video);
 }
 onMounted(() => {
-  observer.observe(surface.value!);
-  document.addEventListener('visibilitychange', syncPlayback);
+  const root = surface.value!;
+  const doc = root.ownerDocument;
+  observer = new doc.defaultView!.IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target === root) inView = entry.isIntersecting;
+      if (entry.target === video) portraitVisible = entry.isIntersecting;
+    }
+    syncPlayback();
+  });
+  observer.observe(root);
+  if (video) observer.observe(video);
+  doc.addEventListener('visibilitychange', syncPlayback);
 });
 onBeforeUnmount(() => {
-  observer.disconnect();
-  document.removeEventListener('visibilitychange', syncPlayback);
+  observer?.disconnect();
+  surface.value?.ownerDocument.removeEventListener('visibilitychange', syncPlayback);
   video?.pause();
 });
-watchEffect(() => {
-  if (props.performanceMode && video) {
-    video.pause();
-    observer.unobserve(video);
-    video = undefined;
-  }
-});
+watch(() => props.performanceMode, syncPlayback);
 watchEffect(onCleanup => {
-  if (props.theme !== 'seren') return;
-  const serif = new FontFace('Siren Serif', `url("${sirenFontUrl}")`, { weight: '200 900', display: 'swap' });
-  document.fonts.add(serif);
-  onCleanup(() => document.fonts.delete(serif));
+  const doc = surface.value?.ownerDocument;
+  if (props.theme !== 'seren' || !doc?.defaultView) return;
+  const serif = new doc.defaultView.FontFace('Siren Serif', `url("${sirenFontUrl}")`, {
+    weight: '200 900',
+    display: 'swap',
+  });
+  doc.fonts.add(serif);
+  onCleanup(() => doc.fonts.delete(serif));
 });
 const rendererOverrides = computed<IllustratedRendererOverrides | undefined>(() => {
   const itemCard = props.overrides?.itemCard ?? DxItemCard;
