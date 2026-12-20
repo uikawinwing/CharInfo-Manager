@@ -136,7 +136,11 @@
           :read-only="!tavern"
           :show-import-menu="showImportMenu"
           v-on="savePreviewEvents"
-        />
+        >
+          <template #paperHeading="{ toggleFold, ...heading }">
+            <PaperHeading v-bind="heading" @toggle="toggleFold" />
+          </template>
+        </FolioCard>
         <IllustratedCharacterSheet
           v-else-if="theme === 'astra-01' || theme === 'astra-01-auto'"
           :key="renderKey"
@@ -185,6 +189,7 @@ import LabIcon from './LabIcon.vue';
 import LabLibrary from './LabLibrary.vue';
 import TavernPreview from './TavernPreview.vue';
 import FolioControls from './folio/FolioControls.vue';
+import PaperHeading from './folio/PaperHeading.vue';
 import FolioCard from '../char_info_viewer/folio/FolioCard.vue';
 import { formats, type Format } from '../char_info_viewer/folio/documents';
 import { samples, applySampleTier } from './folio/samples';

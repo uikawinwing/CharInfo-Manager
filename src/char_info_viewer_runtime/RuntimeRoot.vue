@@ -521,9 +521,8 @@
                     <small>用于聊天和角色资料库中的无图角色，不影响立绘角色卡。</small>
                   </span>
                   <select v-model="normalCardStyleDraft" aria-label="普通角色卡样式" @change="applySettings">
-                    <option value="legacy">Legacy · 经典</option>
-                    <option value="folio-01">Folio-01 · 纹章</option>
-                    <option value="folio-02">Folio-02 · 夜刻</option>
+                    <option value="legacy">Legacy</option>
+                    <option value="folio-02">New</option>
                   </select>
                 </label>
                 <label>
@@ -532,10 +531,8 @@
                     <small>自动按全名匹配艾璃丝、安娜斯塔西娅、维纳丝、瑟涟和露弥的专属主题，其他角色使用经典样式。</small>
                   </span>
                   <select v-model="illustratedCardStyleDraft" aria-label="立绘角色卡样式" @change="applySettings">
-                    <option value="auto">自动 · DX 专属</option>
-                    <option value="default">Default · 经典</option>
-                    <option value="astra-01">Astra-01</option>
-                    <option value="astra-01-auto">Astra-01 Auto · 立绘取色</option>
+                    <option value="auto">DX</option>
+                    <option value="default">Default</option>
                   </select>
                 </label>
               </div>

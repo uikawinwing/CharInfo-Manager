@@ -3,7 +3,7 @@
     ref="viewerRootRef"
     class="viewer-root"
     :class="{
-      'folio-viewer-root': props.normalCardStyle !== 'legacy' && !shouldShowSpecialNpcLayout,
+      'folio-viewer-root': props.normalCardStyle === 'folio-02' && !shouldShowSpecialNpcLayout,
       'viewer-root-embedded': props.embedded,
       'special-npc-viewer-root': shouldShowSpecialNpcLayout,
       'force-mobile-layout': props.forceMobileLayout,
@@ -105,9 +105,9 @@
       />
 
       <FolioCard
-        v-else-if="vm && theme && props.normalCardStyle !== 'legacy'"
+        v-else-if="vm && theme && props.normalCardStyle === 'folio-02'"
         :data="sheetData"
-        :night="props.normalCardStyle === 'folio-02'"
+        night
         :effects-enabled="props.effectsEnabled"
         format="auto"
         :light="props.light"

@@ -1,8 +1,8 @@
-export const ILLUSTRATED_CARD_STYLES = ['auto', 'default', 'astra-01', 'astra-01-auto'] as const;
+export const ILLUSTRATED_CARD_STYLES = ['auto', 'default'] as const;
 export type IllustratedCardStyle = (typeof ILLUSTRATED_CARD_STYLES)[number];
 export const DEFAULT_ILLUSTRATED_CARD_STYLE: IllustratedCardStyle = 'auto';
 
-export const NORMAL_CARD_STYLES = ['legacy', 'folio-01', 'folio-02'] as const;
+export const NORMAL_CARD_STYLES = ['legacy', 'folio-02'] as const;
 export type NormalCardStyle = (typeof NORMAL_CARD_STYLES)[number];
 export const DEFAULT_NORMAL_CARD_STYLE: NormalCardStyle = 'legacy';
 export const DEFAULT_VIEWER_ACTIVE_FLOOR_LIMIT = 6;

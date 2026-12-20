@@ -273,10 +273,14 @@ test('折叠设置会规范化、保存并限制借过一下的等级差', () =>
 
 test('立绘样式与普通样式独立保存，旧设置和未知值使用自动匹配', () => {
   assert.equal(readRuntimeSettings({}).illustratedCardStyle, 'auto');
-  for (const illustratedCardStyle of ['auto', 'default', 'astra-01', 'astra-01-auto']) {
-    const saved = mergeRuntimeSettings({}, { illustratedCardStyle, normalCardStyle: 'folio-01' });
+  for (const illustratedCardStyle of ['auto', 'default']) {
+    const saved = mergeRuntimeSettings({}, { illustratedCardStyle, normalCardStyle: 'folio-02' });
     assert.equal(readRuntimeSettings(saved).illustratedCardStyle, illustratedCardStyle);
-    assert.equal(readRuntimeSettings(saved).normalCardStyle, 'folio-01');
+    assert.equal(readRuntimeSettings(saved).normalCardStyle, 'folio-02');
+  }
+  assert.equal(normalizeRuntimeSettings({ normalCardStyle: 'folio-01' }).normalCardStyle, 'legacy');
+  for (const illustratedCardStyle of ['astra-01', 'astra-01-auto']) {
+    assert.equal(normalizeRuntimeSettings({ illustratedCardStyle }).illustratedCardStyle, 'auto');
   }
   assert.equal(normalizeRuntimeSettings({ illustratedCardStyle: 'unknown' }).illustratedCardStyle, 'auto');
 });
