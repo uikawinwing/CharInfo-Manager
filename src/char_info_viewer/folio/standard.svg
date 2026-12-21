@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 148" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="fold">
+   <stop stop-color="#000" stop-opacity=".19"/><stop offset=".09" stop-color="#fff" stop-opacity=".06"/><stop offset=".2" stop-color="#000" stop-opacity=".07"/><stop offset=".42" stop-color="#fff" stop-opacity=".06"/><stop offset=".72" stop-color="#000" stop-opacity=".045"/><stop offset=".91" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".13"/>
+  </linearGradient>
+  <pattern id="linen" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1H4M1 0V4" stroke="#fff" opacity=".16" stroke-width=".8"/></pattern>
+  <path id="cloth" d="M8 10Q56 18 104 10Q101 66 104 112HEMQ11 60 8 10Z"/>
+  <g id="loop"><path d="M-8 20V6Q-8 0-4 0H5Q8 0 8 6V20L0 25Z" fill="var(--dye)" stroke="var(--thread)"/><path d="M-7 5H7" stroke="#fff" opacity=".2" stroke-width="3"/><circle cy="17" r="2.5" fill="var(--thread)"/></g>
+ </defs>
+ <use href="#cloth" y="4" fill="#000" opacity=".24"/>
+ <use href="#cloth" fill="var(--dye)" stroke="var(--thread)" stroke-opacity=".65"/>
+ <use href="#cloth" transform="translate(5 5) scale(.91 .92)" fill="none" stroke="var(--thread)" opacity=".74" stroke-width="1.2" stroke-dasharray="3 2"/>
+ <path d="M9 15Q56 23 103 15" fill="none" stroke="var(--thread)" stroke-width="6"/>
+ <use href="#loop" x="24"/><use href="#loop" x="88"/>
+ <path d="DEVICE" fill="var(--thread)"/>
+ <use href="#cloth" fill="url(#linen)"/><use href="#cloth" fill="url(#fold)"/>
+</svg>

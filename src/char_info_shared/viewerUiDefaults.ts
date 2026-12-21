@@ -1,3 +1,6 @@
+export const NORMAL_CARD_STYLES = ['legacy', 'folio-02'] as const;
+export type NormalCardStyle = (typeof NORMAL_CARD_STYLES)[number];
+export const DEFAULT_NORMAL_CARD_STYLE: NormalCardStyle = 'legacy';
 export const DEFAULT_VIEWER_ACTIVE_FLOOR_LIMIT = 6;
 export const DEFAULT_VIEWER_EFFECTS_ENABLED = true;
 export const DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT = false;

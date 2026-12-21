@@ -1,0 +1,333 @@
+.illustrated-wrapper.astra-01 {
+  --astra-serif: Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
+  --gold: #f5d599;
+  --crest-height: 94px;
+  --quote-gap: 32px;
+  --illustrated-bg: #10182d;
+  --illustrated-fg: #f6f3ec;
+  --illustrated-fg-soft: #dae4fa;
+  --illustrated-fg-muted: #b5c4e0;
+  --illustrated-race-accent: var(--gold);
+  --illustrated-race-accent-rgb: 245, 213, 153;
+  --illustrated-tier-accent: #b6cdfc;
+  --illustrated-tier-accent-rgb: 182, 205, 252;
+  --illustrated-shell-border-color: #ab996f;
+  --illustrated-shell-background: #10182e;
+  --illustrated-shell-shadow: 0 22px 55px #02061566;
+  --illustrated-data-pane-background: linear-gradient(150deg, #1d2c4c, #11172f 65%);
+  --illustrated-detail-pane-background: linear-gradient(150deg, #1d2c4c, #11172f 65%);
+  --illustrated-detail-wallpaper-opacity: 0;
+  --illustrated-group-panel-background: #111c36;
+  --illustrated-group-panel-radius: 5px;
+  --illustrated-group-panel-border-color: #ddcb9b55;
+  --illustrated-group-toggle-background: linear-gradient(90deg, #354061, #202e49);
+  --illustrated-compact-row-background: linear-gradient(115deg, #1e2c48, #15203a);
+  --illustrated-compact-tag-background: #324365;
+  --illustrated-compact-tag-fg: #e0eafd;
+  --illustrated-compact-row-description-fg: #b0bfd8;
+  --illustrated-item-shadow: none;
+  --illustrated-compact-effect-name-fg: #f6dba9;
+  --illustrated-compact-effect-name-background: #443c43;
+  --illustrated-compact-description-fg: #becce3;
+  --illustrated-surface-card: #1b2946;
+  --illustrated-panel: #121f39;
+  --illustrated-panel-solid: #101b33;
+  --illustrated-profile-story-background: #121c34;
+  --illustrated-profile-story-mobile-background: #121c34;
+  .illustrated-shell.is-special-npc {
+    display: grid;
+    grid-template-columns: 46% minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 82px;
+    border-radius: 10px;
+    box-sizing: border-box;
+    .astra-art {
+      grid-area: 1/1/-1/2;
+      border-right: 1px solid #c3a47199;
+    }
+    .illustrated-data-pane {
+      grid-area: 1/2/2/3;
+    }
+    .astra-nav {
+      grid-area: 2/2/3/3;
+    }
+    &.is-divinity-tab {
+      .astra-art {
+        display: none;
+      }
+      .illustrated-data-pane,
+      .astra-nav {
+        grid-column: 1/-1;
+      }
+    }
+    &.is-overview-tab .illustrated-data-pane {
+      display: flex;
+      flex-direction: column;
+      justify-content: safe center;
+      gap: 36px;
+      padding: 22px 6% 132px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #bca07355 transparent;
+      background:
+        radial-gradient(circle at 17% 26%, #ffefd992 0.7px, transparent 1.3px) 0 0/137px 113px,
+        radial-gradient(circle at 65% 52%, #e0e8ff55 0.6px, transparent 1px) 0 0/73px 97px,
+        radial-gradient(circle at 45% 28%, #ffebcc85 0.5px, transparent 1px) 0 0/99px 61px,
+        radial-gradient(ellipse 57% 24% at 50% 100%, #ffce98 0%, #c89083 27%, transparent 77%),
+        radial-gradient(ellipse at 50% 100%, #69557c, transparent 58%),
+        linear-gradient(175deg, #0a132a, #1e3156 55%, #444974);
+      .illustrated-desktop-header {
+        display: block;
+        width: 100%;
+        margin: 0;
+        flex: none;
+      }
+      .illustrated-panels {
+        display: block;
+        flex: none;
+        overflow: visible;
+        padding: 0;
+        min-width: 0;
+      }
+    }
+    &:has(.astra-art.is-expanded) {
+      .astra-art {
+        grid-area: 1/1/-1/-1;
+        border: none;
+      }
+      .illustrated-data-pane,
+      .astra-nav {
+        display: none;
+      }
+    }
+  }
+}
+@container char-info-viewer (min-width:901px) {
+  .illustrated-wrapper.astra-01:not(.force-mobile-layout)
+    .illustrated-shell.is-special-npc.is-overview-tab:has(.astra-art.is-wide:not(.is-expanded)) {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) 235px 73px;
+    --crest-height: 55px;
+    --crest-gap: 8px;
+    --astra-name: 29px;
+    --name-gap: 6px;
+    --astra-small: 14px;
+    --sigil: 46px;
+    --score: 29px;
+    --stat-gap: 4px;
+    --quote-gap: 12px;
+    --quote-mark: 36px;
+    --quote-size: 16px;
+    --horizon: 55px;
+    --sun-aspect: 0.235;
+    .astra-art {
+      grid-area: 1/1/2/2;
+      border: 0;
+      border-bottom: 1px solid #c3a47199;
+    }
+    .illustrated-data-pane {
+      grid-area: 2/1/3/2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: safe center;
+      gap: 4%;
+      padding: 14px 4% 42px;
+    }
+    .astra-nav {
+      grid-area: 3/1/4/2;
+      padding-inline: 14%;
+    }
+  }
+}
+@mixin small-astra {
+  .illustrated-shell.is-special-npc {
+    --nav-text: 12px;
+    --nav-icon: 20px;
+    --crest-height: 49px;
+    --crest-gap: 7px;
+    --astra-name: 23px;
+    --name-gap: 5px;
+    --astra-small: 13px;
+    --sigil: 36px;
+    --score: 26px;
+    --stat-gap: 3px;
+    --quote-gap: 11px;
+    --quote-size: 15px;
+    --quote-mark: 34px;
+    --horizon: 49px;
+    --sun-aspect: 0.72;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) 63px;
+    aspect-ratio: auto;
+    height: clamp(570px, 177cqw, 740px);
+    .astra-art {
+      display: none;
+    }
+    .illustrated-data-pane {
+      grid-area: 1/1/2/2;
+    }
+    .astra-nav {
+      grid-area: 2/1/3/2;
+    }
+    &.is-overview-tab:not(:has(.is-expanded)) {
+      height: auto;
+      grid-template-rows: clamp(198px, 70cqw, 310px) auto 59px;
+      &:has(.is-wide) {
+        grid-template-rows: auto auto 59px;
+        .astra-art {
+          aspect-ratio: var(--art-ratio);
+          width: 100%;
+          min-height: 160px;
+        }
+      }
+      .astra-art {
+        grid-area: 1/1/2/2;
+        display: grid;
+        border: 0;
+        border-bottom: 1px solid #c3a47199;
+      }
+      .illustrated-data-pane {
+        grid-area: 2/1/3/2;
+        padding: 9px 5% 49px;
+        display: flex;
+        .illustrated-desktop-header,
+        .illustrated-panels {
+          display: block;
+        }
+        gap: 12px;
+        overflow: visible;
+      }
+      .astra-nav {
+        grid-area: 3/1/4/2;
+      }
+    }
+    .astra-art.is-expanded {
+      display: grid;
+    }
+  }
+}
+@container char-info-viewer (max-width:900px) {
+  .illustrated-wrapper.astra-01 {
+    @include small-astra;
+  }
+}
+
+// Mobile cover: a single image runs behind the entire sheet, including navigation.
+@container char-info-viewer (width < 680px) {
+  .illustrated-wrapper.astra-01.is-special-npc
+    .illustrated-shell.is-special-npc.is-overview-tab:not(:has(.is-expanded)) {
+    grid-template-rows: minmax(clamp(198px, 80cqw, 330px), 1fr) auto 59px;
+    min-height: clamp(546px, 177cqw, 740px);
+    --horizon: 0px;
+    --gold: #ffe0a7;
+    --quote-gap: 13px;
+    &:has(.is-wide) {
+      grid-template-rows: minmax(156px, 61cqw) auto 59px;
+      min-height: 0;
+    }
+    .astra-art,
+    .astra-art.is-wide {
+      grid-area: 1 / 1 / -1 / -1;
+      aspect-ratio: auto;
+      min-height: 0;
+      border: 0;
+    }
+    .illustrated-data-pane {
+      grid-area: 2 / 1 / 3 / 2;
+      max-height: none;
+      padding: 0 5% 15px;
+      background: none;
+      gap: 16px;
+      text-shadow:
+        0 1px 5px #030614,
+        0 1px 2px #030614;
+      pointer-events: none;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -115px 0 -60px;
+        z-index: -1;
+        background: linear-gradient(
+          transparent,
+          rgba(8, 12, 27, 0.58) 28%,
+          rgba(8, 12, 27, 0.73) 58%,
+          rgba(6, 10, 24, 0.92)
+        );
+      }
+    }
+    .illustrated-panels,
+    .astra-title {
+      pointer-events: auto;
+    }
+    .astra-nav {
+      background: transparent;
+      border-color: #ffe2ad55;
+    }
+  }
+}
+.illustrated-wrapper.astra-01.force-mobile-layout {
+  @include small-astra;
+}
+
+// A desktop chat at 50% can be narrower than the usual desktop breakpoint.
+@container char-info-viewer (min-width: 680px) and (max-width: 900px) {
+  .illustrated-wrapper.astra-01.is-special-npc:not(.force-mobile-layout) {
+    max-width: 100%;
+    .illustrated-shell.is-special-npc {
+      height: clamp(550px, 69cqw, 620px);
+      --nav-text: 14px;
+      --nav-icon: 22px;
+      .astra-nav {
+        padding-inline: 9%;
+      }
+      &.is-overview-tab:not(:has(.is-expanded)) {
+        height: clamp(550px, 69cqw, 620px);
+        grid-template-columns: 45% minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) 64px;
+        .astra-art {
+          grid-area: 1/1/2/2;
+          border: 0;
+        }
+        .illustrated-data-pane {
+          grid-area: 1/2/2/3;
+          padding: 18px 5% 85px;
+          gap: 26px;
+          overflow-y: auto;
+        }
+        .astra-nav {
+          grid-area: 2/1/3/3;
+        }
+        --horizon: 85px;
+        --horizon-width: 55%;
+        --sun-aspect: 1;
+        --sigil: 48px;
+        --score: 30px;
+        --astra-name: 27px;
+        --quote-gap: 24px;
+        &:has(.is-wide) {
+          height: auto;
+          grid-template-columns: 100%;
+          grid-template-rows: clamp(305px, 45cqw, 400px) auto 64px;
+          .astra-art {
+            aspect-ratio: auto;
+          }
+          .illustrated-data-pane {
+            grid-area: 2/1/3/2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: center;
+            gap: 5%;
+            padding: 18px 4% 50px;
+          }
+          .astra-nav {
+            grid-area: 3/1/4/2;
+          }
+          --horizon: 55px;
+          --horizon-width: 100%;
+          --sun-aspect: 0.35;
+          --sigil: 37px;
+          --quote-gap: 12px;
+        }
+      }
+    }
+  }
+}

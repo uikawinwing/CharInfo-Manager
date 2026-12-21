@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 148" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="cloth" x2="1" y2=".06">
+      <stop stop-color="var(--shade)"/><stop offset=".18" stop-color="var(--dye)"/>
+      <stop offset=".45" stop-color="var(--shade)"/><stop offset=".82" stop-color="var(--dye)"/>
+      <stop offset="1" stop-color="var(--shade)"/>
+    </linearGradient>
+    <linearGradient id="loop" x2="0" y2="1"><stop stop-color="#452118"/><stop offset=".17" stop-color="var(--thread)"/><stop offset=".42" stop-color="var(--dye)"/><stop offset="1" stop-color="var(--shade)"/></linearGradient>
+    <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#361706" stop-opacity=".5"/><stop offset=".09" stop-color="#361706" stop-opacity="0"/><stop offset=".7" stop-color="#361706" stop-opacity="0"/><stop offset="1" stop-color="#321203" stop-opacity=".48"/></linearGradient>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3M0 0V3" stroke="#fff0bc" opacity=".1" stroke-width=".6"/></pattern>
+    <path id="cut" d="M10 10Q56 15 102 10Q99 69 104 112HEMQ13 73 10 10Z"/>
+    <g id="strap"><path d="M-8 18V4Q-8 0-5 0H5Q8 0 8 4V18L0 23Z" fill="url(#loop)" stroke="var(--shade)"/><path d="M-5 2V16L0 19 5 16V2" fill="none" stroke="#edbe75" stroke-width=".8"/><circle cy="13" r="2.2" fill="#edbe75" stroke="#421a0a"/></g>
+  </defs>
+  <use href="#cut" x="2" y="5" fill="#412209" opacity=".14"/>
+  <use href="#cut" x="1" y="2" fill="#412209" opacity=".26"/>
+  <use href="#cut" fill="url(#cloth)" stroke="var(--shade)" stroke-width="1.4"/>
+  <use href="#cut" fill="url(#edge)"/><use href="#cut" fill="url(#weave)"/>
+  <use href="#cut" transform="translate(4 5) scale(.93 .91)" fill="none" stroke="var(--thread)" stroke-width="1.6"/>
+  <use href="#cut" class="seam" transform="translate(8 9) scale(.86 .84)" fill="none" stroke="var(--light)" stroke-dasharray="2 2" opacity=".7"/>
+  <use href="#strap" x="25"/><use href="#strap" x="87"/>
+  <path fill="var(--light)" opacity=".8" d="DEVICE"/>
+</svg>

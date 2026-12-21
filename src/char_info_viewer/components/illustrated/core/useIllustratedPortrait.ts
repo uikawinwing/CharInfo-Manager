@@ -78,7 +78,10 @@ export function useIllustratedPortrait(options: {
     () => readVm().imageSourceGroups.length > 1 || readVm().imageUrls.length > 1,
   );
   const isVideoPortrait = computed(
-    () => normalizePortraitMediaUrlForBrowser(activePortraitUrl.value)?.kind === 'video',
+    () =>
+      // DX Lab 的单文件预览内嵌 WebM，远程图库仍由原有 URL 规则校验。
+      activePortraitUrl.value.startsWith('data:video/webm;base64,') ||
+      normalizePortraitMediaUrlForBrowser(activePortraitUrl.value)?.kind === 'video',
   );
   const portraitMediaUrl = computed(() => {
     if (portraitRetryAttempt.value === 0) return activePortraitUrl.value;
@@ -138,6 +141,7 @@ export function useIllustratedPortrait(options: {
   watch(
     portraitMediaUrl,
     url => {
+      portraitLoaded.value = false;
       portraitLoadTimeout.clear();
       if (url && !portraitLoadFailed.value) {
         debugPortraitFallback('try');
@@ -164,7 +168,6 @@ export function useIllustratedPortrait(options: {
       activePortraitIndex.value = resolveInitialPortraitIndex();
       activePortraitSourceIndex.value = 0;
       portraitLoadFailed.value = false;
-      portraitLoaded.value = false;
       portraitRetryAttempt.value = 0;
     },
   );

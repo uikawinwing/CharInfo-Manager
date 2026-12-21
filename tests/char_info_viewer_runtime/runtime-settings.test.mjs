@@ -18,6 +18,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
     unlimitedCardsPerMessage: false,
     effectsEnabled: true,
     forceMobileLayout: false,
+    normalCardStyle: 'legacy',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -40,6 +41,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: false,
       effectsEnabled: true,
       forceMobileLayout: false,
+      normalCardStyle: 'legacy',
       themeMode: 'dark',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -64,6 +66,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: false,
       effectsEnabled: false,
       forceMobileLayout: false,
+      normalCardStyle: 'legacy',
       themeMode: 'light',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -76,6 +79,13 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       imageSourcePriority: ['files.catbox.moe', 'i.ibb.co'],
     },
   );
+});
+
+test('普通角色卡样式兼容旧设置，保留选择并回退未知样式', () => {
+  assert.equal(readRuntimeSettings({}).normalCardStyle, 'legacy');
+  const saved = mergeRuntimeSettings({}, { normalCardStyle: 'folio-02' });
+  assert.equal(readRuntimeSettings(saved).normalCardStyle, 'folio-02');
+  assert.equal(normalizeRuntimeSettings({ normalCardStyle: 'unknown' }).normalCardStyle, 'legacy');
 });
 
 test('切换界面主题会同步当前运行时 reactive state，避免浅色立即被旧深色状态覆盖', async () => {
@@ -136,6 +146,7 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
     unlimitedCardsPerMessage: false,
     effectsEnabled: false,
     forceMobileLayout: false,
+    normalCardStyle: 'legacy',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -162,6 +173,7 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
           unlimitedCardsPerMessage: false,
           effectsEnabled: true,
           forceMobileLayout: false,
+          normalCardStyle: 'legacy',
           themeMode: 'dark',
           fontSizeAdjustment: 0,
           debugEnabled: false,

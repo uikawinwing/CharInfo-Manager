@@ -1,26 +1,49 @@
 <template>
   <div
+    ref="surface"
     class="illustrated-v2-surface"
-    :class="`illustrated-v2-theme-${theme}`"
+    :class="[`illustrated-v2-theme-${theme}`, { 'dx-static': performanceMode, 'dx-paused': !visible }]"
     :style="theme === 'venus' ? venusPortraitCssVars : undefined"
+    @loadstart.capture="observePortrait"
   >
     <IllustratedCharacterSheet v-bind="$attrs" :overrides="rendererOverrides" />
-    <IrisDxDecoration v-if="theme === 'iris'" />
+    <IrisDxDecoration v-if="theme === 'iris'" :performance-mode="performanceMode" />
     <AnastasiaDxDecoration v-else-if="theme === 'anastasia'" />
     <VenusDxDecoration v-else-if="theme === 'venus'" />
+    <SirenDxDecoration v-else-if="theme === 'seren'" :performance-mode="performanceMode" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+import sirenFontUrl from './themes/fonts/siren-serif.woff2?url';
 import IllustratedCharacterSheet from '../IllustratedCharacterSheet.vue';
 import type { IllustratedRendererOverrides } from '../types';
 import AnastasiaDxDecoration from './AnastasiaDxDecoration.vue';
 import AnastasiaDxOverview from './AnastasiaDxOverview.vue';
-import IllustratedDxHeader from './IllustratedDxHeader.vue';
+import DxItemCard from './DxItemCard.vue';
+import LumiDxHeader from './LumiDxHeader.vue';
+import LumiDxDivinity from './LumiDxDivinity.vue';
+import LumiDxOverview from './LumiDxOverview.vue';
+import LumiDxNavigation from './LumiDxNavigation.vue';
+import './themes/lumi.css';
+import AnastasiaDxHeader from './AnastasiaDxHeader.vue';
+import AnastasiaDxNavigation from './AnastasiaDxNavigation.vue';
 import IrisDxDecoration from './IrisDxDecoration.vue';
+import IrisDxDivinity from './IrisDxDivinity.vue';
+import IrisDxHeader from './IrisDxHeader.vue';
+import IrisDxNavigation from './IrisDxNavigation.vue';
+import IrisDxOverview from './IrisDxOverview.vue';
+import SirenDxHeader from './SirenDxHeader.vue';
+import SirenDxDecoration from './SirenDxDecoration.vue';
+import SirenDxOverview from './SirenDxOverview.vue';
+import SirenDxDivinity from './SirenDxDivinity.vue';
+import SirenDxNavigation from './SirenDxNavigation.vue';
+import './themes/siren.css';
 import VenusDxDecoration from './VenusDxDecoration.vue';
 import VenusDxHeader from './VenusDxHeader.vue';
+import VenusDxNavigation from './VenusDxNavigation.vue';
+import VenusDxOverview from './VenusDxOverview.vue';
 import VenusDivinityStage from './VenusDivinityStage.vue';
 import { venusPortraitCssVars } from './venusAssets';
 import './decoration.css';
@@ -28,17 +51,95 @@ import './themes/iris.css';
 import './themes/anastasia.css';
 import './themes/venus.css';
 
-export type IllustratedV2Theme = 'default' | 'iris' | 'anastasia' | 'venus' | 'seren';
+export type IllustratedV2Theme = 'default' | 'iris' | 'anastasia' | 'venus' | 'seren' | 'lumi';
 
-const props = withDefaults(defineProps<{ theme?: IllustratedV2Theme; overrides?: IllustratedRendererOverrides }>(), {
-  theme: 'default',
-  overrides: undefined,
+const props = withDefaults(
+  defineProps<{ theme?: IllustratedV2Theme; overrides?: IllustratedRendererOverrides; performanceMode?: boolean }>(),
+  {
+    theme: 'default',
+    overrides: undefined,
+  },
+);
+const surface = ref<HTMLElement>();
+const visible = ref(false);
+let inView = false;
+let portraitVisible = false;
+let video: HTMLVideoElement | undefined;
+function syncPlayback() {
+  visible.value = inView && !document.hidden;
+  if (!video?.isConnected) return;
+  if (props.performanceMode || !visible.value || !portraitVisible) video.pause();
+  else if (video.paused)
+    void video.play().catch(error => {
+      if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') throw error;
+    });
+}
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.target === surface.value) inView = entry.isIntersecting;
+    if (entry.target === video) portraitVisible = entry.isIntersecting;
+  }
+  syncPlayback();
+});
+function observePortrait(event: Event) {
+  if (!(event.target instanceof HTMLVideoElement)) return;
+  if (video) observer.unobserve(video);
+  video = event.target;
+  video.autoplay = false;
+  portraitVisible = false;
+  observer.observe(video);
+}
+onMounted(() => {
+  observer.observe(surface.value!);
+  document.addEventListener('visibilitychange', syncPlayback);
+});
+onBeforeUnmount(() => {
+  observer.disconnect();
+  document.removeEventListener('visibilitychange', syncPlayback);
+  video?.pause();
+});
+watchEffect(() => {
+  if (props.performanceMode && video) {
+    video.pause();
+    observer.unobserve(video);
+    video = undefined;
+  }
+});
+watchEffect(onCleanup => {
+  if (props.theme !== 'seren') return;
+  const serif = new FontFace('Siren Serif', `url("${sirenFontUrl}")`, { weight: '200 900', display: 'swap' });
+  document.fonts.add(serif);
+  onCleanup(() => document.fonts.delete(serif));
 });
 const rendererOverrides = computed<IllustratedRendererOverrides | undefined>(() => {
+  const itemCard = props.overrides?.itemCard ?? DxItemCard;
+  if (props.theme === 'lumi') {
+    return {
+      header: LumiDxHeader,
+      divinity: LumiDxDivinity,
+      overview: LumiDxOverview,
+      navigation: LumiDxNavigation,
+      ...props.overrides,
+      itemCard,
+    };
+  }
+  if (props.theme === 'seren') {
+    return {
+      ...props.overrides,
+      itemCard,
+      header: props.overrides?.header ?? SirenDxHeader,
+      overview: props.overrides?.overview ?? SirenDxOverview,
+      divinity: props.overrides?.divinity ?? SirenDxDivinity,
+      navigation: props.overrides?.navigation ?? SirenDxNavigation,
+    };
+  }
   if (props.theme === 'venus') {
     return {
       ...props.overrides,
+      itemCard,
       header: props.overrides?.header ?? VenusDxHeader,
+      navigation: props.overrides?.navigation ?? VenusDxNavigation,
+      overview: props.overrides?.overview ?? VenusDxOverview,
       divinity: props.overrides?.divinity ?? VenusDivinityStage,
     };
   }
@@ -46,13 +147,22 @@ const rendererOverrides = computed<IllustratedRendererOverrides | undefined>(() 
   if (props.theme === 'anastasia') {
     return {
       ...props.overrides,
-      header: props.overrides?.header ?? IllustratedDxHeader,
+      itemCard,
+      header: props.overrides?.header ?? AnastasiaDxHeader,
+      navigation: props.overrides?.navigation ?? AnastasiaDxNavigation,
       overview: props.overrides?.overview ?? AnastasiaDxOverview,
     };
   }
 
   if (props.theme === 'iris') {
-    return { ...props.overrides, header: props.overrides?.header ?? IllustratedDxHeader };
+    return {
+      ...props.overrides,
+      itemCard,
+      header: props.overrides?.header ?? IrisDxHeader,
+      overview: props.overrides?.overview ?? IrisDxOverview,
+      navigation: props.overrides?.navigation ?? IrisDxNavigation,
+      divinity: props.overrides?.divinity ?? IrisDxDivinity,
+    };
   }
 
   return props.overrides;

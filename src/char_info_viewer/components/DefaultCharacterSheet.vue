@@ -1,5 +1,6 @@
 <template>
   <div
+    class="ci-normal-fonts"
     :class="[
       wrapperClasses,
       { 'compact-card-active': isCardCollapsed, 'viewer-effects-disabled': !props.effectsEnabled },
@@ -122,7 +123,8 @@
           </div>
         </div>
 
-        <div v-if="resourceBoxes.length > 0" class="resource-grid">
+        <slot v-if="$slots.resources" name="resources" />
+        <div v-else-if="resourceBoxes.length > 0" class="resource-grid">
           <div v-for="resource in resourceBoxes" :key="resource.key" class="resource-item">
             <span class="resource-name">{{ resource.label }}</span>
             <span class="resource-value">{{ resource.value }}</span>
@@ -143,7 +145,8 @@
 
         <section class="tab-content">
           <template v-if="activeTab === 'profile'">
-            <div class="profile-grid">
+            <slot v-if="$slots.profile" name="profile" />
+            <div v-else class="profile-grid">
               <div class="profile-row">
                 <div class="profile-cell">
                   <template v-if="personalityText">
@@ -178,6 +181,11 @@
             </div>
           </template>
 
+          <slot
+            v-else-if="$slots.entries && (activeTab === 'skills' || activeTab === 'equipment' || activeTab === 'inventory')"
+            name="entries"
+            :tab="activeTab"
+          />
           <template v-else-if="activeTab === 'skills'">
             <article v-for="(item, index) in skills" :key="`skill-${index}-${itemName(item)}`" class="card">
               <div class="card-header">
@@ -398,6 +406,7 @@
             </article>
           </template>
 
+          <slot v-else-if="activeTab === 'backstory' && $slots.backstory" name="backstory" />
           <template v-else>
             <div class="story">{{ backstoryText || '暂无故事' }}</div>
           </template>
@@ -426,6 +435,7 @@ import {
   VIEWER_SAVE_COMPACT_LABELS,
   type ViewerSavePhase,
 } from '../../char_info_shared/viewerSaveUi';
+import './normalFonts/typography.css';
 import { evaluateCharacterCollapse } from '../services/characterCollapse';
 import {
   itemCost,
@@ -645,8 +655,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .card-wrapper {
-  --name-font-stack:
-    'Noto Serif SC', 'Source Han Serif SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --name-font-stack: var(--ci-normal-title);
   --name-shadow: rgba(0, 0, 0, 0.58);
   --name-glow: rgba(var(--tier-color-rgb), 0.12);
   --tier-label-fg: #f3f6ff;
@@ -1275,7 +1284,7 @@ onBeforeUnmount(() => {
 }
 
 .resource-value {
-  font-family: 'Cinzel', 'Times New Roman', serif;
+  font-family: var(--ci-normal-number);
   font-size: calc(1.25rem + var(--ci-font-size-adjust, 0px));
   line-height: 1;
   font-weight: 700;
@@ -1338,7 +1347,7 @@ onBeforeUnmount(() => {
 .attribute-total {
   display: block;
   margin-top: var(--flag-total-offset, 0px);
-  font-family: 'Cinzel', 'Times New Roman', serif;
+  font-family: var(--ci-normal-number);
   font-size: calc(var(--flag-total-size) + var(--ci-font-size-adjust, 0px));
   line-height: 1;
   font-weight: 700;

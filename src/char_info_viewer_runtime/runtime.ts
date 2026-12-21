@@ -349,6 +349,7 @@ export function createCharInfoRuntime(): CharInfoRuntime {
     state.settings.unlimitedCardsPerMessage = nextSettings.unlimitedCardsPerMessage;
     state.settings.effectsEnabled = nextSettings.effectsEnabled;
     state.settings.forceMobileLayout = nextSettings.forceMobileLayout;
+    state.settings.normalCardStyle = nextSettings.normalCardStyle;
     state.settings.themeMode = nextSettings.themeMode;
     state.settings.fontSizeAdjustment = nextSettings.fontSizeAdjustment;
     state.settings.debugEnabled = nextSettings.debugEnabled;

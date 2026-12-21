@@ -11,13 +11,13 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { pullRules } from './folio-rules.mjs';
 import { extractEmbeddedAssets } from './dx-lab-assets.mts';
 import {
   EDITABLE_ZONE_NAMES,
   LAB_FORMAT,
   LAB_VERSION,
   RECOMMENDED_HOOKS,
-  ZONES,
   computeCoreHash,
   escapeScriptContent,
 } from './dx-lab-format.mjs';
@@ -35,6 +35,7 @@ if (!fs.existsSync(webpackCli)) {
   process.exit(1);
 }
 
+await pullRules();
 fs.mkdirSync(workDir, { recursive: true });
 // 清理本构建的临时 JS，不删除其他构建器在同一目录下的产物。
 const bundleFile = path.join(workDir, 'dx-lab.js');
@@ -87,7 +88,7 @@ const manifest = {
   dirty,
   renderer: 'IllustratedV2Sheet',
   platform: 'Illustrated Platform',
-  baseThemes: ['default', 'iris', 'anastasia', 'venus'],
+  baseThemes: ['default', 'astra-01', 'astra-01-auto', 'folio-01', 'iris', 'anastasia', 'venus', 'seren', 'lumi'],
   editableZones: EDITABLE_ZONE_NAMES,
   recommendedHooks: RECOMMENDED_HOOKS,
   coreHash: '',
@@ -129,43 +130,21 @@ function readTokenCatalog() {
 }
 
 function getLlmInstructions() {
-  return `CharInfo Illustrated DX Lab — artifact contract
+  return `CharInfo DX Lab — offline design preview
 
-You are editing a CharInfo Illustrated DX Lab artifact. This is a round-trip
-design format, not a safety policy.
+This file runs the Vue character card used in SillyTavern with Tavern Helper and sample data.
+Open it in a browser. The toolbar switches themes, characters and preview sizes.
+SillyTavern simulates a chat message, including a preview-only save menu. 單卡 isolates the card.
+The available message width determines the layout. Astra-01 is a general illustrated template.
+Use DevTools to inspect the live card inside .dx-lab-user-design.
 
-WHAT THIS FILE IS
-  A real IllustratedV2Sheet (the actual production renderer) hosted standalone.
-  The layout you see is the real renderer, not a mock.
+The layout, artwork, motion and interactions are open to redesign. You can use HTML,
+CSS, SVG and inline JavaScript. Embed new assets so the file still works offline.
 
-DO
-  - Add ideas ONLY inside the DX-LAB:EDITABLE zones listed below.
-  - Use CSS variables (see dx-lab-token-catalog) FIRST for theme changes.
-  - Use decoration CSS / decoration DOM for experimental visuals.
-  - Start every custom rule with: .dx-lab-user-design
-  - Return the complete HTML file, unchanged elsewhere.
-
-DO NOT
-  - Rewrite the generated core runtime (the big <script> at the end).
-  - Remove or rename DX-LAB markers.
-  - Reformat or rebuild the generated file.
-  - Add external runtime dependencies (no CDN, no fetch of new scripts).
-  - Replace the IllustratedSheet with a different mock layout.
-  - Write bare rules like: .illustrated-attribute { ... }
-    (always scope them under .dx-lab-user-design)
-
-EDITABLE ZONES
-  ${ZONES.theme.begin} .. ${ZONES.theme.end}        (CSS: token overrides)
-  ${ZONES['decoration-css'].begin} .. ${ZONES['decoration-css'].end}  (CSS: visual experiments)
-  ${ZONES['decoration-dom'].begin} .. ${ZONES['decoration-dom'].end}  (HTML: decorative markup, injected into the active .illustrated-v2-surface)
-  ${ZONES.notes.begin} .. ${ZONES.notes.end}              (JSON: your design intent)
-
-PRIORITY
-  1. theme token  -> maps back to a token assignment in the DX theme block
-  2. decoration CSS -> maps back to DX-private CSS
-  3. decoration DOM -> maps back to the DX decoration layer
-  4. If you believe the CORE layout itself must change, describe it in
-     dx-lab-design-notes. Do not silently rewrite CORE.`;
+Search for DX-LAB:EDITABLE to find CSS, an HTML/SVG overlay and optional JSON notes.
+The overlay is recreated when switching previews and ignores pointer events by default.
+The project can extract these marked sections automatically. Changes elsewhere, such
+as a script for a new interaction, are reviewed separately.`;
 }
 
 function buildHtml({ bundle, embeddedStyles, manifest, tokenCatalog, instructions }) {
@@ -200,19 +179,13 @@ ${escapeScriptContent(embeddedStyles)}
 
 <!-- DX-LAB:EDITABLE:THEME:BEGIN -->
 <style id="dx-lab-editable-theme">
-/*
- * External LLM: add CSS variable overrides here.
- * Scope everything under .dx-lab-user-design, e.g.
- *   .dx-lab-user-design .illustrated-v2-theme-iris .illustrated-wrapper {
- *     --illustrated-bg: #fff;
- *   }
- */
+/* Theme CSS. See dx-lab-token-catalog for available defaults. */
 </style>
 <!-- DX-LAB:EDITABLE:THEME:END -->
 
 <!-- DX-LAB:EDITABLE:DECORATION-CSS:BEGIN -->
 <style id="dx-lab-editable-decoration-css">
-/* External LLM: add visual CSS experiments here. Scope under .dx-lab-user-design. */
+/* Additional CSS and animations. */
 </style>
 <!-- DX-LAB:EDITABLE:DECORATION-CSS:END -->
 
@@ -231,14 +204,11 @@ ${escapeScriptContent(embeddedStyles)}
 
 <!-- DX-LAB:EDITABLE:DECORATION-DOM:BEGIN -->
 <template id="dx-lab-editable-decoration-dom">
-  <!--
-    Add decorative HTML here.
-    The lab runtime injects this inside the active .illustrated-v2-surface preview.
-  -->
+  <!-- HTML/SVG overlay inside .illustrated-v2-surface. -->
 </template>
 <!-- DX-LAB:EDITABLE:DECORATION-DOM:END -->
 
-<!-- DX LAB CORE — GENERATED — DO NOT EDIT -->
+<!-- DX LAB CORE — GENERATED -->
 <script type="module">${escapeScriptContent(bundle)}</script>
 <!-- DX LAB CORE END -->
 </body>

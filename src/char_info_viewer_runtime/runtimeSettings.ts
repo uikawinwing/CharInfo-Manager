@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import { CHAR_INFO_THEME_MODES, DEFAULT_CHAR_INFO_THEME_MODE, type CharInfoThemeMode } from '../char_info_shared/managerTheme.ts';
 import {
+  DEFAULT_NORMAL_CARD_STYLE,
+  NORMAL_CARD_STYLES,
+  type NormalCardStyle,
   DEFAULT_VIEWER_ACTIVE_FLOOR_LIMIT,
   DEFAULT_VIEWER_ALWAYS_EXPAND_RULES,
   DEFAULT_VIEWER_AUTO_COLLAPSE_RULES,
@@ -35,6 +38,7 @@ export type CharInfoUiSettings = {
   unlimitedCardsPerMessage: boolean;
   effectsEnabled: boolean;
   forceMobileLayout: boolean;
+  normalCardStyle: NormalCardStyle;
   themeMode: CharInfoThemeMode;
   fontSizeAdjustment: number;
   debugEnabled: boolean;
@@ -58,6 +62,7 @@ const DEFAULT_SETTINGS: CharInfoUiSettings = {
   unlimitedCardsPerMessage: false,
   effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
   forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
+  normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
   themeMode: DEFAULT_CHAR_INFO_THEME_MODE,
   fontSizeAdjustment: DEFAULT_FONT_SIZE_ADJUSTMENT,
   debugEnabled: DEFAULT_VIEWER_DEBUG_ENABLED,
@@ -87,6 +92,7 @@ const SettingsSchema = z
     unlimitedCardsPerMessage: z.boolean().catch(DEFAULT_SETTINGS.unlimitedCardsPerMessage),
     effectsEnabled: z.boolean().catch(DEFAULT_SETTINGS.effectsEnabled),
     forceMobileLayout: z.boolean().catch(DEFAULT_SETTINGS.forceMobileLayout),
+    normalCardStyle: z.enum(NORMAL_CARD_STYLES).catch(DEFAULT_SETTINGS.normalCardStyle),
     themeMode: z.enum(CHAR_INFO_THEME_MODES).catch(DEFAULT_SETTINGS.themeMode),
     fontSizeAdjustment: z.coerce
       .number()

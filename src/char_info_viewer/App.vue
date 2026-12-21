@@ -3,6 +3,7 @@
     ref="viewerRootRef"
     class="viewer-root"
     :class="{
+      'folio-viewer-root': props.normalCardStyle === 'folio-02' && !shouldShowSpecialNpcLayout,
       'viewer-root-embedded': props.embedded,
       'special-npc-viewer-root': shouldShowSpecialNpcLayout,
       'force-mobile-layout': props.forceMobileLayout,
@@ -97,6 +98,29 @@
         @fallback-to-default="useIllustratedFallback"
       />
 
+      <FolioCard
+        v-else-if="vm && theme && props.normalCardStyle === 'folio-02'"
+        :data="sheetData"
+        night
+        :effects-enabled="props.effectsEnabled"
+        format="auto"
+        :light="props.light"
+        :sharing="false"
+        :read-only="props.readOnly"
+        :save-phase="savePhase"
+        :show-import-menu="showImportMenu"
+        :collapse="{
+          enabled: props.collapseModeEnabled,
+          alwaysExpandRules: props.alwaysExpandRules,
+          autoCollapseRules: props.autoCollapseRules,
+          levelGapEnabled: props.levelGapCollapseEnabled,
+          levelGap: props.levelGapCollapseThreshold,
+          playerLevel: props.playerLevel,
+        }"
+        @toggle-import-menu="toggleImportMenu"
+        @import-mvu="onImportMvu"
+        @import-worldbook="onImportWorldbook"
+      />
       <DefaultCharacterSheet
         v-else-if="vm && theme"
         :data="sheetData"
@@ -128,6 +152,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import {
+  DEFAULT_NORMAL_CARD_STYLE,
+  type NormalCardStyle,
   DEFAULT_VIEWER_ALWAYS_EXPAND_RULES,
   DEFAULT_VIEWER_AUTO_COLLAPSE_RULES,
   DEFAULT_VIEWER_COLLAPSE_MODE_ENABLED,
@@ -158,6 +184,7 @@ import {
 } from './services/themeService';
 import { parseCharacterYaml, parseCharacterYamlLoose } from './services/yamlParser';
 import type { CharacterData, FriendlyYamlError, ThemeResolved, ViewerSaveFeedback, ViewerSaveState } from './types';
+import FolioCard from './folio/FolioCard.vue';
 import DefaultCharacterSheet from './components/DefaultCharacterSheet.vue';
 import IllustratedCharacterSheet from './components/illustrated/IllustratedCharacterSheet.vue';
 
@@ -167,6 +194,8 @@ const props = withDefaults(
     messageId: number;
     embedded?: boolean;
     readOnly?: boolean;
+    normalCardStyle?: NormalCardStyle;
+    light?: boolean;
     effectsEnabled?: boolean;
     forceMobileLayout?: boolean;
     fontSizeAdjustment?: number;
@@ -188,6 +217,8 @@ const props = withDefaults(
   {
     embedded: false,
     readOnly: false,
+    normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
+    light: false,
     effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
     forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
     fontSizeAdjustment: DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
@@ -546,6 +577,7 @@ onBeforeUnmount(() => {
   font-family: 'Noto Sans SC', sans-serif;
 }
 
+.viewer-root.folio-viewer-root,
 .viewer-root.special-npc-viewer-root {
   min-height: 0;
   container-type: inline-size;

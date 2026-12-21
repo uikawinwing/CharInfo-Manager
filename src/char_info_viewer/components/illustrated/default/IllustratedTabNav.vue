@@ -13,7 +13,9 @@
         type="button"
         @click="$emit('setTab', homeTab.key)"
       >
-        <span v-if="sideRail" class="illustrated-tab-icon" aria-hidden="true">{{ tabIcon(homeTab.key) }}</span>
+        <span v-if="sideRail" class="illustrated-tab-icon" aria-hidden="true">
+          <slot name="icon" :tab="homeTab" :active="activeTab === homeTab.key">{{ tabIcon(homeTab.key) }}</slot>
+        </span>
         <span class="illustrated-tab-label">{{ homeTab.label }}</span>
       </button>
 
@@ -27,7 +29,9 @@
           type="button"
           @click="$emit('setTab', tab.key)"
         >
-          <span v-if="sideRail" class="illustrated-tab-icon" aria-hidden="true">{{ tabIcon(tab.key) }}</span>
+          <span v-if="sideRail" class="illustrated-tab-icon" aria-hidden="true">
+            <slot name="icon" :tab="tab" :active="activeTab === tab.key">{{ tabIcon(tab.key) }}</slot>
+          </span>
           <span class="illustrated-tab-label">{{ tab.label }}</span>
         </button>
       </div>
@@ -135,7 +139,7 @@ function tabIcon(key: IllustratedTabKey): string {
   background: none;
   color: var(--illustrated-tab-fg);
   cursor: pointer;
-  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--illustrated-tab-font-family, 'Noto Sans SC', 'Microsoft YaHei', sans-serif);
   font-size: calc(15px + var(--ci-font-size-adjust, 0px));
   font-weight: 500;
   text-align: center;

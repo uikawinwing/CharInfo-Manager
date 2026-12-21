@@ -20,7 +20,7 @@
           :y="label.label.y"
           class="illustrated-radar-label"
         >
-          {{ label.short }} {{ label.total }}
+          {{ label.short }} <tspan class="illustrated-radar-total">{{ label.total }}</tspan>
         </text>
       </svg>
     </div>

@@ -1,3 +1,38 @@
+.illustrated-v2-theme-anastasia .dx-entry {
+  --entry-ink: #213d57;
+  --entry-title: #103656;
+  --entry-accent: #125780;
+  --entry-ornament: #b58839;
+  --entry-secondary: #435e75;
+  --entry-line: #a5bfcf;
+  background:
+    linear-gradient(135deg, transparent 49%, #c69e52 50%) right bottom / 12px 12px no-repeat,
+    repeating-linear-gradient(90deg, #285e8510 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(#285e8510 0 1px, transparent 1px 22px), #f8fbfe;
+  border: 1px solid #a4bbc9;
+  border-left: 4px solid #1d476c;
+  box-shadow: inset 2px 0 #d4b370;
+}
+.illustrated-v2-theme-anastasia .dx-entry .crest .compass {
+  display: inline;
+}
+.illustrated-v2-theme-anastasia .dx-entry header {
+  border-bottom: 1px solid var(--entry-line);
+  padding-bottom: 8px;
+}
+.illustrated-v2-theme-anastasia .dx-entry .tags {
+  gap: 5px;
+}
+.illustrated-v2-theme-anastasia .dx-entry .tags li {
+  padding: 1px 6px;
+  border: 1px solid #b2ccde;
+  background: #e7f2fa;
+}
+.illustrated-v2-theme-anastasia .dx-entry .effects p {
+  border-left: 2px solid #c69e52;
+  padding-left: 9px;
+}
+
 .illustrated-v2-theme-anastasia .illustrated-wrapper {
   --illustrated-portrait-frame-content: '';
   --illustrated-portrait-frame-border: 1px solid rgba(217, 181, 106, 0.72);
@@ -105,7 +140,7 @@
   --illustrated-portrait-pane-background: transparent;
   --illustrated-data-pane-background:
     linear-gradient(90deg, rgba(12, 35, 60, 0.07) 0%, transparent 18%, transparent 88%, rgba(197, 155, 67, 0.05) 100%),
-    linear-gradient(180deg, rgba(248, 251, 253, 0.78) 0%, rgba(229, 238, 245, 0.68) 100%);
+    linear-gradient(165deg, #fffffc 0%, #fffdf7ed 55%, #f5f1e6ed 100%);
   --illustrated-detail-pane-background: var(--illustrated-data-pane-background);
   --illustrated-detail-wallpaper-filter: saturate(0.88) brightness(1.04);
   --illustrated-detail-wallpaper-opacity: 0.16;

@@ -30,7 +30,7 @@ test('Venus 示例通过正式预览链路提供立绘与完整剧场法则', ()
   const law = buildDivinitySections(vm).find(section => section.kind === '法则');
   assert.ok(law);
   assert.equal(law.title, '煌海梦幻大剧场');
-  assert.ok(law.details?.some(detail => detail.label.includes('被动') && detail.body.includes('观众')));
-  assert.ok(law.details?.some(detail => detail.label.includes('主动') && detail.body.includes('500米')));
-  assert.ok(law.details?.some(detail => detail.body.includes('何等失态')));
+  assert.ok(law.details?.some(detail => detail.label.includes('被动') && detail.body.includes('存在抹除')));
+  assert.ok(law.details?.some(detail => detail.label.includes('主动') && detail.body.includes('观众欢呼声')));
+  assert.ok(law.details?.some(detail => detail.body.includes('彩色泡沫')));
 });

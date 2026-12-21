@@ -3,6 +3,19 @@
   width: 100%;
 }
 
+.illustrated-v2-surface.dx-paused *,
+.illustrated-v2-surface.dx-paused *::before,
+.illustrated-v2-surface.dx-paused *::after {
+  animation-play-state: paused !important;
+}
+
+.illustrated-v2-surface.dx-static *,
+.illustrated-v2-surface.dx-static *::before,
+.illustrated-v2-surface.dx-static *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 .illustrated-v2-surface .dx-decoration {
   --dx-nav-inline-size: calc(100% * 101 / 1200 + 1px);
   --dx-nav-block-size: 0px;
@@ -81,30 +94,6 @@
 .illustrated-v2-surface:has([data-illustrated-force-mobile]) .dx-decoration .dx-desktop-decoration,
 .illustrated-v2-surface:has([data-illustrated-force-mobile]) .dx-decoration .dx-crest {
   display: none;
-}
-
-.illustrated-v2-surface:has([data-illustrated-tab]:not([data-illustrated-tab='overview'])) .iris-v2-jellyfish,
-.illustrated-v2-surface:has([data-illustrated-tab]:not([data-illustrated-tab='overview'])) .iris-v2-dream-dice {
-  opacity: 0.22;
-  transform: scale(0.68);
-  animation: none;
-}
-
-.illustrated-v2-surface:has([data-illustrated-force-mobile]) .iris-v2-portrait-bubbles {
-  inset: 1.8% 3.2%;
-  width: auto;
-}
-.illustrated-v2-surface:has([data-illustrated-force-mobile]) .iris-v2-toy-node.toy-two {
-  bottom: 72px;
-}
-.illustrated-v2-surface:has([data-illustrated-force-mobile]) .iris-v2-bubble.bubble-two {
-  --iris-bubble-size: 38px;
-}
-.illustrated-v2-surface:has([data-illustrated-force-mobile]) .iris-v2-bubble.bubble-four {
-  --iris-bubble-size: 44px;
-}
-.illustrated-v2-surface:has([data-illustrated-force-mobile]) .iris-dx-dream-backdrop {
-  inset: 0;
 }
 
 @container char-info-viewer (max-width: 900px) {

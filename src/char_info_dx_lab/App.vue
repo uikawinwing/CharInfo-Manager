@@ -1,77 +1,207 @@
 <template>
-  <div class="dx-lab">
-    <header class="dx-lab-toolbar">
-      <div class="dx-lab-group">
-        <span class="dx-lab-label">Theme</span>
-        <button
-          v-for="option in themes"
-          :key="option.id"
-          class="dx-lab-btn"
-          :class="{ 'is-active': theme === option.id }"
-          type="button"
-          @click="selectTheme(option.id)"
-        >
-          {{ option.label }}
+  <div
+    class="dx-lab"
+    @click="showImportMenu = false"
+    @keydown.esc="
+      showImportMenu = false;
+      if (compact) sidebar = false;
+    "
+  >
+    <button v-if="sidebar && compact" class="lab-scrim" aria-label="關閉側欄" @click="sidebar = false" />
+    <aside v-show="sidebar" id="lab-library" class="lab-side">
+      <header>
+        <LabIcon name="layers" />DX Lab<button ref="closePanel" aria-label="收起側欄" @click="sidebar = false">
+          <LabIcon :name="compact ? 'close' : 'panel'" />
         </button>
-      </div>
-
-      <div class="dx-lab-group">
-        <span class="dx-lab-label">Viewport</span>
-        <button
-          v-for="option in viewports"
-          :key="option.id"
-          class="dx-lab-btn"
-          :class="{ 'is-active': viewport === option.id }"
-          type="button"
-          @click="viewport = option.id"
+      </header>
+      <LabLibrary
+        ref="library"
+        :theme="theme"
+        :stills="stills"
+        :canonical="canonical"
+        :selected="isFolio ? String(sampleIndex) : fixtureId"
+        @select="selectTheme"
+        @pick="pickCharacter"
+      />
+      <KeepAlive
+        ><FolioControls
+          v-if="isFolio"
+          v-model="folioData"
+          v-model:format="folioFormat"
+          :night="theme === 'folio-02'"
+          :index="sampleIndex"
+      /></KeepAlive>
+      <div v-if="autoStyle" class="lab-auto">
+        <label
+          >五維<select v-model="widget">
+            <option v-for="style in widgets" :key="style">{{ style }}</option>
+          </select></label
         >
-          {{ option.label }}
-        </button>
-      </div>
-
-      <div class="dx-lab-group">
-        <span class="dx-lab-label">Fixture</span>
-        <button
-          v-for="option in fixtures"
-          :key="option.id"
-          class="dx-lab-btn"
-          :class="{ 'is-active': fixtureId === option.id }"
-          type="button"
-          @click="fixtureId = option.id"
-        >
-          {{ option.name }}
-        </button>
-      </div>
-
-      <span class="dx-lab-meta">{{ viewportSize.label }} · {{ current.name }}</span>
-    </header>
-
-    <div class="dx-lab-stage">
-      <div class="dx-lab-frame" :class="`is-${viewport}`">
-        <!--
-          `dx-lab-user-design` 是 editable CSS 的稳定 scope。
-          外部 LLM 的所有自定义规则都应以它起头，避免污染 toolbar。
-        -->
-        <div class="dx-lab-user-design">
-          <IllustratedV2Sheet
-            :key="renderKey"
-            v-bind="sheetProps"
-            :theme="theme"
-            @fallback-to-default="onFallbackToDefault"
+        <div>
+          {{ artwork ? '立繪取色' : '檔案配色' }}
+          <i
+            v-for="(color, i) in [autoStyle['--art-base'], autoStyle['--art-cloth'], autoStyle['--art-trim']]"
+            :key="i"
+            :title="['背景', '旗面', '飾線'][i] + ' ' + color"
+            :style="{ background: color }"
           />
         </div>
       </div>
+      <label v-if="!isFolio || theme === 'folio-02'" class="lab-perf"
+        >效能模式<input v-model="performanceMode" role="switch" type="checkbox"
+      /></label>
+    </aside>
+    <header class="lab-bar" :inert="compact && sidebar">
+      <button
+        v-if="!sidebar || compact"
+        ref="showPanel"
+        aria-label="開啟側欄"
+        aria-controls="lab-library"
+        @click="sidebar = true"
+      >
+        <LabIcon name="panel" />
+      </button>
+      <nav>
+        <button @click="browse(0)">{{ themes.find(t => t.id === theme)?.label }}</button><span>/</span
+        ><button @click="browse(1)">{{ isFolio ? folioData.姓名 : current.name.split('（')[0] }}</button>
+      </nav>
+      <div class="lab-devices">
+        <button
+          v-for="v in viewports"
+          :key="v.id"
+          :aria-label="v.label"
+          :title="v.label"
+          :aria-pressed="viewport === v.id"
+          @click="viewport = v.id"
+        >
+          <LabIcon :name="v.id" />
+        </button>
+      </div>
+      <select v-model="hostMode" aria-label="預覽模式">
+        <option value="tavern">SillyTavern</option>
+        <option value="single">單卡</option>
+        <option v-if="isFolio" value="share">分享排版</option>
+      </select>
+      <select v-model="scale" aria-label="預覽縮放">
+        <option :value="0">適寬</option>
+        <option v-for="n in [0.5, 0.75, 1, 1.25, 1.5]" :key="n" :value="n">{{ n * 100 }}%</option>
+      </select>
+    </header>
+    <footer class="lab-status" :inert="compact && sidebar">
+      <label
+        >外觀<select v-model="appearance" aria-label="預覽外觀">
+          <option value="dark">深色</option>
+          <option value="light">淺色</option>
+          <option value="system">跟隨系統</option>
+        </select></label
+      >
+      <template v-if="tavern"
+        ><label v-if="viewport !== 'mobile'"
+          >聊天寬度<input v-model.number="chatWidth" type="range" min="30" max="100" />{{ chatWidth }}%</label
+        >
+        <label v-else
+          >手機寬度<input v-model.number="phoneWidth" type="range" min="320" max="480" />{{ phoneWidth }}px</label
+        >
+        <label><input v-model="showStory" type="checkbox" />遊戲正文</label></template
+      >
+      <span
+        ><template v-if="tavern"
+          >{{ viewport === 'mobile' ? phoneWidth : viewportSize.width }} ×
+          {{ viewportSize.height }}&ensp;/&ensp;</template
+        >內容 {{ contentWidth }} px&ensp;·&ensp;{{ layoutLabel }}&ensp;·&ensp;{{ Math.round(zoom * 100) }}%</span
+      >
+    </footer>
+    <div ref="stage" class="dx-lab-stage" :class="{ 'preview-light': light }" :inert="compact && sidebar">
+      <TavernPreview
+        ref="host"
+        :style="{ zoom }"
+        :enabled="tavern"
+        :light="light"
+        :mobile="viewport === 'mobile'"
+        :width="hostWidth"
+        :height="viewportSize.height"
+        :fixture="isFolio ? 'folio-01' : current.id"
+        :show-story="showStory"
+        @measure="contentWidth = $event"
+      >
+        <FolioCard
+          v-if="isFolio"
+          :key="sharing ? 'share' : 'browse'"
+          :night="theme === 'folio-02'"
+          :data="folioData"
+          :effects-enabled="!performanceMode"
+          :light="light"
+          :format="folioFormat"
+          :sharing="sharing"
+          :read-only="!tavern"
+          :show-import-menu="showImportMenu"
+          v-on="savePreviewEvents"
+        />
+        <IllustratedCharacterSheet
+          v-else-if="theme === 'astra-01' || theme === 'astra-01-auto'"
+          :key="renderKey"
+          :class="{
+            'astra-01': sheetProps.specialNpc,
+            'astra-auto': autoStyle,
+            'astra-day': autoStyle && artwork?.bright,
+            'astra-flags': autoStyle && widget === '旗幟',
+          }"
+          :style="autoStyle"
+          v-bind="sheetProps"
+          :overrides="sheetProps.specialNpc ? astra01 : undefined"
+          v-on="savePreviewEvents"
+          @toggle-attribute-formula="toggleAttributeFormula"
+          @fallback-to-default="onFallbackToDefault"
+        />
+        <IllustratedV2Sheet
+          v-else
+          :key="renderKey"
+          v-bind="sheetProps"
+          :theme="illustratedTheme"
+          :performance-mode="performanceMode"
+          v-on="savePreviewEvents"
+          @toggle-attribute-formula="toggleAttributeFormula"
+          @fallback-to-default="onFallbackToDefault"
+        />
+      </TavernPreview>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 
-import IllustratedV2Sheet, {
-  type IllustratedV2Theme,
-} from '@/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue';
-import { dxLabFixtures, dxLabThemes } from './fixtures';
+import IllustratedCharacterSheet from '@/char_info_viewer/components/illustrated/IllustratedCharacterSheet.vue';
+import { astra01 } from '@/char_info_viewer/components/illustrated/default/astra-01';
+import {
+  artworkStyle,
+  astraFrame,
+  sampleArtwork,
+  type Artwork,
+} from '@/char_info_viewer/components/illustrated/default/astra-01/autoPalette';
+import IllustratedV2Sheet from '@/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue';
+import { dxLabFixtures, dxLabThemes, type LabTheme } from './fixtures';
+import LabIcon from './LabIcon.vue';
+import LabLibrary from './LabLibrary.vue';
+import TavernPreview from './TavernPreview.vue';
+import FolioControls from './folio/FolioControls.vue';
+import FolioCard from '../char_info_viewer/folio/FolioCard.vue';
+import { formats, type Format } from '../char_info_viewer/folio/documents';
+import { samples, applySampleTier } from './folio/samples';
+import irisLoop from './iris_9x16_loop.webm?url';
+import venusPalace from './venus-palace.jpeg?url';
+import sirenPortrait from './siren.webp?url';
+import sirenLoop from './siren_9x16_loop.webm?url';
+import venusLoop from './venus_9x16_loop.webm?url';
+import irisStill from './iris-still.webp?url';
+import lumiHarbour from './lumi-harbour.webp?url';
+import lumiLoop from './lumi_9x16_loop.webm?url';
+import lumiStill from './lumi-still.webp?url';
+import venusStill from './venus-still.webp?url';
+import sirenStill from './siren-still.webp?url';
+import anastasiaStill from './anastasia-still.webp?url';
+import anastasiaNavy from './anastasia-navy.webm?url';
+import { normalizePortraitMediaUrlForBrowser } from '@/char_info_viewer/services/imageUrl';
 import {
   ATTRIBUTE_KEYS,
   buildAttributeWarningMap,
@@ -88,10 +218,11 @@ import type { AttributeView } from '@/char_info_viewer/components/illustrated/ty
 
 type ViewportId = 'desktop' | 'narrow' | 'mobile';
 
-const VIEWPORTS: { id: ViewportId; label: string; width: number; height: number; force: boolean }[] = [
-  { id: 'desktop', label: 'Desktop', width: 1200, height: 860, force: false },
-  { id: 'narrow', label: 'Narrow', width: 1000, height: 860, force: false },
-  { id: 'mobile', label: 'Mobile', width: 390, height: 844, force: true },
+const VIEWPORTS: { id: ViewportId; label: string; width: number; height: number; card: number }[] = [
+  // Usable browser area in the reference capture, excluding the browser and OS bars.
+  { id: 'desktop', label: 'Desktop', width: 2540, height: 1262, card: 1200 },
+  { id: 'narrow', label: 'Narrow', width: 1920, height: 1080, card: 1000 },
+  { id: 'mobile', label: 'Mobile', width: 390, height: 844, card: 390 },
 ];
 
 /**
@@ -115,28 +246,149 @@ function attributeLabel(key: string): string {
   }
 }
 
-const theme = ref<IllustratedV2Theme>('iris');
-const viewport = ref<ViewportId>('desktop');
-const fixtureId = ref('iris-full');
+const previewAstra =
+  location.hash === '#astra-01-auto' ? 'astra-01-auto' : location.hash === '#astra-01' ? 'astra-01' : null;
+const theme = ref<LabTheme>(
+  location.hash === '#folio-02' ? 'folio-02' : location.hash === '#folio-01' ? 'folio-01' : (previewAstra ?? 'iris'),
+);
+const isFolio = computed(() => theme.value === 'folio-01' || theme.value === 'folio-02');
+const illustratedTheme = computed(() => {
+  const id = theme.value;
+  return id === 'folio-01' || id === 'folio-02' || id === 'astra-01' || id === 'astra-01-auto' ? 'default' : id;
+});
+const folioData = ref(structuredClone(samples[0]));
+const previewOptions = new URLSearchParams(location.search);
+const initialAppearance = previewOptions.get('appearance');
+const appearance = ref(initialAppearance === 'system' || initialAppearance === 'light' ? initialAppearance : 'dark');
+const lightQuery = window.matchMedia('(prefers-color-scheme: light)');
+const systemLight = ref(lightQuery.matches);
+const light = computed(() => (appearance.value === 'system' ? systemLight.value : appearance.value === 'light'));
+function syncSystemLight() {
+  systemLight.value = lightQuery.matches;
+}
+onMounted(() => lightQuery.addEventListener('change', syncSystemLight));
+onBeforeUnmount(() => lightQuery.removeEventListener('change', syncSystemLight));
+const folioFormat = ref<Format>('auto');
+if (isFolio.value) {
+  const format = previewOptions.get('format');
+  const tier = Number(previewOptions.get('tier'));
+  if (format && Object.hasOwn(formats, format)) folioFormat.value = format as Format;
+  if (Number.isInteger(tier) && tier >= 1 && tier <= 7) applySampleTier(folioData.value, 0, tier - 1);
+}
+const widgets = ['旗幟', '星徽'];
+const widget = ref(widgets[0]);
+const artwork = shallowRef<Artwork>(null);
+provide(astraFrame, canvas => {
+  artwork.value = canvas && theme.value === 'astra-01-auto' ? sampleArtwork(canvas) : null;
+});
+const viewport = ref<ViewportId>(window.innerWidth < 640 || previewOptions.has('mobile') ? 'mobile' : 'desktop');
+const hostMode = ref<'tavern' | 'single' | 'share'>(isFolio.value && previewOptions.has('share') ? 'share' : 'tavern');
+const sharing = computed(() => hostMode.value === 'share' && isFolio.value);
+const tavern = computed(() => hostMode.value === 'tavern');
+const showStory = ref(true);
+const chatWidth = ref(50);
+const phoneWidth = ref(Math.max(320, Math.min(390, window.innerWidth)));
+const contentWidth = ref(0);
+const layoutLabel = computed(() => {
+  if (isFolio.value) return contentWidth.value >= 600 ? '桌面排版' : '手機排版';
+  if (contentWidth.value > 900) return '桌面排版';
+  return theme.value.startsWith('astra-01') && contentWidth.value >= 680 ? '中寬排版' : '手機排版';
+});
+const host = ref<InstanceType<typeof TavernPreview>>();
+const showImportMenu = ref(false);
+function simulateImport() {
+  showImportMenu.value = false;
+  host.value?.previewSave();
+}
+const savePreviewEvents = {
+  toggleImportMenu: () => {
+    showImportMenu.value = !showImportMenu.value;
+  },
+  importMvu: simulateImport,
+  importWorldbook: simulateImport,
+};
+const fixtureId = ref(previewAstra ? 'lumi-full' : 'iris-full');
 const fallbackActive = ref(false);
+const performanceMode = ref(localStorage.getItem('dx-lab-performance') === 'on');
+watch(performanceMode, enabled => localStorage.setItem('dx-lab-performance', enabled ? 'on' : 'off'));
+const stills: Record<string, string> = {
+  'iris-full': irisStill,
+  'lumi-full': lumiStill,
+  'venus-full': venusStill,
+  'siren-full': sirenStill,
+  'anastasia-full': anastasiaStill,
+};
 
 const themes = dxLabThemes;
 const fixtures = dxLabFixtures;
 const viewports = VIEWPORTS;
 
-const current = computed(() => fixtures.find(f => f.id === fixtureId.value) ?? fixtures[0]);
+const current = computed(() => fixtures.find(f => f.id === (isFolio.value ? 'plain' : fixtureId.value)) ?? fixtures[0]);
 const viewportSize = computed(() => VIEWPORTS.find(v => v.id === viewport.value) ?? VIEWPORTS[0]);
+const hostWidth = computed(() => {
+  const size = viewportSize.value;
+  if (!tavern.value) return size.card;
+  return viewport.value === 'mobile' ? phoneWidth.value : Math.round((size.width * chatWidth.value) / 100);
+});
 
-/**
- * 主题按钮默认切到该主题自己的 canonical fixture。
- *
- * Fixture 控件仍保持独立，方便跨主题预览；主题按钮先选中该角色的完整资料。
- */
-function selectTheme(nextTheme: IllustratedV2Theme): void {
+const canonical: Partial<Record<LabTheme, string>> = {
+  iris: 'iris-full',
+  anastasia: 'anastasia-full',
+  venus: 'venus-full',
+  seren: 'siren-full',
+  lumi: 'lumi-full',
+};
+const sampleIndex = ref(0);
+const library = ref<InstanceType<typeof LabLibrary>>();
+const media = window.matchMedia('(max-width: 760px)');
+const compact = ref(media.matches),
+  sidebar = ref(!media.matches);
+function resizeLayout() {
+  compact.value = media.matches;
+  sidebar.value = !compact.value;
+}
+const stage = ref<HTMLElement>(),
+  available = ref(0),
+  scale = ref(0);
+const zoom = computed(() => scale.value || Math.min(1, (available.value || hostWidth.value) / hostWidth.value));
+const observer = new ResizeObserver(([entry]) => {
+  available.value = entry.contentRect.width;
+});
+onMounted(() => {
+  observer.observe(stage.value!);
+  media.addEventListener('change', resizeLayout);
+});
+onBeforeUnmount(() => {
+  observer.disconnect();
+  media.removeEventListener('change', resizeLayout);
+});
+const closePanel = ref<HTMLButtonElement>(),
+  showPanel = ref<HTMLButtonElement>();
+watch(
+  sidebar,
+  opened => {
+    if (compact.value) (opened ? closePanel : showPanel).value?.focus();
+  },
+  { flush: 'post' },
+);
+watch([theme, viewport, hostMode, fixtureId, sampleIndex], () => stage.value?.scrollTo(0, 0));
+
+function browse(tab: number) {
+  sidebar.value = true;
+  library.value?.open(tab);
+}
+function pickCharacter(id: string) {
+  if (isFolio.value) {
+    sampleIndex.value = Number(id);
+    folioData.value = structuredClone(samples[sampleIndex.value]);
+  } else fixtureId.value = id;
+  if (compact.value) sidebar.value = false;
+}
+function selectTheme(nextTheme: LabTheme) {
+  if (nextTheme !== 'folio-01' && nextTheme !== 'folio-02' && hostMode.value === 'share') hostMode.value = 'tavern';
   theme.value = nextTheme;
-  if (nextTheme === 'iris') fixtureId.value = 'iris-full';
-  if (nextTheme === 'anastasia') fixtureId.value = 'anastasia-full';
-  if (nextTheme === 'venus') fixtureId.value = 'venus-full';
+  fixtureId.value = canonical[nextTheme] ?? fixtureId.value;
+  if (compact.value) sidebar.value = false;
 }
 
 /**
@@ -207,7 +459,28 @@ const vm = computed(() => {
   const base = buildCharacterViewModel(resolvedData.value, ['local', 'remote']);
   if (base.imageSourceGroups.length === 0) return base;
   const offlineSources = current.value.portraitSources.filter(source => source.startsWith('data:'));
-  const imageSourceGroups = base.imageSourceGroups.map(sources => [...sources, ...offlineSources]);
+  const id = current.value.id;
+  const imageSourceGroups = base.imageSourceGroups
+    .map(sources =>
+      performanceMode.value
+        ? sources.filter(url => normalizePortraitMediaUrlForBrowser(url)?.kind === 'image')
+        : sources,
+    )
+    .filter(sources => sources.length)
+    .map(sources => [...sources, ...offlineSources]);
+  if (id === 'siren-full') imageSourceGroups[0].unshift(sirenPortrait);
+  if (id === 'venus-full') imageSourceGroups.unshift([venusPalace]);
+  if (id === 'lumi-full') imageSourceGroups[0].unshift(lumiHarbour);
+  if (performanceMode.value) {
+    imageSourceGroups.unshift([stills[id]]);
+  } else {
+    // The first gallery clip is the deck scene. Keep the other gallery entries selectable.
+    if (id === 'anastasia-full') imageSourceGroups[0] = [anastasiaNavy, anastasiaStill];
+    if (id === 'iris-full') imageSourceGroups.unshift([irisLoop, ...imageSourceGroups[0]]);
+    if (id === 'lumi-full') imageSourceGroups.unshift([lumiLoop, lumiStill]);
+    if (id === 'venus-full') imageSourceGroups.unshift([venusLoop, venusPalace]);
+    if (id === 'siren-full') imageSourceGroups.unshift([sirenLoop, sirenPortrait]);
+  }
   const imageUrls = imageSourceGroups.map(sources => sources[0]);
 
   return {
@@ -218,6 +491,11 @@ const vm = computed(() => {
     randomizeInitialImage: false,
   };
 });
+
+const formulaVisible = ref<Record<string, boolean>>({});
+function toggleAttributeFormula(key: string) {
+  formulaVisible.value[key] = !formulaVisible.value[key];
+}
 
 const attributes = computed<AttributeView[]>(() => {
   const source = resolvedData.value;
@@ -234,25 +512,35 @@ const attributes = computed<AttributeView[]>(() => {
       formulaParts: warning?.formulaPartWarnings || [],
       isTotalAbnormal: !!warning?.isTotalAbnormal,
       hasFormulaWarning: !!warning?.hasFormulaWarning,
-      showFormula: false,
+      showFormula: !!parsed.formula && !!formulaVisible.value[key],
     };
   });
 });
 
 const renderKey = computed(() => `${theme.value}-${viewport.value}-${fixtureId.value}-${fallbackActive.value}`);
+watch(renderKey, () => {
+  artwork.value = null;
+  formulaVisible.value = {};
+});
 
 const sheetProps = computed(() => ({
   vm: vm.value,
   attributes: attributes.value,
   savePhase: 'idle' as const,
-  showImportMenu: false,
-  readOnly: true,
+  showImportMenu: showImportMenu.value,
+  readOnly: !tavern.value,
   debugEnabled: false,
-  forceMobileLayout: viewportSize.value.force,
+  forceMobileLayout: !tavern.value && viewport.value === 'mobile',
   // 由正式 VM 派生，而不是读 fixture 自己的 boolean —— 这样 Lab scenario
   // 与真实 Viewer 不会分叉。
   specialNpc: vm.value.layoutKind === 'special_npc',
 }));
+
+const autoStyle = computed(() =>
+  theme.value === 'astra-01-auto' && sheetProps.value.specialNpc
+    ? artworkStyle(artwork.value, resolvedData.value)
+    : undefined,
+);
 
 function onFallbackToDefault(): void {
   fallbackActive.value = true;
@@ -267,7 +555,7 @@ function onFallbackToDefault(): void {
  */
 function injectEditableDecoration(): void {
   const template = document.getElementById('dx-lab-editable-decoration-dom');
-  const surface = document.querySelector('.dx-lab-user-design .illustrated-v2-surface');
+  const surface = document.querySelector('.dx-lab-user-design :is(.illustrated-v2-surface, .astra-01)');
   if (!template || !surface) return;
 
   let host = surface.querySelector<HTMLElement>('.dx-lab-user-decoration-layer');
@@ -306,77 +594,6 @@ body {
   font-family: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
-.dx-lab-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  align-items: center;
-  padding: 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: #12151c;
-}
-
-.dx-lab-group {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.dx-lab-label {
-  color: #8b95a5;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.dx-lab-btn {
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  background: #1b1f28;
-  color: #dfe5ec;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-}
-
-.dx-lab-btn.is-active {
-  border-color: #6fa8ff;
-  background: #24344d;
-  color: #fff;
-}
-
-.dx-lab-meta {
-  margin-left: auto;
-  color: #8b95a5;
-  font-size: 12px;
-}
-
-.dx-lab-stage {
-  display: flex;
-  justify-content: center;
-  padding: 24px 16px 48px;
-  overflow: auto;
-}
-
-.dx-lab-frame {
-  width: 100%;
-  max-width: 100%;
-}
-
-.dx-lab-frame.is-desktop {
-  width: 1200px;
-}
-
-.dx-lab-frame.is-narrow {
-  width: 1000px;
-}
-
-.dx-lab-frame.is-mobile {
-  width: 390px;
-}
-
 /*
  * Lab 必须提供与真实 Viewer 相同的 named container。
  *
@@ -389,9 +606,6 @@ body {
   container-name: char-info-viewer;
   width: 100%;
 }
-
-/* 移动视口下宽度限制由 frame 决定，forceMobileLayout 由 props 触发。 */
-.dx-lab-frame.is-mobile .dx-lab-user-design {
-  width: 390px;
-}
 </style>
+
+<style lang="scss" src="./workspace.scss"></style>

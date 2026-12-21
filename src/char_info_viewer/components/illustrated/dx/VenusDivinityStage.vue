@@ -290,9 +290,9 @@ watch(
 .venus-divinity-title h3 {
   margin: 0;
   color: #fffdf5;
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+  font-family: var(--venus-serif);
   font-size: clamp(25px, 7.2cqw, 36px);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-shadow:
     0 0 10px rgba(var(--stage-gold-rgb), 0.52),
@@ -317,14 +317,17 @@ watch(
   background: none;
   cursor: pointer;
   color: rgba(255, 244, 210, 0.9);
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
-  font-weight: 800;
+  font-family: var(--venus-sans);
+  font-weight: 500;
   text-shadow:
     0 0 12px rgba(var(--stage-gold-rgb), 0.36),
     0 2px 8px rgba(0, 0, 0, 0.72);
 }
 
 .venus-divinity-open-button {
+  font-family: var(--venus-serif);
+  font-size: calc(16px + var(--ci-font-size-adjust, 0px));
+  font-weight: 600;
   min-height: 44px;
   right: 0;
   bottom: clamp(72px, 18cqw, 108px);
@@ -356,9 +359,9 @@ watch(
   border-radius: 999px;
   background:
     radial-gradient(ellipse at 50% 0, rgba(255, 244, 210, 0.16), transparent 68%),
-    linear-gradient(180deg, rgba(8, 22, 45, 0.76), rgba(3, 12, 29, 0.92));
-  font-size: clamp(12px, 2.4cqw, 14px);
-  letter-spacing: 0.06em;
+    linear-gradient(180deg, #431a30dd, #211420f5);
+  font-size: clamp(13px, 2.4cqw, 14px);
+  text-wrap: balance;
   opacity: 0;
   pointer-events: none;
   box-shadow:
@@ -384,7 +387,8 @@ watch(
 .spell-quote-label {
   grid-area: label;
   color: var(--stage-gold);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: 0.14em;
 }
 
@@ -453,9 +457,9 @@ watch(
   border: 1px solid rgba(var(--stage-gold-rgb), 0.58);
   background: rgba(var(--stage-gold-rgb), 0.14);
   color: var(--stage-gold);
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
-  font-size: calc(12.5px + var(--ci-font-size-adjust, 0px));
-  font-weight: 800;
+  font-family: var(--venus-sans);
+  font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+  font-weight: 500;
   letter-spacing: 0.08em;
 }
 
@@ -474,7 +478,8 @@ watch(
 
 .stage-skill-title {
   color: #fffdf5;
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+  font-family: var(--venus-serif);
+  font-weight: 600;
   font-size: calc(17px + var(--ci-font-size-adjust, 0px));
   letter-spacing: 0.04em;
 }
@@ -484,7 +489,7 @@ watch(
   margin: 0;
   color: rgba(255, 252, 242, 0.96);
   font-size: calc(14.5px + var(--ci-font-size-adjust, 0px));
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.72;
   white-space: pre-line;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
@@ -502,7 +507,7 @@ watch(
   margin: 0;
   color: rgba(255, 252, 242, 0.96);
   font-size: calc(14.5px + var(--ci-font-size-adjust, 0px));
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.72;
   white-space: pre-line;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
