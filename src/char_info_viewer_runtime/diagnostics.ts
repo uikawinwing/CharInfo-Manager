@@ -1,4 +1,5 @@
 import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage';
+import { CHAR_INFO_PROFILE_SCHEMA_VERSION } from '../char_info_shared/characterProfile.ts';
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
 import { normalizePortraitMediaUrlForBrowser } from '../char_info_viewer/services/imageUrl';
 import { resolveRemoteGalleryPresentation } from '../char_info_viewer/services/remoteGalleryService';
@@ -369,7 +370,7 @@ async function diagnoseCharacter(
       checks.push({
         status: 'warn',
         title: '检测到旧版视觉变量',
-        detail: `发现 ${legacyRoot}[${JSON.stringify(name)}]；请在角色档案编辑器重新保存为 char_info.profiles v2。`,
+        detail: `发现 ${legacyRoot}[${JSON.stringify(name)}]；请在角色档案编辑器重新保存为 char_info.profiles v${CHAR_INFO_PROFILE_SCHEMA_VERSION}。`,
       });
     }
     if (

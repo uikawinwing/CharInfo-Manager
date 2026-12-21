@@ -10,7 +10,7 @@ test('角色档案编辑器 Step 5 用一个主 Save 完成持久化、即时同
   assert.match(appSource, /保存并立即生效/u);
   assert.match(appSource, /title="保存角色档案，并立即同步当前聊天变量、状态栏与角色卡"/u);
   assert.doesNotMatch(appSource, />即时写入变量及状态栏</u);
-  assert.match(appSource, /async function saveToEntry\(\)[\s\S]*?saveFlashProfileToCurrentChatWorldbook\(normalizedProfile\)/u);
+  assert.match(appSource, /async function saveToEntry\(\)[\s\S]*?saveAutomaticEntry\(normalizedProfile\)/u);
   assert.match(appSource, /const applied = await applyCurrentProfileToCurrentChat\(normalizedProfile, checkChat\)/u);
   assert.match(appSource, /await props\.onForceRefresh\?\.\(\)/u);
   assert.match(appSource, /世界书中的保存内容不会丢失/u);
