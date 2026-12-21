@@ -3,13 +3,13 @@ import {
   createEmptyProfile,
   inspectManagedBlock,
   normalizeProfile,
-  upsertManagedEjsBlock,
   validateProfile,
   type CharacterProfileMetadata,
   type CharacterProfile,
 } from '../char_info_shared/characterProfile';
 
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
+import { upsertManagedEjsBlockWithLegacyMigration } from '../char_info_shared/legacyVisualProfile';
 
 export const FLASH_PROFILE_ENTRY_PREFIX = '[DLC][角色]';
 
@@ -76,12 +76,15 @@ export function readFlashProfileFromChatVariables(
   };
 
   const ownedKeys = Array.isArray(stored?.custom_variable_keys) ? stored.custom_variable_keys : [];
+  const aliases = Array.isArray(stored?.aliases) && stored.aliases.every(item => typeof item === 'string')
+    ? stored.aliases : undefined;
   const customVariables = Object.fromEntries(ownedKeys.flatMap(key =>
-    stored && typeof key === 'string' && Object.hasOwn(stored, key) ? [[key, stored[key]]] : [],
+    stored && typeof key === 'string' && (key !== 'aliases' || !aliases) && Object.hasOwn(stored, key) ? [[key, stored[key]]] : [],
   ));
   const profile = normalizeProfile({
     ...(ownedKeys.length ? { customVariables } : {}),
     characterName: profileName,
+    ...(aliases ? { aliases } : {}),
     avatarUrl: readAvatarUrl(chatVariables, name) || readAvatarUrl(chatVariables, profileName),
     coverUrl: readString(stored?.cover_url),
     raceColor: readString(stored?.custom_racecolor),
@@ -121,6 +124,7 @@ export function buildFlashWorldbookEntry(profile: CharacterProfile) {
 export async function saveFlashProfileToCurrentChatWorldbook(
   profile: CharacterProfile,
   originalVariables: CharacterProfile['customVariables'] = {},
+  originalAliases: string[] = [],
 ): Promise<{ worldbookName: string; entryUid: number; created: boolean; profile: CharacterProfile }> {
   const normalized = normalizeProfile(profile);
   const entryInput = buildFlashWorldbookEntry(normalized);
@@ -152,7 +156,9 @@ export async function saveFlashProfileToCurrentChatWorldbook(
         const next = inspection.state === 'valid' && (saved || normalized.customVariables)
           ? { ...normalized, customVariables: variables }
           : normalized;
-        return { ...entry, content: upsertManagedEjsBlock(entry.content, next) };
+        const keepAliases = inspection.state === 'valid' && JSON.stringify(normalized.aliases ?? []) === JSON.stringify(originalAliases);
+        const merged = keepAliases ? { ...next, aliases: inspection.profile.aliases } : next;
+        return { ...entry, name: entryInput.name, content: upsertManagedEjsBlockWithLegacyMigration(entry.content, merged) };
       }),
       { render: 'immediate' },
     );

@@ -1,5 +1,5 @@
 export type CharacterProfileMatch =
-  | { kind: 'matched'; mode: 'exact' | 'normalized'; key: string; profile: unknown }
+  | { kind: 'matched'; mode: 'exact' | 'normalized' | 'alias'; key: string; profile: unknown }
   | { kind: 'ambiguous'; keys: string[] }
   | { kind: 'missing' };
 
@@ -21,9 +21,20 @@ export function matchCharacterProfile(
   }
   const normalizedName = normalizeCharacterNameForMatch(exactName);
   if (!/[\p{L}\p{N}]/u.test(normalizedName)) return { kind: 'missing' };
-  const keys = Object.keys(profiles).filter(key => normalizeCharacterNameForMatch(key) === normalizedName);
+  let keys = Object.keys(profiles).filter(key => normalizeCharacterNameForMatch(key) === normalizedName);
+  let mode: 'normalized' | 'alias' = 'normalized';
+  if (!keys.length) {
+    mode = 'alias';
+    keys = Object.keys(profiles).filter(key => {
+      const profile = profiles[key];
+      return profile !== null && typeof profile === 'object' && 'aliases' in profile &&
+        Array.isArray(profile.aliases) && profile.aliases.some(alias =>
+          typeof alias === 'string' && normalizeCharacterNameForMatch(alias) === normalizedName,
+        );
+    });
+  }
   if (keys.length === 0) return { kind: 'missing' };
   if (keys.length > 1) return { kind: 'ambiguous', keys };
   const key = keys[0];
-  return { kind: 'matched', mode: 'normalized', key, profile: profiles[key] };
+  return { kind: 'matched', mode, key, profile: profiles[key] };
 }

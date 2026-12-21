@@ -32,6 +32,7 @@ export interface CharacterProfileMetadata {
 export interface CharacterProfile {
   customVariables?: CustomVariables;
   characterName: string;
+  aliases?: string[];
   avatarUrl: string;
   coverUrl: string;
   raceColor: string;
@@ -256,6 +257,12 @@ export function validateProfile(profile: CharacterProfile, options: { pendingRem
     errors.push(`角色姓名“${characterName}”属于系统保留名称，请更换。`);
   }
   validateEjsSafeText(errors, '角色姓名', profile.characterName);
+  for (const alias of profile.aliases ?? []) {
+    if (alias.length > MAX_CHARACTER_NAME_LENGTH || hasControlCharacter(alias) || RESERVED_CHARACTER_NAMES.has(alias)) {
+      errors.push('角色别名不能超过 80 个字符，也不能使用控制字符或系统保留名称。');
+    }
+    validateEjsSafeText(errors, '角色别名', alias);
+  }
   validateEjsSafeText(errors, '头像 URL', profile.avatarUrl);
   validateEjsSafeText(errors, '封面 URL', profile.coverUrl);
   validateEjsSafeText(errors, '登场台词', profile.entranceQuote);
@@ -330,9 +337,14 @@ export function normalizeProfile(
   const remoteGalleryUrl =
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
   const metadata = normalizeProfileMetadata(profile.metadata);
+  if (profile.aliases !== undefined && (!Array.isArray(profile.aliases) || profile.aliases.some(alias => typeof alias !== 'string'))) {
+    throw new Error('角色别名必须是文字列表。');
+  }
+  const aliases = [...new Set((profile.aliases ?? []).map(alias => alias.trim()).filter(alias => alias && alias !== profile.characterName.trim()))];
   return {
     ...(profile.customVariables !== undefined ? { customVariables: profile.customVariables } : {}),
     characterName: profile.characterName.trim(),
+    ...(aliases.length ? { aliases } : {}),
     avatarUrl: profile.avatarUrl.trim(),
     coverUrl: typeof profile.coverUrl === 'string' ? profile.coverUrl.trim() : '',
     raceColor: profile.raceColor.trim() ? normalizeHex(profile.raceColor) : '',
@@ -417,8 +429,6 @@ function extractJsonProfile(block: string): StoredCharacterProfile {
   }
 
   const raw = JSON.parse(block.slice(objectStart, objectEnd));
-  const error = validateVariables(raw.customVariables)[0];
-  if (error) throw new Error(error);
   const output = readExtraOutputFields(block.slice(cursor + 1), raw);
   for (const [key, value] of Object.entries(output)) {
     raw.customVariables ??= {};
@@ -427,6 +437,18 @@ function extractJsonProfile(block: string): StoredCharacterProfile {
     }
     raw.customVariables[key] = value;
   }
+  // Before aliases became built-in, v3 allowed a creator to store them as a custom field.
+  if (raw.customVariables && Object.hasOwn(raw.customVariables, 'aliases')) {
+    const aliases = raw.customVariables.aliases;
+    if (!Array.isArray(aliases) || aliases.some((alias: unknown) => typeof alias !== 'string') ||
+      (raw.aliases !== undefined && JSON.stringify(raw.aliases) !== JSON.stringify(aliases))) {
+      throw new Error('自定义变量 aliases 无法安全转为角色别名，请先改名或整理为文本数组。');
+    }
+    raw.aliases = aliases;
+    delete raw.customVariables.aliases;
+  }
+  const error = validateVariables(raw.customVariables)[0];
+  if (error) throw new Error(error);
   return raw as StoredCharacterProfile;
 }
 
@@ -483,7 +505,7 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
     }
 
     // Older authors sometimes added their fields directly to the readable profile object.
-    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables']);
+    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables', 'aliases']);
     const extras = Object.entries(rawProfile).filter(([key]) => !known.has(key));
     if (extras.length) {
       const variables = rawProfile.customVariables ?? {};
@@ -568,6 +590,7 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push('    ...profile.customVariables,');
   lines.push('    custom_variable_keys: Object.keys(profile.customVariables ?? {}),');
   lines.push(`    schema_version: ${CHAR_INFO_PROFILE_SCHEMA_VERSION},`);
+  if (profile.aliases?.length) lines.push('    aliases: profile.aliases,');
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
   lines.push('    ...(profile.raceColor ? { custom_racecolor: profile.raceColor } : {}),');

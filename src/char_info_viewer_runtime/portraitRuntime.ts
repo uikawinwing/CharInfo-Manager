@@ -1,4 +1,5 @@
 import { hasStatusPortrait } from '../char_info_shared/characterProfile.ts';
+import { currentChatId as chatId } from '../char_info_shared/currentChatId.ts';
 import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage.ts';
 import { parseCharacterYaml } from '../char_info_viewer/services/yamlParser.ts';
 import { matchesCharacterFieldRules } from '../char_info_viewer/services/characterCollapse.ts';
@@ -48,13 +49,6 @@ export function readStoryPortraits(messageId: number, swipeId: number, cards: re
       return target ? [[card.renderKey, { data, target, sameNameInMessage }] as const] : [];
     }),
   );
-}
-
-function chatId(): string {
-  const id = SillyTavern.getCurrentChatId();
-  if (!id) return '';
-  const group = SillyTavern.groupId;
-  return JSON.stringify(group ? ['group', group, id] : ['character', SillyTavern.characterId, id]);
 }
 
 function getAnchor(messageId: number): PortraitAnchor | undefined {

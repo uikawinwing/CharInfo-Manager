@@ -213,6 +213,10 @@
                 />
               </label>
 
+              <label class="flash-mode-url-field">
+                <span>角色别名（可选，每行一个）</span>
+                <textarea v-model="aliasText" rows="2" placeholder="例如：本名"></textarea>
+              </label>
               <div class="flash-direct-link-tip">
                 <strong>什么是图片直链？</strong>
                 <p>打开这个网址时会直接看到图片本身。常见结尾是 <code>.png</code>、<code>.jpg</code>、<code>.jpeg</code>、<code>.webp</code> 或 <code>.avif</code>。</p>
@@ -578,6 +582,10 @@
                   <label class="field">
                     <span class="field-label">性别</span>
                     <input v-model="profile.metadata.sex" type="text" autocomplete="off" placeholder="例如：女" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">角色别名（可选，每行一个）</span>
+                    <textarea v-model="aliasText" rows="2" placeholder="例如：本名"></textarea>
                   </label>
                   <label class="field">
                     <span class="field-label">种族</span>
@@ -964,6 +972,8 @@ import GalleryStep from './components/GalleryStep.vue';
 import type { ImgbedUploadBridge } from './services/imgbedUploadBridge';
 import type { createImgbedBridge } from './services/imgbedBridge';
 import { preferredStaticImageUrl, type EditableGalleryImage } from './galleryEditor';
+import { matchCharacterProfile } from '../char_info_shared/characterName';
+import { currentChatId } from '../char_info_shared/currentChatId';
 import {
   CHAR_INFO_PROFILE_SCHEMA_VERSION,
   PROFILE_FORMAT_RANGE,
@@ -980,6 +990,7 @@ import {
   inspectManagedBlock,
   isHttpsUrl,
   normalizeProfile,
+  normalizeProfileMetadata,
   validateProfile,
   type CharacterProfileMetadata,
   type CharacterStorySection,
@@ -1125,10 +1136,12 @@ const viewerPreviewCanvasRef = ref<HTMLElement | null>(null);
 let viewerPreviewResizeObserver: ResizeObserver | null = null;
 
 const profile = reactive<EditableProfile>(toEditableProfile(createEmptyProfile()));
+const aliasText = ref('');
 const profileRevision = ref(0);
 const variables = ref<VariableRow[]>([]);
 const parsedVariables = computed(() => parseVariableRows(variables.value));
 let originalVariables: CharacterProfile['customVariables'];
+let originalAliases: string[] = [];
 
 function normalizeVariableType(row: VariableRow) {
   if (row.type === 'boolean' && row.raw !== 'true') row.raw = 'false';
@@ -1137,10 +1150,12 @@ function normalizeVariableType(row: VariableRow) {
 function loadVariables(value: CharacterProfile) {
   variables.value = variableRows(value.customVariables);
   originalVariables = value.customVariables;
+  originalAliases = value.aliases ?? [];
 }
 
 async function saveAutomaticEntry(value: CharacterProfile) {
-  const result = await saveFlashProfileToCurrentChatWorldbook(value, originalVariables);
+  const result = await saveFlashProfileToCurrentChatWorldbook(value, originalVariables, originalAliases);
+  aliasText.value = (result.profile.aliases ?? []).join('\n');
   loadVariables(result.profile);
   return result;
 }
@@ -1171,28 +1186,14 @@ function toEditableProfile(value: CharacterProfile): EditableProfile {
 
 function toSerializableMetadata(): CharacterProfileMetadata | undefined {
   const storySections: CharacterStorySection[] = profile.metadata.storySections.map(({ title, content }) => ({ title, content }));
-  return normalizeProfile({
-    characterName: profile.characterName,
-    avatarUrl: profile.avatarUrl,
-    coverUrl: profile.coverUrl,
-    raceColor: profile.raceColor,
-    tierColor: profile.tierColor,
-    entranceQuote: profile.entranceQuote,
-    gallery: profile.gallery.map(({ title, sources, thumbnail, viewerVisible }) => ({
-      title,
-      sources: [...sources],
-      ...(thumbnail ? { thumbnail } : {}),
-      ...(viewerVisible === false ? { viewerVisible: false } : {}),
-    })),
-    metadata: {
-      author: profile.metadata.author,
-      version: profile.metadata.version,
-      author_note: profile.metadata.authorNote,
-      sex: profile.metadata.sex,
-      race: profile.metadata.race,
-      story_sections: storySections,
-    },
-  }).metadata;
+  return normalizeProfileMetadata({
+    author: profile.metadata.author,
+    version: profile.metadata.version,
+    author_note: profile.metadata.authorNote,
+    sex: profile.metadata.sex,
+    race: profile.metadata.race,
+    story_sections: storySections,
+  });
 }
 
 function toFullSerializableProfile(): CharacterProfile {
@@ -1200,6 +1201,7 @@ function toFullSerializableProfile(): CharacterProfile {
   return {
     ...(variables.value.length || originalVariables ? { customVariables: parsedVariables.value.values } : {}),
     characterName: profile.characterName,
+    aliases: aliasText.value.split(/\r?\n/u).map(alias => alias.trim()).filter(Boolean),
     avatarUrl: profile.avatarUrl,
     coverUrl: profile.coverUrl,
     raceColor: profile.raceColor,
@@ -1225,6 +1227,7 @@ function replaceProfile(value: CharacterProfile) {
   loadVariables(value);
   const editable = toEditableProfile(value);
   profile.characterName = editable.characterName;
+  aliasText.value = (editable.aliases ?? []).join('\n');
   profile.avatarUrl = editable.avatarUrl;
   profile.coverUrl = editable.coverUrl;
   profile.raceColor = editable.raceColor;
@@ -1335,9 +1338,8 @@ const canFlashSave = computed(
     !writeBlocked.value &&
     flashImageReady.value &&
     (flashSource.value !== 'worldbook' || hasSelectedWorldbookTarget.value) &&
-    validationErrors.value.length === 0 &&
+    canApplyCurrentProfile.value &&
     !saving.value &&
-    !applyingSavedProfile.value &&
     !flashSaveCelebrating.value,
 );
 const canPreviewViewer = computed(() => proMode.value && profile.characterName.trim().length > 0);
@@ -1444,6 +1446,8 @@ const entryStateDescription = computed(() => {
 });
 
 const validationErrors = computed(() => [
+  ...(!hasSelectedWorldbookTarget.value && profile.characterName && matchCharacterProfile(profile.characterName, getVariables({ type: 'chat' }).char_info?.profiles).kind === 'ambiguous'
+    ? ['该姓名或别名对应多个档案，请选择一个完整档案姓名。'] : []),
   ...parsedVariables.value.errors.filter(Boolean),
   ...new Set(
     validateProfile(toFullSerializableProfile(), {
@@ -2118,164 +2122,86 @@ function updateSelectedContent(original: string, latest: string, value: Characte
   if (original !== latest) {
     const before = inspectManagedBlock(original);
     const after = inspectManagedBlock(latest);
-    const variables = (block: typeof before) => block.state === 'valid' ? block.profile.customVariables : undefined;
+    if (after.state === 'malformed' && after.newerVersion) throw new NewerProfileError(after.newerVersion);
+    const variables = (block: typeof before) => block.state === 'valid' ? [block.profile.aliases, block.profile.customVariables] : undefined;
     if (JSON.stringify(variables(before)) !== JSON.stringify(variables(after))) {
-      throw new Error('世界书中的自定义变量已改变，请重新打开该条目后再保存。');
+      throw new Error('世界书中的别名或自定义变量已改变，请重新打开该条目后再保存。');
     }
   }
   return upsertManagedEjsBlockWithLegacyMigration(latest, value);
 }
 
 async function saveFlashProfile() {
-  if (!canFlashSave.value || !checkTargetVersion(profile.characterName)) return;
-
-  saving.value = true;
-  saveState.value = 'idle';
-  saveMessage.value = hasSelectedWorldbookTarget.value
-    ? '正在保存到原角色条目…'
-    : '正在自动建立角色档案保存位置…';
-  applyMessage.value = '';
-
-  try {
-    ensureFlashRows();
-    syncFlashRoleUrls();
-    const normalizedProfile = normalizeProfile(toFullSerializableProfile());
-    let persistenceSummary = '';
-
-    if (hasSelectedWorldbookTarget.value) {
-      const worldbookName = selectedWorldbookName.value;
-      const entry = selectedEntry.value;
-      if (!worldbookName || !entry) throw new Error('目标世界书角色条目尚未读取完成。');
-
-      const latestEntries = await getWorldbook(worldbookName);
-      const latestEntry = latestEntries.find(item => item.uid === entry.uid);
-      if (!latestEntry) throw new Error(`找不到世界书条目 #${entry.uid}。`);
-      upsertManagedEjsBlockWithLegacyMigration(latestEntry.content, normalizedProfile);
-
-      const updatedWorldbook = await updateWorldbookWith(
-        worldbookName,
-        entries =>
-          entries.map(item =>
-            item.uid === entry.uid
-              ? { ...item, content: updateSelectedContent(entry.content, item.content, normalizedProfile) }
-              : item,
-          ),
-        { render: 'immediate' },
-      );
-      entries.value = updatedWorldbook;
-      const savedEntry = updatedWorldbook.find(item => item.uid === entry.uid);
-      const inspection = savedEntry ? inspectManagedBlock(savedEntry.content) : { state: 'absent' as const };
-      if (inspection.state !== 'valid' || inspection.profile.characterName !== normalizedProfile.characterName) {
-        throw new Error('角色档案写入后的 CharInfo EJS 读回验证失败。');
-      }
-      persistenceSummary = '已更新原世界书角色条目';
-    } else {
-      const result = await saveAutomaticEntry(normalizedProfile);
-      persistenceSummary = result.created ? '已建立角色档案条目' : '已更新角色档案条目';
-    }
-
-    saveMessage.value = `${persistenceSummary}，正在让当前聊天立即生效…`;
-    const applied = await applyCurrentProfileToCurrentChat();
-    flashProfileExists.value = true;
-    saveState.value = 'success';
-    if (!applied) {
-      saveMessage.value = `✓ ${persistenceSummary}，但当前聊天即时应用失败；保存内容不会丢失。`;
-      showEditorNotice('角色档案已经保存，但当前聊天没有即时刷新。可以重新打开编辑器后再次保存。');
-      return;
-    }
-
-    saveMessage.value = `✓ 「${normalizedProfile.characterName}」角色档案已保存并立即生效。`;
-    scheduleFlashReturn();
-  } catch (error) {
-    console.error('[CharInfo Profile Editor] Failed to save profile in flash mode:', error);
-    saveState.value = 'error';
-    if (error instanceof NewerProfileError) setBlockedVersion(error.version);
-    saveMessage.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
-  } finally {
-    saving.value = false;
-  }
+  if (!canFlashSave.value) return;
+  ensureFlashRows();
+  syncFlashRoleUrls();
+  await saveProfile(true);
 }
 
 async function saveToEntry() {
-  if (!canSave.value || !checkTargetVersion(profile.characterName)) return;
-  const worldbookName = selectedWorldbookName.value;
-  const entry = selectedEntry.value;
-  const hasExistingTarget = hasSelectedWorldbookTarget.value && !!entry;
+  if (!canSave.value) return;
+  await saveProfile(false);
+}
 
-  const legacyMigrationSource =
-    hasExistingTarget && legacyVisualInspection.value.state === 'importable' ? legacyVisualInspection.value.sourceRoot : null;
-  if (hasExistingTarget && entry) {
-    const migrationNotice = legacyMigrationSource
-      ? `\n\n旧版 ${legacyMigrationSource} 写入将被精确移除，并升级为档案格式 v${CHAR_INFO_PROFILE_SCHEMA_VERSION}。`
-      : '';
-    const confirmed = window.confirm(
-      `确定更新这个角色条目？\n\n世界书：${worldbookName}\n条目：${entry.name || `#${entry.uid}`}${migrationNotice}`,
-    );
-    if (!confirmed) return;
+async function saveProfile(flash: boolean) {
+  if (!checkTargetVersion(profile.characterName)) return;
+  const worldbookName = selectedWorldbookName.value;
+  const entry = hasSelectedWorldbookTarget.value ? selectedEntry.value : null;
+  if (!flash && entry) {
+    const migration = legacyVisualInspection.value;
+    const notice = migration.state === 'importable' ? `\n\n旧版 ${migration.sourceRoot} 写入将升级为 char_info.profiles。` : '';
+    if (!window.confirm(`确定更新这个角色条目？\n\n世界书：${worldbookName}\n条目：${entry.name || '#' + entry.uid}${notice}`)) return;
   }
 
+  const chatId = currentChatId();
+  const checkChat = () => {
+    if (!chatId || chatId !== currentChatId()) {
+      throw new Error('当前聊天已切换，未继续写入。');
+    }
+  };
   saving.value = true;
   saveState.value = 'idle';
   applyMessage.value = '';
-  saveMessage.value = hasExistingTarget ? '正在安全更新角色条目…' : '正在自动建立角色档案保存位置…';
-
+  saveMessage.value = '正在保存角色档案…';
   try {
-    const normalizedProfile = normalizeProfile(toSerializableProfile());
-    const errors = validateProfile(normalizedProfile);
-    if (errors.length) throw new Error(errors[0]);
-    let persistenceSummary = '';
-
-    if (hasExistingTarget && entry) {
-      const latestEntries = await getWorldbook(worldbookName);
-      const latestEntry = latestEntries.find(item => item.uid === entry.uid);
-      if (!latestEntry) throw new Error(`找不到世界书条目 #${entry.uid}。`);
-      upsertManagedEjsBlockWithLegacyMigration(latestEntry.content, normalizedProfile);
-
-      const updatedWorldbook = await updateWorldbookWith(
-        worldbookName,
-        entries => {
-          const target = entries.find(item => item.uid === entry.uid);
-          if (!target) throw new Error(`找不到世界书条目 #${entry.uid}。`);
-          return entries.map(item =>
-            item.uid === entry.uid
-              ? { ...item, content: updateSelectedContent(entry.content, item.content, normalizedProfile) }
-              : item,
-          );
-        },
-        { render: 'immediate' },
-      );
-
-      entries.value = updatedWorldbook;
-      const savedEntry = updatedWorldbook.find(item => item.uid === entry.uid);
-      const savedInspection = savedEntry ? inspectManagedBlock(savedEntry.content) : { state: 'absent' as const };
-      if (savedInspection.state !== 'valid' || savedInspection.profile.characterName !== normalizedProfile.characterName) {
-        throw new Error('写入后的角色档案读回验证失败。');
+    checkChat();
+    let normalizedProfile = normalizeProfile(toFullSerializableProfile());
+    if (!entry) {
+      const match = matchCharacterProfile(normalizedProfile.characterName, getVariables({ type: 'chat' }).char_info?.profiles);
+      if (match.kind === 'ambiguous') throw new Error('姓名或别名对应多个档案，请选择一个完整档案姓名。');
+      if (match.kind === 'matched') normalizedProfile.characterName = match.key;
+    }
+    let persistenceSummary: string;
+    if (entry) {
+      const updated = await updateWorldbookWith(worldbookName, items => {
+        if (!items.some(item => item.uid === entry.uid)) throw new Error(`找不到世界书条目 #${entry.uid}。`);
+        return items.map(item => item.uid === entry.uid
+          ? { ...item, content: updateSelectedContent(entry.content, item.content, normalizedProfile) }
+          : item);
+      }, { render: 'immediate' });
+      const saved = updated.find(item => item.uid === entry.uid);
+      const inspection = saved && inspectManagedBlock(saved.content);
+      if (inspection?.state !== 'valid' || JSON.stringify(inspection.profile) !== JSON.stringify(normalizedProfile)) {
+        throw new Error('角色档案写入后的读回验证失败。');
       }
-      persistenceSummary = legacyMigrationSource
-        ? `旧版 ${legacyMigrationSource} 已升级；原条目其他内容保持不变`
-        : '角色档案已写入原世界书条目；原条目其他内容保持不变';
-      console.info('[CharInfo Profile Editor] Managed EJS saved', {
-        worldbook: worldbookName,
-        entryUid: entry.uid,
-        entryName: entry.name,
-      });
+      if (selectedWorldbookName.value === worldbookName) entries.value = updated;
+      persistenceSummary = '已更新原世界书角色条目';
     } else {
       const result = await saveAutomaticEntry(normalizedProfile);
-      persistenceSummary = result.created ? '已自动建立角色档案条目' : '已更新自动角色档案条目';
+      normalizedProfile = result.profile;
+      persistenceSummary = result.created ? '已建立角色档案条目' : '已更新角色档案条目';
     }
-
-    saveMessage.value = `${persistenceSummary}，正在同步当前聊天…`;
-    const applied = await applyCurrentProfileToCurrentChat();
+    const applied = await applyCurrentProfileToCurrentChat(normalizedProfile, checkChat);
+    if (flash) flashProfileExists.value = true;
     saveState.value = 'success';
     if (!applied) {
       saveMessage.value = `✓ ${persistenceSummary}，但当前聊天即时应用失败；世界书中的保存内容不会丢失。`;
-      showEditorNotice('角色档案已经保存，但当前聊天没有即时刷新。再次保存即可重试即时应用。');
+      showEditorNotice(applyMessage.value);
       return;
     }
-
-    saveMessage.value = `✓ ${persistenceSummary}，并已立即同步当前聊天与角色卡。`;
+    saveMessage.value = `✓ 「${normalizedProfile.characterName}」角色档案已保存并立即生效。`;
+    if (flash) scheduleFlashReturn();
   } catch (error) {
-    console.error('[CharInfo Profile Editor] Failed to save managed EJS:', error);
     saveState.value = 'error';
     if (error instanceof NewerProfileError) setBlockedVersion(error.version);
     saveMessage.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
@@ -2284,18 +2210,17 @@ async function saveToEntry() {
   }
 }
 
-async function applyCurrentProfileToCurrentChat(): Promise<boolean> {
-  if (!canApplyCurrentProfile.value || applyingSavedProfile.value) return false;
-
+async function applyCurrentProfileToCurrentChat(currentProfile: CharacterProfile, checkChat: () => void): Promise<boolean> {
   applyingSavedProfile.value = true;
   applyMessage.value = '正在即时写入当前编辑资料、状态栏头像与状态栏相簿…';
   try {
-    const currentProfile = normalizeProfile(toFullSerializableProfile());
+    checkChat();
     const managedCode = buildManagedEjsBlock(currentProfile);
     const expectedStatusGalleryImages = buildStatusGalleryImages(currentProfile.gallery);
     const unsupportedStatusGalleryItems = countUnsupportedStatusGalleryItems(currentProfile.gallery);
 
-    await evaluateManagedEjs(managedCode, props.debugEnabled);
+    await evaluateManagedEjs(managedCode, props.debugEnabled, checkChat);
+    checkChat();
     const appliedStatusGalleryImages = readStatusGallerySnapshotFromCurrentChat(currentProfile.characterName);
     if (JSON.stringify(appliedStatusGalleryImages) !== JSON.stringify(expectedStatusGalleryImages)) {
       throw new Error('status.externalGalleries 中的状态栏相簿没有正确写入。');
@@ -2314,6 +2239,9 @@ async function applyCurrentProfileToCurrentChat(): Promise<boolean> {
     }
 
     const appliedRecord = appliedProfile as Record<string, unknown>;
+    if (JSON.stringify(appliedRecord.aliases ?? []) !== JSON.stringify(currentProfile.aliases ?? [])) {
+      throw new Error('即时写入后的角色别名与档案不一致。');
+    }
     for (const [key, value] of Object.entries(currentProfile.customVariables ?? {})) {
       if (JSON.stringify(appliedRecord[key]) !== JSON.stringify(value)) throw new Error(`自定义变量“${key}”写入后不一致。`);
     }

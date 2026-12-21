@@ -71,6 +71,15 @@ test('metadata v2 会规范化可选字段、移除空故事栏目并保持作�
   });
 });
 
+test('别名经过清理后能往返世界书，旧档案仍省略该字段', () => {
+  const code = buildManagedEjsBlock({ ...profile, aliases: [' 小雪 ', '小雪', '', profile.characterName] });
+  assert.deepEqual(extractManagedEjsBlock(code).profile.aliases, ['小雪']);
+  assert.match(code, /aliases: profile.aliases/u);
+  assert.ok(!Object.hasOwn(extractManagedEjsBlock(buildManagedEjsBlock(profile)).profile, 'aliases'));
+  assert.throws(() => buildManagedEjsBlock({ ...profile, aliases: ['bad%>'] }));
+  assert.match(inspectManagedBlock(code.replace('"小雪"', '42')).reason, /别名必须是文字列表/u);
+});
+
 test('空 metadata 不写入，metadata 文本中的 EJS 分隔符会被拒绝', () => {
   const normalized = normalizeProfile({
     ...profile,
@@ -533,4 +542,42 @@ test('手写动态字段、同名冲突或额外写入无法安全迁移时阻�
     assert.throws(() => upsertManagedEjsBlock(source, profile));
   }
   assert.throws(() => upsertManagedEjsBlock(original.replace('_%>', "setLocalVar('plugin.extra', 42);\n_%>"), profile));
+});
+
+test('v3 别名与自定义字段独立往返，移除别名不清空第三方数据或恢复已删变量', () => {
+  const variables = { role_color: '#abcdef', nested: [0, false, null] };
+  const data = { ...profile, aliases: ['小雪'], customVariables: variables };
+  const block = buildManagedEjsBlock(data);
+  const read = extractManagedEjsBlock(block).profile;
+  assert.deepEqual(read, data);
+  let stored = { external: { keep: true } };
+  const run = code => {
+    const body = code.slice(code.indexOf('<%_') + 3, code.indexOf('_%>'));
+    new Function('getLocalVar', 'setLocalVar', body)(() => stored, (path, value) => {
+      if (path.startsWith('char_info.profiles')) stored = value;
+    });
+  };
+  run(block);
+  assert.equal(stored.schema_version, 3);
+  assert.deepEqual(stored.aliases, ['小雪']);
+  assert.deepEqual(stored.custom_variable_keys, Object.keys(variables));
+  run(upsertManagedEjsBlock(block, { ...read, aliases: [], customVariables: { nested: variables.nested } }));
+  assert.equal(Object.hasOwn(stored, 'aliases'), false);
+  assert.equal(Object.hasOwn(stored, 'role_color'), false);
+  assert.deepEqual(stored.nested, variables.nested);
+  assert.deepEqual(stored.external, { keep: true });
+  assert.throws(() => buildManagedEjsBlock({ ...data, customVariables: { aliases: ['冲突'] } }), /保留字段/);
+});
+
+test('已有 v3 自定义 aliases 文本数组转为内置别名，非数组和冲突不覆盖', () => {
+  const original = buildManagedEjsBlock({ ...profile, customVariables: { legacy_alias: ['小雪'], x: 0 } });
+  const old = original.replace('"legacy_alias"', '"aliases"');
+  const handwritten = buildManagedEjsBlock(profile).replace('schema_version: 3,', "schema_version: 3, aliases: ['小雪'],");
+  assert.deepEqual(extractManagedEjsBlock(handwritten).profile.aliases, ['小雪']);
+  const read = extractManagedEjsBlock(old).profile;
+  assert.deepEqual(read.aliases, ['小雪']);
+  assert.deepEqual(read.customVariables, { x: 0 });
+  assert.deepEqual(extractManagedEjsBlock(upsertManagedEjsBlock(old, read)).profile, read);
+  assert.throws(() => upsertManagedEjsBlock(old.replace('"小雪"', '123'), profile), /无法安全/);
+  assert.throws(() => upsertManagedEjsBlock(old.replace('"characterName":', '"aliases": ["别名"], "characterName":'), profile), /无法安全/);
 });

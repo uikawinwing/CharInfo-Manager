@@ -151,6 +151,7 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
     characterName: normalized.characterName,
     config: {
       schema_version: CHAR_INFO_PROFILE_SCHEMA_VERSION,
+      ...(normalized.aliases?.length ? { aliases: normalized.aliases } : {}),
       __char_info_remote_gallery_scope: PROFILE_EDITOR_VIEWER_REMOTE_GALLERY_SCOPE,
       ...(normalized.raceColor ? { custom_racecolor: normalized.raceColor } : {}),
       ...(normalized.tierColor ? { custom_tiercolor: normalized.tierColor } : {}),
@@ -159,6 +160,8 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
       gallery: normalized.gallery.map(image => ({
         title: image.title,
         sources: [...image.sources],
+        ...(image.thumbnail ? { thumbnail: image.thumbnail } : {}),
+        ...(image.viewerVisible === false ? { viewer_visible: false } : {}),
       })),
       ...(normalized.metadata ? { metadata: normalized.metadata } : {}),
     },

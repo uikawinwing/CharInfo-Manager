@@ -92,12 +92,21 @@ function readMessage(messageId: number): { message: ChatMessage; swipeId: number
 }
 
 export function createCharInfoRuntime(updates: UpdateController = createUpdateController({ storage: window.parent.localStorage })): CharInfoRuntime {
+  const scriptVariables = getVariables({ type: 'script' });
+  const settings = readRuntimeSettings(scriptVariables);
+  if (settings.portraitOptions.apiKey) {
+    // Older versions persisted the key. Keep it for this session only.
+    updateVariablesWith(variables => {
+      variables.char_info_runtime.settings.portraitOptions.apiKey = '';
+      return variables;
+    }, { type: 'script' });
+  }
   const state = reactive<RuntimeViewState>({
     update: { ...updates.state },
     messages: [],
     visualRevision: 0,
     library: null,
-    settings: readRuntimeSettings(getVariables({ type: 'script' })),
+    settings,
     settingsView: null,
     saveStateByCard: {},
     mountDiagnostics: [],
@@ -146,6 +155,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   const pendingAffinityNames = new Set<string>();
   let previousInnerThoughts: ReadonlyMap<string, string> | null = null;
   let lifecycleRevision = 0;
+  let chatRevision = 0;
   let started = false;
 
   const setSaveState = (cardKey: string, phase: 'pending' | 'success' | 'error') => {
@@ -156,6 +166,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   };
 
   const handleViewerSaveFeedback = (cardKey: string, feedback: ViewerSaveFeedback) => {
+    if (feedback.phase !== 'pending' && state.saveStateByCard[cardKey]?.phase !== 'pending') return;
     setSaveState(cardKey, feedback.phase);
   };
 
@@ -685,6 +696,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       renderKey: projection.cards.map(card => card.renderKey).join('|'),
       cards: projection.cards.map((card, index) => ({
         key: card.id,
+        saveKey: `${chatRevision}:${card.renderKey}`,
         renderKey: card.renderKey,
         yamlText: card.content,
         host: markRaw(cardMounts[index].host),
@@ -885,6 +897,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       scheduleRecentScan();
     });
     listen(tavern_events.CHAT_CHANGED, () => {
+      chatRevision += 1;
+      state.saveStateByCard = {};
       portraits.reset();
       closeProfileEditor();
       resetLibraryForChat();

@@ -193,7 +193,7 @@ export async function runWizardAnalysis(options: WizardOptions): Promise<WizardF
   const profiles = record(info?.profiles) ?? {};
   const profileMatch = matchCharacterProfile(name, profiles);
   if (profileMatch.kind === 'ambiguous') {
-    return finding('PROFILE_NAME_AMBIGUOUS', 'confirmed', '姓名归一化后对应多个角色档案',
+    return finding('PROFILE_NAME_AMBIGUOUS', 'confirmed', '该姓名对应多个角色档案',
       '这些档案忽略符号后的姓名相同，需要明确指定目标角色。',
       ['将消息中的姓名改为目标档案的完整姓名，再重新检查。'],
       [...evidence, '候选档案：' + profileMatch.keys.map(key => JSON.stringify(key)).join('、')]);
@@ -201,6 +201,9 @@ export async function runWizardAnalysis(options: WizardOptions): Promise<WizardF
   const profile = record(profileMatch.kind === 'matched' ? profileMatch.profile : undefined);
   if (profileMatch.kind === 'matched' && profileMatch.mode === 'normalized') {
     evidence.push('归一化匹配到档案：' + profileMatch.key);
+  }
+  if (profileMatch.kind === 'matched' && profileMatch.mode === 'alias') {
+    evidence.push('别名匹配到档案：' + profileMatch.key);
   }
   const avatar = record(record(record(chatVariables.status)?.externalAvatars)?.partners)?.[name];
   const avatarOnly = Boolean(record(avatar)?.url);

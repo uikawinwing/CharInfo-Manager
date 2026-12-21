@@ -52,6 +52,7 @@ export function readExtraOutputFields(code: string, profile: Record<string, unkn
   const extra: CustomVariables = {};
   for (const field of outputFields(code.slice(call.index + call[0].length))) {
     if (/^(?:schema_version|gallery|metadata|custom_variable_keys)\s*:/.test(field)) continue;
+    if (/^aliases\s*:\s*profile\.aliases$/.test(field) && Array.isArray(profile.aliases)) continue;
     if (field === '...Object.fromEntries(external)' || field === '...profile.customVariables') continue;
     if (/^\.\.\.\(profile\.(?:remoteGalleryUrl|galleryPackUrl|coverUrl|raceColor|tierColor|entranceQuote)\s*\?/.test(field)) continue;
     let item: CustomVariables;
@@ -63,6 +64,11 @@ export function readExtraOutputFields(code: string, profile: Record<string, unkn
       throw new Error(migrationError);
     }
     for (const [key, value] of Object.entries(item)) {
+      if (key === 'aliases') {
+        if (Object.hasOwn(extra, key)) throw new Error('手写角色别名重复，已停止自动编辑。');
+        extra[key] = value;
+        continue;
+      }
       if (managedFields.includes(key)) throw new Error(`手写字段“${key}”与内置字段冲突，已停止自动编辑。`);
       const error = variableError(key, value);
       if (error) throw new Error(error);

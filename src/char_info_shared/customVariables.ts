@@ -2,7 +2,7 @@ export type CustomVariables = Record<string, unknown>;
 
 // These fields belong to the viewer and must also disappear when cleared in the editor.
 export const managedFields = [
-  'schema_version', 'custom_variable_keys', 'gallery', 'gallery_pack_url', 'cover_url', 'url',
+  'schema_version', 'custom_variable_keys', 'aliases', 'gallery', 'gallery_pack_url', 'cover_url', 'url',
   'custom_racecolor', 'custom_tiercolor', '登场台词', 'metadata',
 ];
 const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor']);

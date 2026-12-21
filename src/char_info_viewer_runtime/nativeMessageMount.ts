@@ -455,28 +455,18 @@ function mountOneCard(
   nativeElements: readonly HTMLElement[],
   usedElements: Set<HTMLElement>,
   usedAnchors: UsedFieldAnchors,
-  cardCount: number,
 ): MountedNativeCardHost | null {
   const body = getCharInfoBody(card.content);
   if (!body || !root.isConnected) return null;
 
   const name = getNameField(body);
   // Prefer an actual tag boundary. Markdown may rewrite everything *inside* it.
-  const namedElement = name
+  const element = name
     ? nativeElements.find(element =>
         !usedElements.has(element) &&
-        (element.textContent ?? '').includes(name) &&
-        /姓名|名字/u.test(element.textContent ?? ''),
+        (getNameField(element.textContent ?? '') === name || getNameField(element.innerText) === name),
       )
     : null;
-  const ordinalElement = nativeElements.length === cardCount ? nativeElements[card.ordinal] : undefined;
-  const ordinalText = ordinalElement?.textContent ?? '';
-  const ordinalName = getNameField(ordinalText);
-  const element = namedElement ??
-    (ordinalElement && !usedElements.has(ordinalElement) && /姓名|名字/u.test(ordinalText) &&
-    (!ordinalName || ordinalName === name)
-      ? ordinalElement
-      : null);
 
   const host = createOwnedHost(root, card);
   let restored = false;
@@ -559,11 +549,13 @@ export function mountCharInfoCardHosts(
   options: NativeMessageMountOptions = {},
 ): MountedNativeCardHost[] | null {
   const mounted: MountedNativeCardHost[] = [];
-  const nativeElements = collectNativeCharInfoElements(root);
+  const scope = Array.from(root.querySelectorAll<HTMLElement>('gametxt'))
+    .find(element => !element.closest(BLOCKED_NATIVE_SCOPE_SELECTOR)) ?? root;
+  const nativeElements = collectNativeCharInfoElements(scope);
   const usedElements = new Set<HTMLElement>();
   const usedAnchors: UsedFieldAnchors = new WeakMap<Text, Set<number>>();
   for (const card of cards) {
-    const cardMount = mountOneCard(root, card, nativeElements, usedElements, usedAnchors, cards.length);
+    const cardMount = mountOneCard(scope, card, nativeElements, usedElements, usedAnchors);
     if (!cardMount) {
       options.onDiagnostic?.({
         code: 'CARD_MOUNT_FAILED',

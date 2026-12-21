@@ -113,6 +113,14 @@ test('Viewer Runtime 不再执行 legacy gallery 迁移或写回聊天变量', (
   );
 
   assert.doesNotMatch(runtimeSource, /migrateLegacyExternalGalleries|migrateLegacyGalleries/);
-  assert.doesNotMatch(runtimeSource, /updateVariablesWith\([\s\S]*?\{ type: 'chat' \}/);
+  const ts = require('typescript');
+  const ast = ts.createSourceFile('runtime.ts', runtimeSource, ts.ScriptTarget.Latest, true);
+  function checkWrites(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === 'updateVariablesWith') {
+      assert.doesNotMatch(node.arguments[1]?.getText(ast) ?? '', /type:\s*['"]chat['"]/);
+    }
+    ts.forEachChild(node, checkWrites);
+  }
+  checkWrites(ast);
   assert.match(runtimeSource, /tavern_events\.CHAT_CHANGED, \(\) => \{[\s\S]*?closeProfileEditor\(\);/);
 });

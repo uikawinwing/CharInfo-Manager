@@ -101,7 +101,7 @@
         @fallback-to-default="useIllustratedFallback"
       />
 
-      <div v-else :class="[wrapperClasses, { 'portrait-mode': isPortraitLayout, 'compact-card-active': isCardCollapsed }]">
+      <div v-else :class="[wrapperClasses, { 'compact-card-active': isCardCollapsed }]">
         <div class="frame-layer" :class="{ show: tierNumber >= 5 }" aria-hidden="true">
           <svg class="frame-svg frame-top" viewBox="0 0 400 100" preserveAspectRatio="none">
             <path d="M 5,100 A 195,80 0 0,1 395,100" />
@@ -171,7 +171,7 @@
         </button>
 
         <div v-if="!isCardCollapsed" class="sheet-content-wrapper">
-          <header v-if="!isPortraitLayout" class="sheet-header">
+          <header class="sheet-header">
             <button
               v-if="canUseCompactCard"
               class="card-collapse-button"
@@ -195,71 +195,40 @@
             </div>
           </header>
 
-          <div class="sheet-body" :class="{ 'portrait-body': isPortraitLayout, 'is-detail-tab': isPortraitDetailTab }">
-            <section v-if="isPortraitLayout" class="portrait-main-panel">
-              <div class="portrait-image-shell">
-                <img class="portrait-image" :src="portraitImageUrl" :alt="nameText" referrerpolicy="no-referrer" />
+          <div class="sheet-body">
+            <div class="attributes-grid">
+              <div
+                v-for="attr in attributes"
+                :key="attr.key"
+                class="attribute-item"
+                :class="{
+                  'show-formula': attr.showFormula,
+                  'has-formula': !!attr.formula,
+                  'has-warning': attr.isTotalAbnormal || attr.hasFormulaWarning,
+                }"
+                @click="toggleAttributeFormula(attr.key)"
+              >
+                <span class="attribute-name">{{ attr.short }}</span>
+                <span class="attribute-total" :class="{ 'is-warning': attr.isTotalAbnormal }">{{ attr.total }}</span>
+                <span v-if="attr.formula" class="attribute-formula">
+                  <template v-for="part in attr.formulaParts" :key="`${attr.key}-${part.index}-${part.text}`">
+                    <span v-if="part.index > 0" class="formula-part-separator">+</span>
+                    <span class="formula-part" :class="{ 'formula-part-warning': part.isWarning }">{{
+                      part.text
+                    }}</span>
+                  </template>
+                </span>
               </div>
-              <div class="portrait-info-panel">
-                <span class="level-badge portrait-level-badge">Lv.{{ levelText }}</span>
-                <h1 class="char-name portrait-name">{{ nameText }}</h1>
-                <div class="char-meta-row portrait-meta-row">
-                  <span>{{ raceText }}</span>
-                  <span class="meta-separator">◆</span>
-                  <span>{{ identityText }}</span>
-                  <span class="meta-separator">◆</span>
-                  <span>{{ classText }}</span>
-                  <span class="meta-separator">◆</span>
-                  <span class="tier-name">{{ tierText }}</span>
-                </div>
-                <div class="portrait-compact-stats">
-                  <span v-for="attr in attributes" :key="`portrait-${attr.key}`">
-                    {{ attr.short }} {{ attr.total }}
-                  </span>
-                </div>
-                <div v-if="resourceBoxes.length > 0" class="portrait-compact-resources">
-                  <span v-for="resource in resourceBoxes" :key="resource.key">
-                    {{ resource.label }} {{ resource.value }}
-                  </span>
-                </div>
-              </div>
-            </section>
+            </div>
 
-            <template v-else>
-              <div class="attributes-grid">
-                <div
-                  v-for="attr in attributes"
-                  :key="attr.key"
-                  class="attribute-item"
-                  :class="{
-                    'show-formula': attr.showFormula,
-                    'has-formula': !!attr.formula,
-                    'has-warning': attr.isTotalAbnormal || attr.hasFormulaWarning,
-                  }"
-                  @click="toggleAttributeFormula(attr.key)"
-                >
-                  <span class="attribute-name">{{ attr.short }}</span>
-                  <span class="attribute-total" :class="{ 'is-warning': attr.isTotalAbnormal }">{{ attr.total }}</span>
-                  <span v-if="attr.formula" class="attribute-formula">
-                    <template v-for="part in attr.formulaParts" :key="`${attr.key}-${part.index}-${part.text}`">
-                      <span v-if="part.index > 0" class="formula-part-separator">+</span>
-                      <span class="formula-part" :class="{ 'formula-part-warning': part.isWarning }">{{
-                        part.text
-                      }}</span>
-                    </template>
-                  </span>
-                </div>
+            <div v-if="resourceBoxes.length > 0" class="resource-grid">
+              <div v-for="resource in resourceBoxes" :key="resource.key" class="resource-item">
+                <span class="resource-name">{{ resource.label }}</span>
+                <span class="resource-value">{{ resource.value }}</span>
               </div>
+            </div>
 
-              <div v-if="resourceBoxes.length > 0" class="resource-grid">
-                <div v-for="resource in resourceBoxes" :key="resource.key" class="resource-item">
-                  <span class="resource-name">{{ resource.label }}</span>
-                  <span class="resource-value">{{ resource.value }}</span>
-                </div>
-              </div>
-            </template>
-
-            <div :class="isPortraitLayout ? 'portrait-tab-nav' : 'tab-nav'">
+            <div class="tab-nav">
               <button
                 v-for="tab in visibleTabs"
                 :key="tab.key"
@@ -271,7 +240,7 @@
               </button>
             </div>
 
-            <section v-if="!isPortraitLayout || activeTab !== 'profile'" class="tab-content">
+            <section class="tab-content">
               <template v-if="activeTab === 'profile'">
                 <div class="profile-grid">
                   <div class="profile-row">
@@ -788,9 +757,6 @@ function collapseCard(): void {
   manualCollapseState.value = true;
 }
 
-const isPortraitLayout = computed(() => false);
-const isPortraitDetailTab = computed(() => isPortraitLayout.value && activeTab.value !== 'profile');
-const portraitImageUrl = computed(() => vm.value?.imageUrl || '');
 const nameText = computed(() => vm.value?.nameText || '未知角色');
 const levelText = computed(() => vm.value?.levelText || '?');
 const raceText = computed(() => vm.value?.raceText || '其他');
@@ -978,7 +944,7 @@ async function applyParsedCharacterData(
   const name = typeof data.姓名 === 'string' ? data.姓名.trim() : '';
   const profileMatch = props.previewMode ? null : resolveCharacterProfileMatch(name, chatVariables);
   nameMatchWarning.value = profileMatch?.kind === 'ambiguous'
-    ? `姓名「${name}」忽略符号后对应多个档案（${profileMatch.keys.join('、')}），请将姓名填写为其中一个档案的完整姓名。`
+    ? `姓名「${name}」对应多个档案（${profileMatch.keys.join('、')}），请填写其中一个档案的完整姓名。`
     : '';
   authoredPortrait.value = hasStatusPortrait(chatVariables, name) ||
     (resolvedData.角色图片 !== generatedUrl && hasViewerPortrait(resolvedData));
@@ -2030,123 +1996,6 @@ onBeforeUnmount(() => {
   padding: 20px 30px 90px;
 }
 
-.card-wrapper.portrait-mode {
-  max-width: 1120px;
-}
-
-.portrait-mode .sheet-body {
-  padding: 24px 24px 88px;
-}
-
-.portrait-body {
-  display: grid;
-  grid-template-columns: minmax(320px, 1.08fr) 112px minmax(300px, 0.92fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.portrait-main-panel {
-  min-width: 0;
-}
-
-.portrait-image-shell {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid rgba(var(--tier-color-rgb), 0.5);
-  background: rgba(0, 0, 0, 0.28);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.46),
-    0 0 22px rgba(var(--tier-color-rgb), 0.16);
-}
-
-.portrait-image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.portrait-info-panel {
-  margin-top: 10px;
-  padding: 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(78, 255, 151, 0.55);
-  background: linear-gradient(180deg, rgba(6, 45, 34, 0.88) 0%, rgba(5, 31, 32, 0.82) 100%), rgba(4, 30, 28, 0.9);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 18px rgba(44, 205, 128, 0.18);
-}
-
-.portrait-level-badge {
-  margin-bottom: 8px;
-}
-
-.portrait-name {
-  margin-bottom: 8px;
-  font-size: calc(2.2rem + var(--ci-font-size-adjust, 0px));
-}
-
-.portrait-meta-row {
-  justify-content: flex-start;
-  font-size: calc(0.86rem + var(--ci-font-size-adjust, 0px));
-}
-
-.portrait-compact-stats,
-.portrait-compact-resources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: calc(0.86rem + var(--ci-font-size-adjust, 0px));
-  color: rgba(245, 255, 250, 0.92);
-}
-
-.portrait-compact-stats span,
-.portrait-compact-resources span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(134, 255, 185, 0.2);
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.portrait-tab-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  position: sticky;
-  top: 12px;
-  min-width: 0;
-}
-
-.portrait-tab-nav .tab-button {
-  flex: 0 0 auto;
-  width: 100%;
-  min-height: 42px;
-  padding: 10px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.22);
-  color: #a8a8a8;
-}
-
-.portrait-tab-nav .tab-button.active {
-  color: var(--race-color);
-  border-color: rgba(var(--race-color-rgb), 0.62);
-  background: rgba(var(--race-color-rgb), 0.12);
-  font-weight: 700;
-}
-
-.portrait-body > .tab-content {
-  min-width: 0;
-  margin: 0;
-}
-
 .attributes-grid {
   display: flex;
   flex-wrap: wrap;
@@ -2682,35 +2531,6 @@ onBeforeUnmount(() => {
     padding: 16px 18px 84px;
   }
 
-  .portrait-mode .sheet-body {
-    padding: 16px 14px 82px;
-  }
-
-  .portrait-body {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .portrait-body.is-detail-tab .portrait-main-panel {
-    display: none;
-  }
-
-  .portrait-tab-nav {
-    position: static;
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .portrait-tab-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .portrait-tab-nav .tab-button {
-    width: auto;
-    min-width: 82px;
-  }
-
   .sheet-header {
     padding: 40px 16px 20px;
   }
@@ -2853,18 +2673,6 @@ onBeforeUnmount(() => {
 
   .sheet-body {
     padding: 12px 10px 80px;
-  }
-
-  .portrait-mode .sheet-body {
-    padding: 10px 10px 78px;
-  }
-
-  .portrait-name {
-    font-size: calc(1.65rem + var(--ci-font-size-adjust, 0px));
-  }
-
-  .portrait-info-panel {
-    padding: 12px;
   }
 
   .attributes-grid {
