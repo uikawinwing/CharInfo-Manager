@@ -143,7 +143,7 @@
           </button>
         </div>
 
-        <section class="tab-content">
+        <section :key="activeTab" class="tab-content">
           <template v-if="activeTab === 'profile'">
             <slot v-if="$slots.profile" name="profile" />
             <div v-else class="profile-grid">

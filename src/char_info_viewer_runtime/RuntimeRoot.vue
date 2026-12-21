@@ -11,7 +11,6 @@
           :yaml-text="card.yamlText"
           :message-id="message.messageId"
           :normal-card-style="state.settings.normalCardStyle"
-          :illustrated-card-style="state.settings.illustratedCardStyle"
           :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
@@ -70,7 +69,7 @@
         />
       </svg>
       <span
-        v-if="state.library.unreadCharacterNames.length"
+        v-if="state.library.unreadCharacterNames.length || unreadThoughtCount"
         class="char-info-library-notification-dot"
         aria-hidden="true"
       ></span>
@@ -108,7 +107,7 @@
                 <span>{{ worldbookLibrarySummary.filtered === worldbookLibrarySummary.total ? '个角色' : `/ ${worldbookLibrarySummary.total} 个角色` }}</span>
               </span>
             </div>
-            <p v-else>
+            <p v-else-if="!activityOpen">
               当前聊天角色 · 筛选：{{ activeFilterLabel }} · {{ filteredCharacters.length }}/{{ libraryCharacterCount }} 位角色
             </p>
           </div>
@@ -116,11 +115,16 @@
           <div class="char-info-library-source-switch char-info-character-library-switch" role="group" aria-label="角色资料来源">
             <button
               type="button"
-              :class="{ active: !state.library.worldbookOpen }"
-              :aria-pressed="!state.library.worldbookOpen"
-              @click="props.onOpenCurrentChatLibrary"
+              :class="{ active: activityOpen && !state.library.worldbookOpen }"
+              :aria-pressed="activityOpen && !state.library.worldbookOpen"
+              @click="activityOpen = true; props.onCloseLibraryViewer(); props.onOpenCurrentChatLibrary()"
+            >动态<span v-if="unreadThoughtCount" class="ci-new-count">{{ unreadThoughtCount }}</span></button>
+            <button
+              type="button" :class="{ active: !activityOpen && !state.library.worldbookOpen }"
+              :aria-pressed="!activityOpen && !state.library.worldbookOpen"
+              @click="activityOpen = false; props.onOpenCurrentChatLibrary()"
             >
-              当前聊天角色
+              角色图鉴
             </button>
             <button
               type="button"
@@ -128,7 +132,7 @@
               :aria-pressed="state.library.worldbookOpen"
               @click="props.onOpenWorldbookLibrary"
             >
-              世界书角色
+              世界书
             </button>
           </div>
 
@@ -147,11 +151,10 @@
             </button>
             <button class="char-info-character-library-settings-action" type="button" aria-label="查看器设置" title="设置" @click="onOpenSettings">
               <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-                <path
-                  d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.08A1.7 1.7 0 0 0 12.34 18a1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.38 15a1.7 1.7 0 0 0-1.56-1.03H7v-2h.82a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.88L8.98 9l1.42-1.42.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 13.37 6.4V6h2v.4a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06L19.76 9l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 12H21v2h-.08A1.7 1.7 0 0 0 19.4 15Z"
-                />
+                <circle cx="12" cy="12" r="3.2" />
+                <path d="M10 2h4l.6 2.6 1.9.8 2.3-1.4 2.8 2.8-1.4 2.3.8 1.9 2 .5v3l-2 .5-.8 1.9 1.4 2.3-2.8 2.8-2.3-1.4-1.9.8L14 24h-4l-.6-2.6-1.9-.8L5.2 22l-2.8-2.8 1.4-2.3L3 15l-2-.5v-3l2-.5.8-1.9-1.4-2.3L5.2 4l2.3 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)" />
               </svg>
+              <span>设置</span>
             </button>
             <button type="button" aria-label="关闭角色资料库" @click="closeCharacterLibrary">×</button>
           </div>
@@ -170,6 +173,9 @@
             @edit="onEditWorldbookCharacter"
           />
 
+          <LibraryActivity
+            v-else-if="activityOpen && !state.library.viewerOpen" :library="state.library"
+            @open="openActivityCharacter" @read="props.onReadInnerThoughtInbox" @refresh="props.onRefreshLibrary" />
           <template v-else>
             <div class="char-info-library-current-layout" :class="{ 'viewer-open': state.library.viewerOpen }">
               <div class="char-info-library-list-backdrop">
@@ -315,8 +321,8 @@
           </button>
           <button type="button" aria-label="打开查看器设置" @click="onOpenSettings">
             <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.08A1.7 1.7 0 0 0 12.34 18a1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.38 15a1.7 1.7 0 0 0-1.56-1.03H7v-2h.82a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.88L8.98 9l1.42-1.42.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 13.37 6.4V6h2v.4a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06L19.76 9l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 12H21v2h-.08A1.7 1.7 0 0 0 19.4 15Z" />
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M10 2h4l.6 2.6 1.9.8 2.3-1.4 2.8 2.8-1.4 2.3.8 1.9 2 .5v3l-2 .5-.8 1.9 1.4 2.3-2.8 2.8-2.3-1.4-1.9.8L14 24h-4l-.6-2.6-1.9-.8L5.2 22l-2.8-2.8 1.4-2.3L3 15l-2-.5v-3l2-.5.8-1.9-1.4-2.3L5.2 4l2.3 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)" />
             </svg>
             <span>设置</span>
           </button>
@@ -327,6 +333,10 @@
               <section class="char-info-library-current-viewer" aria-label="当前聊天角色资料">
                 <header class="char-info-library-header">
         <h2>{{ selectedCharacter?.name || '角色资料' }}</h2>
+        <div class="ci-mode" role="group" aria-label="角色详情视图">
+          <button type="button" :aria-pressed="detailMode === 'status'" @click="detailMode = 'status'">当前状态</button>
+          <button type="button" :aria-pressed="detailMode === 'card'" @click="detailMode = 'card'">卡片</button>
+        </div>
         <div class="char-info-library-header-actions">
           <button class="char-info-library-list-action" type="button" @click="onOpenLibraryList">
             <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -374,14 +384,19 @@
         </div>
       </header>
 
-      <main class="char-info-library-viewer">
+      <CharacterStatusPanel
+        v-if="detailMode === 'status' && selectedCharacter"
+        :key="selectedCharacter.name"
+        :character="selectedCharacter"
+        :message-id="state.library.messageId"
+      />
+      <main v-else class="char-info-library-viewer">
         <ViewerApp
           v-if="!state.library.viewerLoading && selectedCharacter && selectedCharacterYaml"
           :key="`${state.library.messageId}:${state.library.revision}:${selectedCharacter.name}`"
           :yaml-text="selectedCharacterYaml"
           :message-id="state.library.messageId"
           :normal-card-style="state.settings.normalCardStyle"
-          :illustrated-card-style="state.settings.illustratedCardStyle"
           :light="state.settings.themeMode === 'light'"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
@@ -521,18 +536,8 @@
                     <small>用于聊天和角色资料库中的无图角色，不影响立绘角色卡。</small>
                   </span>
                   <select v-model="normalCardStyleDraft" aria-label="普通角色卡样式" @change="applySettings">
-                    <option value="legacy">Legacy</option>
-                    <option value="folio-02">New</option>
-                  </select>
-                </label>
-                <label>
-                  <span>
-                    <strong>立绘角色卡样式</strong>
-                    <small>自动按全名匹配艾璃丝、安娜斯塔西娅、维纳丝、瑟涟和露弥的专属主题，其他角色使用经典样式。</small>
-                  </span>
-                  <select v-model="illustratedCardStyleDraft" aria-label="立绘角色卡样式" @change="applySettings">
-                    <option value="auto">DX</option>
-                    <option value="default">Default</option>
+                    <option value="legacy">经典</option>
+                    <option value="folio-02">新版</option>
                   </select>
                 </label>
               </div>
@@ -1016,6 +1021,8 @@ import PortraitControls from './PortraitControls.vue';
 import UpdateSettings from './UpdateSettings.vue';
 import type { UpdateController } from './selfUpdate';
 import { normalizeImageSourcePriorityEntries } from '../char_info_viewer/services/imageSourcePriority';
+import LibraryActivity from './LibraryActivity.vue';
+import CharacterStatusPanel from './CharacterStatusPanel.vue';
 import { buildCurrentCharacterViewerData } from './currentCharacterLibrary';
 import { runCharInfoDiagnostics, type CharInfoDiagnosticReport, type DiagnosticStatus } from './diagnostics';
 import type { PortraitTarget } from './portraitData';
@@ -1063,6 +1070,8 @@ const props = defineProps<{
   saveFeedbackHandler: (cardKey: string, feedback: ViewerSaveFeedback) => void;
 }>();
 
+const activityOpen = ref(false);
+const detailMode = ref<'status' | 'card'>('status');
 const searchText = ref('');
 const activeFilter = ref<LibraryFilter>('all');
 const innerThoughtInboxOpen = ref(false);
@@ -1079,7 +1088,6 @@ const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
 const normalCardStyleDraft = ref(props.state.settings.normalCardStyle);
-const illustratedCardStyleDraft = ref(props.state.settings.illustratedCardStyle);
 const themeModeDraft = ref(props.state.settings.themeMode);
 const fontSizeAdjustmentDraft = ref(props.state.settings.fontSizeAdjustment);
 const debugEnabledDraft = ref(props.state.settings.debugEnabled);
@@ -1227,7 +1235,19 @@ function onAvatarError(url: string): void {
   failedAvatarUrls.value = new Set([...failedAvatarUrls.value, url]);
 }
 
+watch(() => props.state.library?.viewerOpen, open => {
+  if (open) activityOpen.value = false;
+});
+
+function openActivityCharacter(name: string): void {
+  detailMode.value = 'status';
+  searchText.value = '';
+  activeFilter.value = 'all';
+  openCharacter(name);
+}
+
 function openCharacter(name: string): void {
+  activityOpen.value = false;
   selectedCharacterName.value = name;
   props.onOpenLibraryCharacter(name);
 }
@@ -1293,8 +1313,8 @@ const floatingButtonStyle = computed<CSSProperties>(() => {
 });
 
 const floatingButtonAriaLabel = computed(() => {
-  const unreadCount = props.state.library?.unreadCharacterNames.length ?? 0;
-  return unreadCount > 0 ? `打开当前角色列表，${unreadCount} 名角色的好感度有更新` : '打开当前角色列表';
+  const changes = props.state.library?.unreadCharacterNames.length ?? 0;
+  return ['打开角色资料库', changes && `${changes} 名角色的好感度有更新`, unreadThoughtCount.value && `${unreadThoughtCount.value} 条新心声`].filter(Boolean).join('，');
 });
 
 function openLibraryFromFloatingButton(): void {
@@ -1303,6 +1323,10 @@ function openLibraryFromFloatingButton(): void {
     return;
   }
 
+  activityOpen.value = true;
+  detailMode.value = 'status';
+  searchText.value = '';
+  activeFilter.value = 'all';
   props.onOpenLibraryList();
 }
 
@@ -1431,7 +1455,6 @@ function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   effectsEnabledDraft.value = settings.effectsEnabled;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
   normalCardStyleDraft.value = settings.normalCardStyle;
-  illustratedCardStyleDraft.value = settings.illustratedCardStyle;
   themeModeDraft.value = settings.themeMode;
   fontSizeAdjustmentDraft.value = settings.fontSizeAdjustment;
   debugEnabledDraft.value = settings.debugEnabled;
@@ -1465,7 +1488,6 @@ function applySettings(): void {
     effectsEnabled: effectsEnabledDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,
     normalCardStyle: normalCardStyleDraft.value,
-    illustratedCardStyle: illustratedCardStyleDraft.value,
     themeMode: themeModeDraft.value,
     fontSizeAdjustment: Number(fontSizeAdjustmentDraft.value),
     debugEnabled: debugEnabledDraft.value,
@@ -3991,6 +4013,23 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.char-info-character-library-actions .char-info-character-library-settings-action {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ci-text);
+  border-color: color-mix(in srgb, var(--ci-primary) 52%, transparent);
+  background: color-mix(in srgb, var(--ci-primary) 12%, var(--ci-surface-soft));
+}
+
+.char-info-character-library-actions .char-info-character-library-settings-action:is(:hover, :focus-visible) {
+  border-color: var(--ci-primary);
+}
+
 .char-info-character-library-actions svg {
   width: 19px;
   height: 19px;
@@ -4119,9 +4158,7 @@ onBeforeUnmount(() => {
     grid-row: 1;
   }
 
-  .char-info-character-library-actions .char-info-character-library-settings-action {
-    display: none;
-  }
+
 
   .char-info-character-library-body {
     flex: 1 1 auto;
@@ -4175,9 +4212,7 @@ onBeforeUnmount(() => {
   grid-row: 1;
 }
 
-.char-info-character-library.force-mobile-layout .char-info-character-library-actions .char-info-character-library-settings-action {
-  display: none;
-}
+
 
 .char-info-character-library.force-mobile-layout .char-info-library-current-layout {
   display: block;
@@ -4206,3 +4241,6 @@ onBeforeUnmount(() => {
   border-right: 0;
 }
 </style>
+
+<style lang="scss" src="./libraryCard.scss"></style>
+<style lang="scss" src="./libraryShell.scss"></style>

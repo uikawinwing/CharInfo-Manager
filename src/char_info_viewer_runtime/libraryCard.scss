@@ -1,0 +1,121 @@
+// Measure the reading pane after the roster has taken its share of the window.
+.char-info-library-viewer {
+  container: library-pane / inline-size;
+}
+
+@container library-pane (min-width: 900px) {
+  .char-info-library-viewer > .viewer-root:not(.force-mobile-layout):not(.special-npc-viewer-root) {
+    > :is(.folio.night:not(.folded), .card-wrapper:not(.compact-card-active)) {
+      --summary-width: 39%;
+      --gutter: clamp(18px, 2.2cqw, 34px);
+      display: grid;
+      grid-template-columns: var(--summary-width) minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto 1fr;
+      max-width: 1500px;
+      min-height: max(100%, 520px);
+      overflow: hidden;
+
+      > .card-wrapper,
+      .sheet-content-wrapper,
+      .sheet-body {
+        display: contents;
+      }
+
+      .sheet-header,
+      .night-head,
+      .attributes-grid,
+      .resource-grid,
+      .vitals {
+        grid-column: 1;
+        z-index: 3;
+        min-width: 0;
+        container-type: inline-size;
+      }
+
+      .sheet-header,
+      .night-head {
+        grid-row: 2;
+        padding-top: 26px;
+      }
+
+      .attributes-grid {
+        grid-row: 3;
+      }
+
+      .resource-grid,
+      .vitals {
+        grid-row: 4;
+      }
+
+      .vitals {
+        container-name: char-info-viewer;
+      }
+
+      .tab-nav,
+      .tab-content {
+        min-width: 0;
+        z-index: 3;
+      }
+
+      .tab-nav {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        margin: 0;
+        padding-inline: 12px;
+      }
+
+      .tab-button {
+        min-height: 56px;
+        padding-inline: 5px;
+      }
+
+      .tab-content {
+        grid-column: 2;
+        grid-row: 2 / -1;
+        border-left: 1px solid var(--line, #ffffff24);
+        min-height: 0;
+        --gutter: 38px;
+        contain: size;
+        overflow: auto;
+        scrollbar-width: thin;
+        padding: 26px var(--gutter);
+        container-type: inline-size;
+      }
+    }
+
+    > .card-wrapper:not(.compact-card-active) {
+      background: #1b1e24;
+      .card-background-layer {
+        border-radius: 0;
+      }
+      .card-background-layer,
+      .frame-layer {
+        width: var(--summary-width);
+      }
+      .sheet-header {
+        padding: 28px 20px 22px;
+        margin-bottom: 24px;
+      }
+      .char-name {
+        font-size: clamp(26px, 7cqw, 40px);
+      }
+      .attributes-grid,
+      .resource-grid {
+        margin-inline: var(--gutter);
+        gap: 8px;
+      }
+      .attributes-grid {
+        --flag-width: calc((100% - 32px) / 5);
+        --flag-min-height: clamp(92px, 9cqw, 132px);
+        --flag-total-size: clamp(23px, 7cqw, 34px);
+        --flag-total-offset: 0px;
+      }
+      .tab-nav {
+        background: #12151a;
+      }
+      .tab-content {
+        background: #202329;
+      }
+    }
+  }
+}

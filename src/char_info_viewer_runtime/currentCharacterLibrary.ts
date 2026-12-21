@@ -1,3 +1,4 @@
+import type { StatusBaseline } from './characterStatus.ts';
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
 
 export type CurrentCharacterSnapshot = {
@@ -7,6 +8,8 @@ export type CurrentCharacterSnapshot = {
   level: string;
   inScene: boolean;
   affinity: number | null;
+  baseline?: StatusBaseline;
+  affinityChange?: { from: number; messageId: number };
   innerThought: string;
   avatarUrl: string;
   hasProfileRecord: boolean;
@@ -161,4 +164,35 @@ export function buildCurrentCharacterViewerData(snapshot: CurrentCharacterSnapsh
     viewerData.衣物装饰 = clonePlainValue(viewerData.着装);
   }
   return viewerData;
+}
+
+export function collectStatusEffects(data: Record<string, unknown>) {
+  if (!isRecord(data.状态效果)) return [];
+  return Object.entries(data.状态效果).flatMap(([name, value]) => {
+    if (!isRecord(value)) return [];
+    return [
+      {
+        name,
+        type: formatListValue(value.类型),
+        description: formatListValue(value.效果),
+        stacks: Number(value.层数),
+        duration: formatListValue(value.剩余时间),
+        source: formatListValue(value.来源),
+      },
+    ];
+  });
+}
+
+export function trackAffinityChanges(
+  current: CurrentCharacterSnapshot[],
+  previous: CurrentCharacterSnapshot[],
+  messageId: number,
+) {
+  const before = new Map(previous.map(character => [character.name, character]));
+  for (const character of current) {
+    const prior = before.get(character.name);
+    if (prior?.affinity == null || character.affinity == null) continue;
+    character.affinityChange =
+      prior.affinity === character.affinity ? prior.affinityChange : { from: prior.affinity, messageId };
+  }
 }

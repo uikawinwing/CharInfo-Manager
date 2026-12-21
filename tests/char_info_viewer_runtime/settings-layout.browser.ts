@@ -50,6 +50,7 @@ for (const width of [1680, 1024, 393, 320]) {
             MAX_MAX_CARDS_PER_MESSAGE: 20,
             effectsEnabledDraft: true,
             themeModeDraft: 'dark',
+            normalCardStyleDraft: 'legacy',
             fontSizeAdjustmentDraft: 0,
             forceMobileLayoutDraft: false,
             debugEnabledDraft: false,
@@ -65,7 +66,7 @@ for (const width of [1680, 1024, 393, 320]) {
             useBaiBaiDraft: false,
             autoGeneratePortraitsDraft: false,
             portraitRewriteInstructionsDraft: 'Design a memorable vertical illustration.',
-            portraitOptionsDraft: { independentApi: false, profileId: '', common: '', anima: '', nai: '', positive: '', negative: '' },
+            portraitOptionsDraft: { independentApi: false, apiSource: 'profile', profileId: '', common: '', anima: '', nai: '', positive: '', negative: '' },
             portraitConnections: [{ id: 'portrait-test', name: '测试连接' }],
             portraitPromptFields: [{ key: 'positive', label: '固定正面提示词', hint: '', rows: 3 }],
             portraitHistory: [],
@@ -115,6 +116,11 @@ for (const width of [1680, 1024, 393, 320]) {
       const initialBounds = await dialog.boundingBox();
       assert.ok(initialBounds);
       assert.equal(await navigation.getByRole('button', { name: '管理库' }).getAttribute('aria-current'), 'true');
+      const style = page.getByRole('combobox', { name: '普通角色卡样式' });
+      assert.deepEqual(await style.locator('option').allTextContents(), ['经典', '新版']);
+      assert.equal(await page.getByText('立绘角色卡样式').count(), 0);
+      await style.selectOption({ label: '新版' });
+      assert.equal(await style.inputValue(), 'folio-02');
       await page.getByLabel('界面主题').selectOption('light');
       assert.equal(await page.getByRole('status').textContent(), '设置已保存并立即应用。');
       assert.ok(await page.locator('.char-info-theme-light').isVisible());

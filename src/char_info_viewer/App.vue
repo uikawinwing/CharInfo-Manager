@@ -94,7 +94,6 @@
         :debug-enabled="props.debugEnabled"
         :force-mobile-layout="props.forceMobileLayout"
         :special-npc="shouldShowSpecialNpcLayout"
-        :style-id="props.illustratedCardStyle"
         :data="sheetData"
         :effects-enabled="props.effectsEnabled"
         @toggle-attribute-formula="toggleAttributeFormula"
@@ -161,9 +160,7 @@ import { hasStatusPortrait } from '../char_info_shared/characterProfile';
 
 import {
   DEFAULT_NORMAL_CARD_STYLE,
-  DEFAULT_ILLUSTRATED_CARD_STYLE,
   type NormalCardStyle,
-  type IllustratedCardStyle,
   DEFAULT_VIEWER_ALWAYS_EXPAND_RULES,
   DEFAULT_VIEWER_AUTO_COLLAPSE_RULES,
   DEFAULT_VIEWER_COLLAPSE_MODE_ENABLED,
@@ -208,7 +205,6 @@ const props = withDefaults(
     embedded?: boolean;
     readOnly?: boolean;
     normalCardStyle?: NormalCardStyle;
-    illustratedCardStyle?: IllustratedCardStyle;
     light?: boolean;
     effectsEnabled?: boolean;
     forceMobileLayout?: boolean;
@@ -234,7 +230,6 @@ const props = withDefaults(
     embedded: false,
     readOnly: false,
     normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
-    illustratedCardStyle: DEFAULT_ILLUSTRATED_CARD_STYLE,
     light: false,
     effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
     forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
