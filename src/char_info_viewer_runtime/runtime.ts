@@ -2,7 +2,7 @@ import { createPinia } from 'pinia';
 import { createApp, markRaw, reactive, type App } from 'vue';
 
 import { createScriptIdDiv, teleportStyle } from '@util/script';
-import { hasStatusPortrait } from '../char_info_shared/characterProfile';
+import { hasStatusPortrait, newerProfileVersion, PROFILE_FORMAT_RANGE } from '../char_info_shared/characterProfile';
 import { closeProfileEditor as destroyProfileEditor, openProfileEditor } from '../char_info_profile_editor/controller';
 import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage';
 import { selectRecentMessageIds } from '../char_info_viewer/runtime/recentMessages';
@@ -17,7 +17,7 @@ import {
   type NativeMessageMountDiagnostic,
 } from './nativeMessageMount';
 import { createPortraitRuntime, readStoryPortraits } from './portraitRuntime';
-import { createUpdateController, type UpdateController } from './selfUpdate';
+import { createUpdateController, describeUpdate, type UpdateController } from './selfUpdate';
 import {
   defaultRuntimeSettings,
   mergeRuntimeFloatingButtonPosition,
@@ -206,11 +206,21 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     library.error = '';
   };
 
+  const notifiedFormats = new Set<number>();
   const applyLibrarySnapshot = (mvuData: unknown, changedAffinityNames: readonly string[] = []) => {
     const library = state.library;
     if (!library) return;
 
     const chatVariables = getVariables({ type: 'chat' });
+    const profiles = isRecord(chatVariables.char_info) ? chatVariables.char_info.profiles : undefined;
+    if (isRecord(profiles)) {
+      for (const profile of Object.values(profiles)) {
+        const version = newerProfileVersion(profile);
+        if (!version || notifiedFormats.has(version)) continue;
+        notifiedFormats.add(version);
+        toastr.warning(`检测到角色档案 v${version}，当前支持 ${PROFILE_FORMAT_RANGE}。请在「查看器设置 → 更新」检查更新。`);
+      }
+    }
     const baseCharacters = collectCurrentCharacterSnapshots(mvuData, chatVariables).map(character => {
       if (character.avatarUrl || hasStatusPortrait(chatVariables, character.name) ||
         resolveCharacterVisualPreloadUrls(character.name, chatVariables).length > 0 ||
@@ -421,6 +431,11 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     openLibraryList();
   };
 
+  const checkProfileUpdate = async () => {
+    await updates.check(true);
+    return describeUpdate(updates.state, state.settings.autoUpdateEnabled);
+  };
+
   const editWorldbookCharacter = (worldbookName: string, entryUid?: number) => {
     try {
       openProfileEditor({
@@ -430,6 +445,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,
         debugEnabled: state.settings.debugEnabled,
+        onCheckUpdate: checkProfileUpdate,
         onForceRefresh: forceRefreshCharInfo,
         onReturnToLibrary: () => {
           closeProfileEditor();
@@ -452,6 +468,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,
         debugEnabled: state.settings.debugEnabled,
+        onCheckUpdate: checkProfileUpdate,
         onForceRefresh: forceRefreshCharInfo,
         onReturnToLibrary: () => {
           closeProfileEditor();

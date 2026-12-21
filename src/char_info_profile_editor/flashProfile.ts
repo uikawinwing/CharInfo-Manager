@@ -3,6 +3,7 @@ import {
   createEmptyProfile,
   inspectManagedBlock,
   normalizeProfile,
+  upsertManagedEjsBlock,
   validateProfile,
   type CharacterProfileMetadata,
   type CharacterProfile,
@@ -74,7 +75,12 @@ export function readFlashProfileFromChatVariables(
     ...(!readString(storedMetadata?.race) && relationshipRace ? { race: relationshipRace } : {}),
   };
 
+  const ownedKeys = Array.isArray(stored?.custom_variable_keys) ? stored.custom_variable_keys : [];
+  const customVariables = Object.fromEntries(ownedKeys.flatMap(key =>
+    stored && typeof key === 'string' && Object.hasOwn(stored, key) ? [[key, stored[key]]] : [],
+  ));
   const profile = normalizeProfile({
+    ...(ownedKeys.length ? { customVariables } : {}),
     characterName: profileName,
     avatarUrl: readAvatarUrl(chatVariables, name) || readAvatarUrl(chatVariables, profileName),
     coverUrl: readString(stored?.cover_url),
@@ -114,7 +120,8 @@ export function buildFlashWorldbookEntry(profile: CharacterProfile) {
 
 export async function saveFlashProfileToCurrentChatWorldbook(
   profile: CharacterProfile,
-): Promise<{ worldbookName: string; entryUid: number; created: boolean }> {
+  originalVariables: CharacterProfile['customVariables'] = {},
+): Promise<{ worldbookName: string; entryUid: number; created: boolean; profile: CharacterProfile }> {
   const normalized = normalizeProfile(profile);
   const entryInput = buildFlashWorldbookEntry(normalized);
   const legacyEntryName = `[CharInfo][视觉] ${normalized.characterName}`;
@@ -129,7 +136,24 @@ export async function saveFlashProfileToCurrentChatWorldbook(
   if (existing) {
     await updateWorldbookWith(
       worldbookName,
-      entries => entries.map(entry => (entry.uid === existing.uid ? { ...entry, ...entryInput } : entry)),
+      entries => entries.map(entry => {
+        if (entry.uid !== existing.uid) return entry;
+        const inspection = inspectManagedBlock(entry.content);
+        const saved = inspection.state === 'valid' ? inspection.profile.customVariables : undefined;
+        const variables = { ...saved };
+        const draft = normalized.customVariables ?? {};
+        for (const key of new Set([...Object.keys(originalVariables), ...Object.keys(draft)])) {
+          const unchanged = JSON.stringify(originalVariables[key]) === JSON.stringify(draft[key]);
+          // An unchanged chat copy must never resurrect keys removed in the worldbook.
+          if (unchanged && inspection.state === 'valid') continue;
+          if (Object.hasOwn(draft, key)) variables[key] = draft[key];
+          else delete variables[key];
+        }
+        const next = inspection.state === 'valid' && (saved || normalized.customVariables)
+          ? { ...normalized, customVariables: variables }
+          : normalized;
+        return { ...entry, content: upsertManagedEjsBlock(entry.content, next) };
+      }),
       { render: 'immediate' },
     );
   } else {
@@ -137,7 +161,7 @@ export async function saveFlashProfileToCurrentChatWorldbook(
   }
 
   const verifiedEntries = await getWorldbook(worldbookName);
-  const verified = verifiedEntries.find(entry => entry.name === entryInput.name);
+  const verified = verifiedEntries.find(entry => existing ? entry.uid === existing.uid : entry.name === entryInput.name);
   if (!verified) throw new Error('视觉条目保存后无法从当前聊天世界书读回。');
 
   const inspection = inspectManagedBlock(verified.content);
@@ -145,5 +169,5 @@ export async function saveFlashProfileToCurrentChatWorldbook(
     throw new Error('视觉条目保存后的 CharInfo EJS 读回验证失败。');
   }
 
-  return { worldbookName, entryUid: verified.uid, created: !existing };
+  return { worldbookName, entryUid: verified.uid, created: !existing, profile: inspection.profile };
 }

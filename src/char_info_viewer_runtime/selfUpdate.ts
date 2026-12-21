@@ -24,6 +24,19 @@ export type UpdateView = {
   error: string;
 };
 
+export function describeUpdate(state: UpdateView, autoUpdateEnabled: boolean): string {
+  const { checking, error, currentVersion, latestVersion, lastCheckedAt } = state;
+  if (checking) return '正在检查最新正式版…';
+  if (error) return error;
+  if (lastCheckedAt === null) return '可手动检查，无需等到每日自动检查；受限时请稍后重试。';
+  if (!latestVersion) return '没有查询到可用的正式版本。';
+  if (!isStableVersion(currentVersion)) return '已完成检查。开发版不会自动切换到正式版。';
+  if (compareVersions(latestVersion, currentVersion) > 0) {
+    return autoUpdateEnabled ? '发现新版本，将在下次启动时尝试更新。' : '发现新版本，自动更新已关闭。';
+  }
+  return '已完成检查，目前没有更新的正式版。';
+}
+
 export type UpdateController = {
   state: UpdateView;
   check(force?: boolean): Promise<void>;

@@ -1,3 +1,6 @@
+import { readExtraOutputFields } from './profileOutput.ts';
+import { managedFields, validateVariables, type CustomVariables } from './customVariables.ts';
+
 import { isSupportedRemoteImageUrl, isSupportedRemoteMediaUrl } from './remoteMediaUrl.ts';
 import { matchCharacterProfile } from './characterName.ts';
 
@@ -27,6 +30,7 @@ export interface CharacterProfileMetadata {
  * 至少一个角色卡可用图片来源（本地 gallery 或 remoteGalleryUrl）。
  */
 export interface CharacterProfile {
+  customVariables?: CustomVariables;
   characterName: string;
   avatarUrl: string;
   coverUrl: string;
@@ -62,14 +66,33 @@ type StoredCharacterProfile = Omit<
 export type ManagedBlockInspection =
   | { state: 'absent' }
   | { state: 'valid'; profile: CharacterProfile; start: number; end: number }
-  | { state: 'malformed'; reason: string }
+  | { state: 'malformed'; reason: string; newerVersion?: number }
   | { state: 'multiple'; reason: string };
 
 export const DEFAULT_RACE_COLOR = '#A9DBC3';
 export const DEFAULT_TIER_COLOR = '#B7D9E8';
-export const CHAR_INFO_PROFILE_SCHEMA_VERSION = 2;
-export const MANAGED_BLOCK_START = '<%# char-info-ejs-builder:start:v2 %>';
-export const MANAGED_BLOCK_END = '<%# char-info-ejs-builder:end:v2 %>';
+export const CHAR_INFO_PROFILE_SCHEMA_VERSION = 3;
+export const PROFILE_FORMAT_RANGE = `v1–v${CHAR_INFO_PROFILE_SCHEMA_VERSION}`;
+export const MANAGED_BLOCK_START = `<%# char-info-ejs-builder:start:v${CHAR_INFO_PROFILE_SCHEMA_VERSION} %>`;
+export const MANAGED_BLOCK_END = `<%# char-info-ejs-builder:end:v${CHAR_INFO_PROFILE_SCHEMA_VERSION} %>`;
+
+export class NewerProfileError extends Error {
+  readonly version: number;
+
+  constructor(version: number) {
+    super(`检测到更高版本的角色档案 v${version}，当前支持 ${PROFILE_FORMAT_RANGE}。已暂停写入，请更新 CharInfo Manager。`);
+    this.version = version;
+  }
+}
+
+export function newerProfileVersion(profile: unknown): number | undefined {
+  if (!profile || typeof profile !== 'object' || !('schema_version' in profile)) return;
+  const raw = profile.schema_version;
+  if (typeof raw !== 'string' && typeof raw !== 'number') return;
+  const version = Number(raw);
+  return Number.isSafeInteger(version) && version > CHAR_INFO_PROFILE_SCHEMA_VERSION ? version : undefined;
+}
+
 export const STATUS_GALLERY_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.apng', '.webp', '.avif'] as const;
 
 export interface StatusGalleryImage {
@@ -119,7 +142,6 @@ export function hasStatusPortrait(variables: Record<string, unknown>, name: stri
 }
 
 const LEGACY_MANAGED_BLOCK_START = '<%# char-info-ejs-builder:start:v1 %>';
-const LEGACY_MANAGED_BLOCK_END = '<%# char-info-ejs-builder:end:v1 %>';
 const LEGACY_DATA_MARKER_PREFIX = '<%# char-info-ejs-builder:data:v1:';
 const HEX_PATTERN = /^#[0-9A-F]{6}$/;
 const MAX_CHARACTER_NAME_LENGTH = 80;
@@ -221,7 +243,7 @@ export function normalizeHex(value: string): string {
 }
 
 export function validateProfile(profile: CharacterProfile, options: { pendingRemoteUpload?: boolean } = {}): string[] {
-  const errors: string[] = [];
+  const errors = validateVariables(profile.customVariables);
   const characterName = profile.characterName.trim();
   if (!characterName) errors.push('角色姓名不能为空。');
   if (characterName.length > MAX_CHARACTER_NAME_LENGTH) {
@@ -309,6 +331,7 @@ export function normalizeProfile(
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
   const metadata = normalizeProfileMetadata(profile.metadata);
   return {
+    ...(profile.customVariables !== undefined ? { customVariables: profile.customVariables } : {}),
     characterName: profile.characterName.trim(),
     avatarUrl: profile.avatarUrl.trim(),
     coverUrl: typeof profile.coverUrl === 'string' ? profile.coverUrl.trim() : '',
@@ -340,27 +363,15 @@ function decodeLegacyProfile(value: string): StoredCharacterProfile {
   return JSON.parse(new TextDecoder().decode(bytes)) as StoredCharacterProfile;
 }
 
-function countOccurrences(content: string, target: string): number {
-  if (!target) return 0;
-  let count = 0;
-  let offset = 0;
-  while ((offset = content.indexOf(target, offset)) !== -1) {
-    count += 1;
-    offset += target.length;
+function extractJsonProfile(block: string): StoredCharacterProfile {
+  const assignments = [...block.matchAll(/^[ \t]*const profile =/gm)];
+  if (assignments.length !== 1) {
+    throw new Error('管理区块必须包含且只包含一份 profile 配置。');
   }
-  return count;
-}
-
-function extractV2Profile(block: string): StoredCharacterProfile {
-  const assignment = 'const profile =';
-  if (countOccurrences(block, assignment) !== 1) {
-    throw new Error('v2 区块必须包含且只包含一份 profile 配置。');
-  }
-
-  let cursor = block.indexOf(assignment) + assignment.length;
+  let cursor = assignments[0].index + assignments[0][0].length;
   while (cursor < block.length && /\s/.test(block[cursor])) cursor += 1;
   if (block[cursor] !== '{') {
-    throw new Error('v2 profile 必须是 JSON 对象。');
+    throw new Error('profile 必须是 JSON 对象。');
   }
 
   const objectStart = cursor;
@@ -396,26 +407,34 @@ function extractV2Profile(block: string): StoredCharacterProfile {
   }
 
   if (objectEnd === -1 || inString || depth !== 0) {
-    throw new Error('v2 profile JSON 对象没有正确闭合。');
+    throw new Error('profile JSON 对象没有正确闭合。');
   }
 
   cursor = objectEnd;
   while (cursor < block.length && /\s/.test(block[cursor])) cursor += 1;
   if (block[cursor] !== ';') {
-    throw new Error('v2 profile 配置末尾缺少分号。');
+    throw new Error('profile 配置末尾缺少分号。');
   }
 
-  return JSON.parse(block.slice(objectStart, objectEnd)) as StoredCharacterProfile;
+  const raw = JSON.parse(block.slice(objectStart, objectEnd));
+  const error = validateVariables(raw.customVariables)[0];
+  if (error) throw new Error(error);
+  const output = readExtraOutputFields(block.slice(cursor + 1), raw);
+  for (const [key, value] of Object.entries(output)) {
+    raw.customVariables ??= {};
+    if (Object.hasOwn(raw.customVariables, key) && JSON.stringify(raw.customVariables[key]) !== JSON.stringify(value)) {
+      throw new Error(`手写变量“${key}”与档案配置冲突，已停止自动编辑。`);
+    }
+    raw.customVariables[key] = value;
+  }
+  return raw as StoredCharacterProfile;
 }
 
 export function inspectManagedBlock(content: string): ManagedBlockInspection {
-  const v2StartCount = countOccurrences(content, MANAGED_BLOCK_START);
-  const v2EndCount = countOccurrences(content, MANAGED_BLOCK_END);
-  const v1StartCount = countOccurrences(content, LEGACY_MANAGED_BLOCK_START);
-  const v1EndCount = countOccurrences(content, LEGACY_MANAGED_BLOCK_END);
-  const startCount = v2StartCount + v1StartCount;
-  const endCount = v2EndCount + v1EndCount;
-
+  const starts = content.match(/<%# char-info-ejs-builder:start:v\d+ %>/g) ?? [];
+  const ends = content.match(/<%# char-info-ejs-builder:end:v\d+ %>/g) ?? [];
+  const startCount = starts.length;
+  const endCount = ends.length;
   if (startCount === 0 && endCount === 0) return { state: 'absent' };
   if (startCount !== 1 || endCount !== 1) {
     return {
@@ -427,13 +446,18 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
     };
   }
 
-  const isV2 = v2StartCount === 1;
-  if ((isV2 && v2EndCount !== 1) || (!isV2 && v1EndCount !== 1)) {
+  const startMarker = starts[0];
+  const endMarker = ends[0];
+  if (startMarker.replace(':start:', ':end:') !== endMarker) {
     return { state: 'malformed', reason: '自动生成区块的版本标记不匹配，已停止自动编辑。' };
   }
-
-  const startMarker = isV2 ? MANAGED_BLOCK_START : LEGACY_MANAGED_BLOCK_START;
-  const endMarker = isV2 ? MANAGED_BLOCK_END : LEGACY_MANAGED_BLOCK_END;
+  const version = Number(startMarker.match(/:v(\d+)/)?.[1]);
+  if (version > CHAR_INFO_PROFILE_SCHEMA_VERSION && Number.isSafeInteger(version)) {
+    return { state: 'malformed', newerVersion: version, reason: new NewerProfileError(version).message };
+  }
+  if (!Number.isSafeInteger(version) || version < 1 || !startMarker.endsWith(`:v${version} %>`)) {
+    return { state: 'malformed', reason: '档案版本标记无效，已停止自动编辑。' };
+  }
   const start = content.indexOf(startMarker);
   const endMarkerStart = content.indexOf(endMarker);
   if (endMarkerStart < start) {
@@ -445,8 +469,8 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
 
   try {
     let rawProfile: StoredCharacterProfile;
-    if (isV2) {
-      rawProfile = extractV2Profile(block);
+    if (startMarker !== LEGACY_MANAGED_BLOCK_START) {
+      rawProfile = extractJsonProfile(block);
     } else {
       const dataPattern = new RegExp(
         `${LEGACY_DATA_MARKER_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([A-Za-z0-9_-]+)\\s*%>`,
@@ -458,6 +482,14 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
       rawProfile = decodeLegacyProfile(dataMatch[1]);
     }
 
+    // Older authors sometimes added their fields directly to the readable profile object.
+    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables']);
+    const extras = Object.entries(rawProfile).filter(([key]) => !known.has(key));
+    if (extras.length) {
+      const variables = rawProfile.customVariables ?? {};
+      if (extras.some(([key, value]) => Object.hasOwn(variables, key) && JSON.stringify(variables[key]) !== JSON.stringify(value))) throw new Error('自定义变量与旧字段重复，已停止自动编辑。');
+      rawProfile.customVariables = { ...Object.fromEntries(extras), ...variables };
+    }
     const profile = normalizeProfile(rawProfile);
     const errors = validateProfile(profile);
     if (errors.length > 0) {
@@ -525,7 +557,16 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push("    }) ?? '';");
   lines.push('    return url ? [{ title: image.title, url }] : [];');
   lines.push('  });', '');
+  lines.push('  const previous = getLocalVar(`char_info.profiles[${JSON.stringify(npcName)}]`) ?? {};');
+  lines.push(`  if (!(Number(previous.schema_version) > ${CHAR_INFO_PROFILE_SCHEMA_VERSION})) {`);
+  const writeStart = lines.length;
+  lines.push(`  const owned = new Set(${JSON.stringify(managedFields)});`);
+  lines.push('  if (Array.isArray(previous.custom_variable_keys)) previous.custom_variable_keys.forEach(key => owned.add(key));');
+  lines.push('  const external = Object.entries(typeof previous === "object" && !Array.isArray(previous) ? previous : {}).filter(([key]) => !owned.has(key));');
   lines.push('  setLocalVar(`char_info.profiles[${JSON.stringify(npcName)}]`, {');
+  lines.push('    ...Object.fromEntries(external),');
+  lines.push('    ...profile.customVariables,');
+  lines.push('    custom_variable_keys: Object.keys(profile.customVariables ?? {}),');
   lines.push(`    schema_version: ${CHAR_INFO_PROFILE_SCHEMA_VERSION},`);
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
@@ -552,7 +593,10 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push('    statusGalleryImages,');
   lines.push('  );');
 
-  lines.push('}');
+  for (let i = writeStart; i < lines.length; i++) {
+    if (lines[i]) lines[i] = `  ${lines[i]}`;
+  }
+  lines.push('  }', '}');
   lines.push('_%>');
   lines.push(MANAGED_BLOCK_END);
 
@@ -584,6 +628,7 @@ function insertAfterDecorators(content: string, block: string, newline: string):
 export function upsertManagedEjsBlock(content: string, profile: CharacterProfile): string {
   const inspection = inspectManagedBlock(content);
   if (inspection.state === 'malformed' || inspection.state === 'multiple') {
+    if (inspection.state === 'malformed' && inspection.newerVersion) throw new NewerProfileError(inspection.newerVersion);
     throw new Error(inspection.reason);
   }
   if (inspection.state === 'absent' && hasUnmanagedVisualEjs(content)) {
@@ -591,7 +636,10 @@ export function upsertManagedEjsBlock(content: string, profile: CharacterProfile
   }
 
   const newline = detectLineEnding(content);
-  const block = buildManagedEjsBlock(profile).replace(/\n/g, newline);
+  const next = inspection.state === 'valid' && profile.customVariables === undefined && inspection.profile.customVariables
+    ? { ...profile, customVariables: inspection.profile.customVariables }
+    : profile;
+  const block = buildManagedEjsBlock(next).replace(/\n/g, newline);
   if (inspection.state === 'valid') {
     return `${content.slice(0, inspection.start)}${block}${content.slice(inspection.end)}`;
   }
