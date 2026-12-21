@@ -95,7 +95,7 @@ test('空 metadata 不写入，metadata 文本中的 EJS 分隔符会被拒绝',
   );
 });
 
-test('metadata 会经过 managed EJS round-trip 并写入 runtime profile v2', () => {
+test('metadata 会经过 managed EJS round-trip 并写入 runtime profile v3', () => {
   const metadataProfile = {
     ...profile,
     metadata: {
@@ -115,7 +115,7 @@ test('metadata 会经过 managed EJS round-trip 并写入 runtime profile v2', (
 
   assert.equal(inspection.state, 'valid');
   assert.deepEqual(inspection.profile, metadataProfile);
-  assert.match(block, /schema_version: 2/);
+  assert.match(block, /schema_version: 3/);
   assert.match(block, /metadata: profile\.metadata/);
   assert.equal(block.indexOf('雪夜') < block.indexOf('归途'), true);
 });
@@ -167,7 +167,7 @@ test('只提取经过验证的 CharInfo managed EJS，不执行条目其余内�
   assert.throws(() => extractManagedEjsBlock('普通世界书正文'), /没有 CharInfo 受管理 EJS/);
 });
 
-test('v2 生成区块只保留一份可读 profile 配置', () => {
+test('v3 生成区块只保留一份可读 profile 配置', () => {
   const block = buildManagedEjsBlock(profile);
   assert.ok(block.startsWith(MANAGED_BLOCK_START));
   assert.ok(block.endsWith(MANAGED_BLOCK_END));
@@ -177,7 +177,7 @@ test('v2 生成区块只保留一份可读 profile 配置', () => {
   assert.match(block, /"title": "霜原剑影"/);
   assert.match(block, /const npcName = profile\.characterName;/);
   assert.ok(block.includes('setLocalVar(`char_info.profiles[${JSON.stringify(npcName)}]`, {'));
-  assert.match(block, /schema_version: 2/);
+  assert.match(block, /schema_version: 3/);
   assert.match(block, /profile\.coverUrl \? \{ cover_url: profile\.coverUrl \} : \{\}/);
   assert.match(block, /gallery: profile\.gallery\.map\(image =>/);
   assert.match(block, /image\.thumbnail \? \{ thumbnail: image\.thumbnail \} : \{\}/);
@@ -207,7 +207,7 @@ test('首次保存生成的 managed EJS 同步状态栏头像与相簿，后续�
   const initial = buildManagedEjsBlock(profile);
   const firstAssignments = [];
   const firstBody = initial.slice(initial.indexOf('<%_') + 3, initial.indexOf('_%>'));
-  new Function('setLocalVar', firstBody)((path, value) => firstAssignments.push([path, value]));
+  new Function('getLocalVar', 'setLocalVar', firstBody)(() => undefined, (path, value) => firstAssignments.push([path, value]));
 
   assert.deepEqual(
     firstAssignments.find(([path]) => path === 'status.externalGalleries.partners["傲雪"].images')?.[1],
@@ -228,7 +228,7 @@ test('首次保存生成的 managed EJS 同步状态栏头像与相簿，后续�
   });
   const updatedAssignments = [];
   const updatedBody = updated.slice(updated.indexOf('<%_') + 3, updated.indexOf('_%>'));
-  new Function('setLocalVar', updatedBody)((path, value) => updatedAssignments.push([path, value]));
+  new Function('getLocalVar', 'setLocalVar', updatedBody)(() => undefined, (path, value) => updatedAssignments.push([path, value]));
 
   assert.equal(
     updatedAssignments.find(([path]) => path === 'status.externalAvatars.partners["傲雪"].url')?.[1],
@@ -267,7 +267,7 @@ test('状态栏相簿单向投影支持 WebP、AVIF、GIF 与 APNG，视频可�
   assert.ok(ejs.includes('".apng"'), '保存后受管理 EJS 应包含 APNG 类型');
 });
 
-test('旧 v1 区块仍可读取，并在保存时自动迁移为 v2', () => {
+test('旧 v1 区块仍可读取，并在保存时自动迁移为 v3', () => {
   const encodedProfile = Buffer.from(JSON.stringify(profile), 'utf8')
     .toString('base64')
     .replace(/\+/g, '-')
@@ -447,4 +447,90 @@ test('会截断 EJS 的模板分隔符会被拒绝', () => {
     }).join('\n'),
     /EJS 模板分隔符/,
   );
+});
+
+test('v2 自定义顶层字段迁入 v3，执行并重存保留类型、无关变量和正文，允许显式删除', () => {
+  const extra = { role_color: '#ABCDEF', active: false, count: 0, 表情: { 开心: ['a', null] }, note: 'const profile = 1' };
+  const old = `正文\n<%# char-info-ejs-builder:start:v2 %>\n<%_\n  const profile = ${JSON.stringify({ ...profile, ...extra })};\n_%>\n<%# char-info-ejs-builder:end:v2 %>\n后记`;
+  const upgraded = upsertManagedEjsBlock(old, profile);
+  assert.match(upgraded, /^正文\n<%# char-info-ejs-builder:start:v3/);
+  assert.ok(upgraded.endsWith('后记'));
+  assert.deepEqual(extractManagedEjsBlock(upgraded).profile.customVariables, extra);
+  let chat = { foreign: { flag: false }, cover_url: 'old' };
+  function run(content) {
+    const code = extractManagedEjsBlock(content).code;
+    const body = code.slice(code.indexOf('<%_') + 3, code.indexOf('_%>'));
+    new Function('getLocalVar', 'setLocalVar', body)(() => chat, (path, value) => {
+      if (path === 'char_info.profiles["傲雪"]') chat = value;
+    });
+  }
+  run(upgraded);
+  assert.equal(chat.schema_version, 3);
+  for (const [key, value] of Object.entries(extra)) assert.deepEqual(chat[key], value);
+  assert.equal(chat.cover_url, undefined);
+  run(upsertManagedEjsBlock(upgraded, { ...profile, customVariables: {} }));
+  for (const key of Object.keys(extra)) assert.equal(Object.hasOwn(chat, key), false);
+  assert.deepEqual(chat.foreign, { flag: false });
+  assert.throws(() => upsertManagedEjsBlock(upgraded.replaceAll(':v3', ':v4'), profile), /更高版本/);
+});
+
+test('自定义变量表单保留空值和类型，拒绝重复、保留键、嵌套危险键及模板分隔符', async () => {
+  const { parseVariableRows, variableRows } = await import('../../src/char_info_shared/customVariables.ts');
+  const values = { empty: '', enabled: false, zero: 0, nested: [null, { x: 'a' }], text: ' 001 ' };
+  assert.deepEqual(parseVariableRows(variableRows(values)).values, values);
+  const rows = [...variableRows(values), { name: 'zero', type: 'number', raw: '1' }, { name: 'x', type: 'json', raw: '{' }];
+  assert.equal(parseVariableRows(rows).errors.filter(Boolean).length, 2);
+  for (const key of ['gallery', 'schema_version', '__proto__', 'constructor', 'a.b', 'a[1]', '']) {
+    assert.throws(() => buildManagedEjsBlock({ ...profile, customVariables: { [key]: true } }));
+  }
+  for (const value of [['%>'], { x: '<%' }, JSON.parse('{"__proto__":{}}'), Infinity]) {
+    assert.throws(() => buildManagedEjsBlock({ ...profile, customVariables: { x: value } }));
+  }
+});
+
+test('较新档案标明版本并阻止编辑，已生成的 v3 EJS 也不会覆盖新版聊天档案或状态栏', async () => {
+  const { newerProfileVersion, NewerProfileError, PROFILE_FORMAT_RANGE } = await import('../../src/char_info_shared/characterProfile.ts');
+  const block = buildManagedEjsBlock(profile);
+  const body = block.slice(block.indexOf('<%_') + 3, block.indexOf('_%>'));
+  const run = new Function('getLocalVar', 'setLocalVar', body);
+  for (const version of [4, 12]) {
+    const content = block.replaceAll(':v3', `:v${version}`);
+    const inspection = inspectManagedBlock(content);
+    assert.equal(inspection.newerVersion, version);
+    assert.ok(inspection.reason.includes(`v${version}`));
+    assert.ok(inspection.reason.includes(PROFILE_FORMAT_RANGE));
+    assert.throws(() => upsertManagedEjsBlock(content, profile), NewerProfileError);
+    const stored = { schema_version: String(version), role_color: '#abc' };
+    assert.equal(newerProfileVersion(stored), version);
+    run(() => stored, () => assert.fail('不应写入旧格式'));
+  }
+  for (const schema_version of [undefined, 1, 2, 3, '3']) {
+    assert.equal(newerProfileVersion({ schema_version }), undefined);
+    const writes = [];
+    run(() => ({ schema_version }), path => writes.push(path));
+    assert.equal(writes.length, 3);
+  }
+  const mismatched = inspectManagedBlock(block.replace('start:v3', 'start:v5'));
+  assert.equal(mismatched.state, 'malformed');
+  assert.equal(mismatched.newerVersion, undefined);
+});
+
+test('自动升级手写的输出字段，嵌套数据、引号和逗号不丢失，二次保存后仍能编辑', () => {
+  const source = buildManagedEjsBlock(profile).replaceAll(':v3', ':v2').replace('schema_version: 3,',
+    `schema_version: 2, role_color: '#ffeecc', /* 作者备注 */ '表情': { 开心: [false, 0, '},x', null] },`);
+  const read = extractManagedEjsBlock(source).profile;
+  assert.deepEqual(read.customVariables, { role_color: '#ffeecc', 表情: { 开心: [false, 0, '},x', null] } });
+  const upgraded = upsertManagedEjsBlock(source, { ...read, entranceQuote: '新台词' });
+  assert.deepEqual(extractManagedEjsBlock(upgraded).profile.customVariables, read.customVariables);
+  const removed = upsertManagedEjsBlock(upgraded, { ...read, customVariables: {} });
+  assert.deepEqual(extractManagedEjsBlock(removed).profile.customVariables, {});
+});
+
+test('手写动态字段、同名冲突或额外写入无法安全迁移时阻止覆盖', () => {
+  const original = buildManagedEjsBlock({ ...profile, customVariables: { role_color: 'red' } });
+  for (const field of ["role_color: 'blue'", 'other: getValue()', '...pluginData', 'constructor: 1']) {
+    const source = original.replace('schema_version: 3,', `schema_version: 3, ${field},`);
+    assert.throws(() => upsertManagedEjsBlock(source, profile));
+  }
+  assert.throws(() => upsertManagedEjsBlock(original.replace('_%>', "setLocalVar('plugin.extra', 42);\n_%>"), profile));
 });

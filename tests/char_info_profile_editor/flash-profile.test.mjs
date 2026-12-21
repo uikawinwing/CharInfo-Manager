@@ -161,7 +161,13 @@ test('快速模式第一次建立条目，之后保存会更新同一条目而�
   });
 
   try {
-    const first = await saveFlashProfileToCurrentChatWorldbook(makeProfile('https://img.example/one.webp'));
+    const first = await saveFlashProfileToCurrentChatWorldbook({
+      ...makeProfile('https://img.example/one.webp'), customVariables: { role_color: '#123456', active: false },
+    });
+    entries[0].content = `正文
+${entries[0].content}
+后记`;
+    entries[0].enabled = false;
     assert.equal(first.created, true);
     assert.equal(entries.length, 1);
     assert.equal(entries[0].uid, first.entryUid);
@@ -170,12 +176,37 @@ test('快速模式第一次建立条目，之后保存会更新同一条目而�
     assert.equal(second.created, false);
     assert.equal(second.entryUid, first.entryUid);
     assert.equal(entries.length, 1);
+    assert.equal(entries[0].enabled, false);
+    assert.match(entries[0].content, /^正文\n[\s\S]+\n后记$/);
     const managed = extractManagedEjsBlock(entries[0].content);
+    assert.deepEqual(managed.profile.customVariables, { role_color: '#123456', active: false });
+    const third = await saveFlashProfileToCurrentChatWorldbook(makeProfile('https://img.example/three.webp'), { active: false });
+    assert.deepEqual(third.profile.customVariables, { role_color: '#123456' });
     assert.equal(managed.profile.gallery[0].sources[0], 'https://img.example/two.webp');
+    const stale = { active: false, role_color: '#111111' };
+    const refreshed = await saveFlashProfileToCurrentChatWorldbook({
+      ...makeProfile('https://img.example/four.webp'), customVariables: stale,
+    }, stale);
+    assert.deepEqual(refreshed.profile.customVariables, { role_color: '#123456' });
+    const cleared = await saveFlashProfileToCurrentChatWorldbook(makeProfile('https://img.example/a.webp'), refreshed.profile.customVariables);
+    assert.deepEqual(cleared.profile.customVariables, {});
+    const repeated = await saveFlashProfileToCurrentChatWorldbook({ ...makeProfile('https://img.example/b.webp'), customVariables: stale }, stale);
+    assert.deepEqual(repeated.profile.customVariables, {});
+    entries[0].content = entries[0].content.replaceAll(':v3', ':v4');
+    const before = structuredClone(entries);
+    await assert.rejects(saveFlashProfileToCurrentChatWorldbook(makeProfile('https://img.example/four.webp')), /v4/);
+    assert.deepEqual(entries, before);
   } finally {
     Object.entries(previous).forEach(([key, value]) => {
       if (value === undefined) delete globalThis[key];
       else globalThis[key] = value;
     });
   }
+});
+
+
+test('聊天重新打开时只载入档案管理的变量，第三方临时数据不写回世界书', () => {
+  const stored = { custom_variable_keys: ['role_color', 'flag'], role_color: '#abc', flag: false, temporary: 123 };
+  const profile = readFlashProfileFromChatVariables('甲', { char_info: { profiles: { 甲: stored } } });
+  assert.deepEqual(profile.customVariables, { role_color: '#abc', flag: false });
 });

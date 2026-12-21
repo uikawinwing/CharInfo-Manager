@@ -325,9 +325,9 @@ test('简单设定编辑只替换正文，并把原受管理区块保留在装�
     `@@activate\n@@dont_preload\n新设定正文\n<% print('更新后的其他 EJS') %>`,
   );
 
-  assert.match(updated, /^@@activate\n@@dont_preload\n<%# char-info-ejs-builder:start:v2 %>/);
-  assert.equal(updated.split('<%# char-info-ejs-builder:start:v2 %>').length - 1, 1);
-  assert.equal(updated.split('<%# char-info-ejs-builder:end:v2 %>').length - 1, 1);
+  assert.match(updated, /^@@activate\n@@dont_preload\n<%# char-info-ejs-builder:start:v3 %>/);
+  assert.equal(updated.split('<%# char-info-ejs-builder:start:v3 %>').length - 1, 1);
+  assert.equal(updated.split('<%# char-info-ejs-builder:end:v3 %>').length - 1, 1);
   assert.ok(updated.includes(managedBlock));
   assert.doesNotMatch(updated, /旧设定正文|保留的其他 EJS/);
   assert.match(updated, /新设定正文/);

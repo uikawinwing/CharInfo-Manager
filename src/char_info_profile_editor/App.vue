@@ -6,6 +6,19 @@
       {{ editorNotice }}
     </div>
 
+    <dialog ref="versionDialog" class="version-dialog" aria-labelledby="version-title" @keydown.esc.stop>
+      <h2 id="version-title">检测到 v{{ blockedVersion }} 角色档案</h2>
+      <p>当前管理库支持 {{ PROFILE_FORMAT_RANGE }}。为保留新版资料，已暂停保存这个角色的档案。请更新 CharInfo Manager 后再编辑。</p>
+      <p v-if="updateResult" role="status">{{ updateResult }}</p>
+      <p v-else-if="!props.onCheckUpdate">请前往「查看器设置 → 更新」检查更新。</p>
+      <div class="version-actions">
+        <button type="button" class="secondary-button" @click="versionDialog?.close()">知道了</button>
+        <button v-if="props.onCheckUpdate" type="button" class="primary-button" :disabled="checkingUpdate" @click="checkUpdate">
+          {{ checkingUpdate ? '正在检查…' : '检查更新' }}
+        </button>
+      </div>
+    </dialog>
+
     <main class="manager-dialog" role="dialog" aria-modal="true" aria-labelledby="manager-title">
       <header class="dialog-header">
         <div class="header-title">
@@ -47,6 +60,9 @@
           <button class="close-button" type="button" aria-label="关闭" @click="emit('close')">×</button>
         </div>
       </header>
+      <button v-if="blockedVersion" class="version-warning" type="button" @click="versionDialog?.showModal()">
+        档案 v{{ blockedVersion }} 超出支持范围 {{ PROFILE_FORMAT_RANGE }}，已暂停保存 · 查看详情
+      </button>
 
       <div
         class="dialog-body"
@@ -58,6 +74,7 @@
             <h2>要怎样建立这个角色档案？</h2>
             <strong>{{ editorContextName }}</strong>
             <p>{{ editorContextDescription }}</p>
+            <p>支持的档案格式 {{ PROFILE_FORMAT_RANGE }}</p>
           </div>
 
           <div class="mode-choice-grid">
@@ -486,7 +503,7 @@
               <div v-if="legacyVisualInspection.state === 'importable'" class="migration-banner">
                 <strong>检测到可迁移的旧档案格式</strong>
                 <p>已自动预填到新版编辑器；当前世界书尚未修改。</p>
-                <p>保存时会精确移除已识别的 {{ legacyVisualInspection.sourceRoot }} 写入，并升级为 char_info.profiles v2。</p>
+                <p>保存时会精确移除已识别的 {{ legacyVisualInspection.sourceRoot }} 写入，并升级为档案格式 v{{ CHAR_INFO_PROFILE_SCHEMA_VERSION }}。</p>
                 <ul v-if="legacyVisualInspection.warnings.length > 0">
                   <li v-for="warning in legacyVisualInspection.warnings" :key="warning">{{ warning }}</li>
                 </ul>
@@ -632,6 +649,40 @@
                       </label>
                     </article>
                   </div>
+                </div>
+              </section>
+
+              <section class="metadata-editor-panel">
+                <div class="story-editor-heading">
+                  <h3>自定义变量</h3>
+                  <button type="button" class="secondary-button" @click="variables.push({ name: '', type: 'text', raw: '' })">＋ 添加变量</button>
+                </div>
+                <p class="story-editor-empty">供其他脚本读取。比如填入 role_color，选择文本，值填 #A9DBC3。</p>
+                <div v-for="(row, index) in variables" :key="index" class="variable-row">
+                  <label class="field">
+                    <span class="field-label">变量名</span>
+                    <input v-model="row.name" autocomplete="off" placeholder="role_color" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label">类型</span>
+                    <select v-model="row.type" @change="normalizeVariableType(row)">
+                      <option value="text">文本</option>
+                      <option value="number">数字</option>
+                      <option value="boolean">开关</option>
+                      <option value="json">JSON</option>
+                    </select>
+                  </label>
+                  <button type="button" class="secondary-button" :aria-label="`删除变量 ${row.name || index + 1}`" @click="variables.splice(index, 1)">删除</button>
+                  <label class="field variable-value">
+                    <span class="field-label">变量值</span>
+                    <select v-if="row.type === 'boolean'" v-model="row.raw">
+                      <option value="true">开启 (true)</option>
+                      <option value="false">关闭 (false)</option>
+                    </select>
+                    <input v-else-if="row.type === 'number'" v-model="row.raw" inputmode="decimal" placeholder="0" />
+                    <textarea v-else v-model="row.raw" :rows="row.type === 'json' ? 4 : 2" :placeholder="row.type === 'json' ? '例如 [1, 2, 3]' : '输入文本'" />
+                    <small v-if="parsedVariables.errors[index]" role="alert" class="field-guidance warning">{{ parsedVariables.errors[index] }}</small>
+                  </label>
                 </div>
               </section>
 
@@ -914,6 +965,10 @@ import type { ImgbedUploadBridge } from './services/imgbedUploadBridge';
 import type { createImgbedBridge } from './services/imgbedBridge';
 import { preferredStaticImageUrl, type EditableGalleryImage } from './galleryEditor';
 import {
+  CHAR_INFO_PROFILE_SCHEMA_VERSION,
+  PROFILE_FORMAT_RANGE,
+  newerProfileVersion,
+  NewerProfileError,
   buildManagedEjsBlock,
   buildStatusGalleryImages,
   countUnsupportedStatusGalleryItems,
@@ -936,6 +991,8 @@ import {
 } from '../char_info_shared/legacyVisualProfile';
 import { isSupportedRemoteImageUrl, isSupportedRemoteMediaUrl } from '../char_info_shared/remoteMediaUrl';
 import { buildCurrentWorldbookList, buildWorldbookList } from '../char_info_shared/worldbookList';
+import { parseVariableRows, variableRows, type VariableRow } from '../char_info_shared/customVariables';
+import { resolveCharacterProfileMatch } from '../char_info_viewer/services/themeService';
 import ViewerApp from '../char_info_viewer/App.vue';
 import { evaluateManagedEjs } from './ejsRuntime';
 import {
@@ -984,6 +1041,7 @@ const props = withDefaults(
     debugEnabled?: boolean;
     imgbedBridge?: ReturnType<typeof createImgbedBridge>;
     imgbedUploadBridge?: ImgbedUploadBridge;
+    onCheckUpdate?: () => Promise<string>;
     onForceRefresh?: () => void | Promise<void>;
     onReturnToLibrary?: () => void;
   }>(),
@@ -996,6 +1054,7 @@ const props = withDefaults(
     debugEnabled: false,
     imgbedBridge: undefined,
     imgbedUploadBridge: undefined,
+    onCheckUpdate: undefined,
     onForceRefresh: undefined,
     onReturnToLibrary: undefined,
   },
@@ -1067,6 +1126,24 @@ let viewerPreviewResizeObserver: ResizeObserver | null = null;
 
 const profile = reactive<EditableProfile>(toEditableProfile(createEmptyProfile()));
 const profileRevision = ref(0);
+const variables = ref<VariableRow[]>([]);
+const parsedVariables = computed(() => parseVariableRows(variables.value));
+let originalVariables: CharacterProfile['customVariables'];
+
+function normalizeVariableType(row: VariableRow) {
+  if (row.type === 'boolean' && row.raw !== 'true') row.raw = 'false';
+}
+
+function loadVariables(value: CharacterProfile) {
+  variables.value = variableRows(value.customVariables);
+  originalVariables = value.customVariables;
+}
+
+async function saveAutomaticEntry(value: CharacterProfile) {
+  const result = await saveFlashProfileToCurrentChatWorldbook(value, originalVariables);
+  loadVariables(result.profile);
+  return result;
+}
 
 function toEditableProfile(value: CharacterProfile): EditableProfile {
   return {
@@ -1101,9 +1178,10 @@ function toSerializableMetadata(): CharacterProfileMetadata | undefined {
     raceColor: profile.raceColor,
     tierColor: profile.tierColor,
     entranceQuote: profile.entranceQuote,
-    gallery: profile.gallery.map(({ title, sources, viewerVisible }) => ({
+    gallery: profile.gallery.map(({ title, sources, thumbnail, viewerVisible }) => ({
       title,
       sources: [...sources],
+      ...(thumbnail ? { thumbnail } : {}),
       ...(viewerVisible === false ? { viewerVisible: false } : {}),
     })),
     metadata: {
@@ -1120,6 +1198,7 @@ function toSerializableMetadata(): CharacterProfileMetadata | undefined {
 function toFullSerializableProfile(): CharacterProfile {
   const metadata = toSerializableMetadata();
   return {
+    ...(variables.value.length || originalVariables ? { customVariables: parsedVariables.value.values } : {}),
     characterName: profile.characterName,
     avatarUrl: profile.avatarUrl,
     coverUrl: profile.coverUrl,
@@ -1127,9 +1206,10 @@ function toFullSerializableProfile(): CharacterProfile {
     tierColor: profile.tierColor,
     entranceQuote: profile.entranceQuote,
     ...(profile.remoteGalleryUrl?.trim() ? { remoteGalleryUrl: profile.remoteGalleryUrl.trim() } : {}),
-    gallery: profile.gallery.map(({ title, sources, viewerVisible }) => ({
+    gallery: profile.gallery.map(({ title, sources, thumbnail, viewerVisible }) => ({
       title,
       sources: [...sources],
+      ...(thumbnail ? { thumbnail } : {}),
       ...(viewerVisible === false ? { viewerVisible: false } : {}),
     })),
     ...(metadata ? { metadata } : {}),
@@ -1142,6 +1222,7 @@ function toSerializableProfile(): CharacterProfile {
 
 function replaceProfile(value: CharacterProfile) {
   profileRevision.value += 1;
+  loadVariables(value);
   const editable = toEditableProfile(value);
   profile.characterName = editable.characterName;
   profile.avatarUrl = editable.avatarUrl;
@@ -1212,11 +1293,46 @@ const flashTargetLabel = computed(() => {
   }
   return '当前聊天角色档案 · 自动建立保存位置';
 });
-const canApplyCurrentProfile = computed(() => validationErrors.value.length === 0 && !applyingSavedProfile.value);
+const versionDialog = ref<HTMLDialogElement>();
+const blockedVersion = ref<number>();
+const checkingUpdate = ref(false);
+const updateResult = ref('');
+
+async function checkUpdate() {
+  if (!props.onCheckUpdate || checkingUpdate.value) return;
+  checkingUpdate.value = true;
+  try {
+    updateResult.value = await props.onCheckUpdate();
+  } catch (error) {
+    updateResult.value = error instanceof Error ? error.message : '检查更新失败，请稍后重试。';
+  } finally {
+    checkingUpdate.value = false;
+  }
+}
+
+function setBlockedVersion(version?: number) {
+  if (blockedVersion.value === version) return;
+  blockedVersion.value = version;
+  updateResult.value = '';
+  if (!version) versionDialog.value?.close();
+  else if (!versionDialog.value?.open) versionDialog.value?.showModal();
+}
+
+function checkTargetVersion(name: string, chat = getVariables({ type: 'chat' })) {
+  const entry = entryInspection.value;
+  const match = name.trim() ? resolveCharacterProfileMatch(name, chat) : undefined;
+  const chatVersion = match?.kind === 'matched' ? newerProfileVersion(match.profile) : undefined;
+  const entryVersion = entry.state === 'malformed' ? entry.newerVersion : undefined;
+  setBlockedVersion(Math.max(entryVersion ?? 0, chatVersion ?? 0) || undefined);
+  return !blockedVersion.value;
+}
+
+const canApplyCurrentProfile = computed(() => !blockedVersion.value && validationErrors.value.length === 0 && !applyingSavedProfile.value);
 const canFlashSave = computed(
   () =>
     flashMode.value &&
     flashStep.value === 3 &&
+    !writeBlocked.value &&
     flashImageReady.value &&
     (flashSource.value !== 'worldbook' || hasSelectedWorldbookTarget.value) &&
     validationErrors.value.length === 0 &&
@@ -1328,6 +1444,7 @@ const entryStateDescription = computed(() => {
 });
 
 const validationErrors = computed(() => [
+  ...parsedVariables.value.errors.filter(Boolean),
   ...new Set(
     validateProfile(toFullSerializableProfile(), {
       pendingRemoteUpload: !!galleryStep.value?.hasPendingUploadMedia,
@@ -1346,6 +1463,7 @@ const generatedCode = computed(() => {
 
 const writeBlocked = computed(
   () =>
+    !!blockedVersion.value ||
     entryInspection.value.state === 'malformed' ||
     entryInspection.value.state === 'multiple' ||
     (hasLegacyVisualEjs.value && legacyVisualInspection.value.state !== 'importable'),
@@ -1515,9 +1633,9 @@ async function toggleProCurrentChatPicker() {
 function loadProfileFromCurrentChat(characterName: string): boolean {
   const name = characterName.trim();
   if (!name) return false;
-  const existingProfile = readFlashProfileFromChatVariables(name, getVariables({ type: 'chat' }));
+  const chat = getVariables({ type: 'chat' });
+  const existingProfile = checkTargetVersion(name, chat) ? readFlashProfileFromChatVariables(name, chat) : null;
   replaceProfile(existingProfile ?? createEmptyProfile(name));
-  profile.characterName = name;
   flashProfileExists.value = !!existingProfile;
   return !!existingProfile;
 }
@@ -1903,6 +2021,11 @@ function showEditorNotice(message: string) {
 }
 
 function goToStep(step: StepId) {
+  if (step > 2 && parsedVariables.value.errors.some(Boolean)) {
+    activeStep.value = 2;
+    showEditorNotice('请先修正角色档案中的自定义变量。');
+    return;
+  }
   if (!canVisitStep(step)) {
     if (step === 2) showEditorNotice('请选择一个角色来源，或选择“没有 / 我懒得找”让系统自动建立保存位置。');
     else if (!profile.characterName.trim()) showEditorNotice('请先填写角色全名。');
@@ -1991,8 +2114,20 @@ function scheduleFlashReturn() {
   }, 700);
 }
 
+function updateSelectedContent(original: string, latest: string, value: CharacterProfile) {
+  if (original !== latest) {
+    const before = inspectManagedBlock(original);
+    const after = inspectManagedBlock(latest);
+    const variables = (block: typeof before) => block.state === 'valid' ? block.profile.customVariables : undefined;
+    if (JSON.stringify(variables(before)) !== JSON.stringify(variables(after))) {
+      throw new Error('世界书中的自定义变量已改变，请重新打开该条目后再保存。');
+    }
+  }
+  return upsertManagedEjsBlockWithLegacyMigration(latest, value);
+}
+
 async function saveFlashProfile() {
-  if (!canFlashSave.value) return;
+  if (!canFlashSave.value || !checkTargetVersion(profile.characterName)) return;
 
   saving.value = true;
   saveState.value = 'idle';
@@ -2022,7 +2157,7 @@ async function saveFlashProfile() {
         entries =>
           entries.map(item =>
             item.uid === entry.uid
-              ? { ...item, content: upsertManagedEjsBlockWithLegacyMigration(item.content, normalizedProfile) }
+              ? { ...item, content: updateSelectedContent(entry.content, item.content, normalizedProfile) }
               : item,
           ),
         { render: 'immediate' },
@@ -2035,7 +2170,7 @@ async function saveFlashProfile() {
       }
       persistenceSummary = '已更新原世界书角色条目';
     } else {
-      const result = await saveFlashProfileToCurrentChatWorldbook(normalizedProfile);
+      const result = await saveAutomaticEntry(normalizedProfile);
       persistenceSummary = result.created ? '已建立角色档案条目' : '已更新角色档案条目';
     }
 
@@ -2054,6 +2189,7 @@ async function saveFlashProfile() {
   } catch (error) {
     console.error('[CharInfo Profile Editor] Failed to save profile in flash mode:', error);
     saveState.value = 'error';
+    if (error instanceof NewerProfileError) setBlockedVersion(error.version);
     saveMessage.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {
     saving.value = false;
@@ -2061,7 +2197,7 @@ async function saveFlashProfile() {
 }
 
 async function saveToEntry() {
-  if (!canSave.value) return;
+  if (!canSave.value || !checkTargetVersion(profile.characterName)) return;
   const worldbookName = selectedWorldbookName.value;
   const entry = selectedEntry.value;
   const hasExistingTarget = hasSelectedWorldbookTarget.value && !!entry;
@@ -2070,7 +2206,7 @@ async function saveToEntry() {
     hasExistingTarget && legacyVisualInspection.value.state === 'importable' ? legacyVisualInspection.value.sourceRoot : null;
   if (hasExistingTarget && entry) {
     const migrationNotice = legacyMigrationSource
-      ? `\n\n旧版 ${legacyMigrationSource} 写入将被精确移除，并升级为 char_info.profiles v2。`
+      ? `\n\n旧版 ${legacyMigrationSource} 写入将被精确移除，并升级为档案格式 v${CHAR_INFO_PROFILE_SCHEMA_VERSION}。`
       : '';
     const confirmed = window.confirm(
       `确定更新这个角色条目？\n\n世界书：${worldbookName}\n条目：${entry.name || `#${entry.uid}`}${migrationNotice}`,
@@ -2102,7 +2238,7 @@ async function saveToEntry() {
           if (!target) throw new Error(`找不到世界书条目 #${entry.uid}。`);
           return entries.map(item =>
             item.uid === entry.uid
-              ? { ...item, content: upsertManagedEjsBlockWithLegacyMigration(item.content, normalizedProfile) }
+              ? { ...item, content: updateSelectedContent(entry.content, item.content, normalizedProfile) }
               : item,
           );
         },
@@ -2124,7 +2260,7 @@ async function saveToEntry() {
         entryName: entry.name,
       });
     } else {
-      const result = await saveFlashProfileToCurrentChatWorldbook(normalizedProfile);
+      const result = await saveAutomaticEntry(normalizedProfile);
       persistenceSummary = result.created ? '已自动建立角色档案条目' : '已更新自动角色档案条目';
     }
 
@@ -2141,6 +2277,7 @@ async function saveToEntry() {
   } catch (error) {
     console.error('[CharInfo Profile Editor] Failed to save managed EJS:', error);
     saveState.value = 'error';
+    if (error instanceof NewerProfileError) setBlockedVersion(error.version);
     saveMessage.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {
     saving.value = false;
@@ -2177,9 +2314,13 @@ async function applyCurrentProfileToCurrentChat(): Promise<boolean> {
     }
 
     const appliedRecord = appliedProfile as Record<string, unknown>;
+    for (const [key, value] of Object.entries(currentProfile.customVariables ?? {})) {
+      if (JSON.stringify(appliedRecord[key]) !== JSON.stringify(value)) throw new Error(`自定义变量“${key}”写入后不一致。`);
+    }
     const expectedGallery = currentProfile.gallery.map(image => ({
       title: image.title,
       sources: [...image.sources],
+      ...(image.thumbnail ? { thumbnail: image.thumbnail } : {}),
       ...(image.viewerVisible === false ? { viewer_visible: false } : {}),
     }));
     if (JSON.stringify(appliedRecord.gallery ?? null) !== JSON.stringify(expectedGallery)) {
@@ -2231,6 +2372,11 @@ async function applyCurrentProfileToCurrentChat(): Promise<boolean> {
   }
 }
 
+watch([entryInspection, () => profile.characterName], ([entry, name], [, oldName]) => {
+  if (entry.state === 'malformed' && entry.newerVersion) setBlockedVersion(entry.newerVersion);
+  else if (blockedVersion.value || name !== oldName && entry.state === 'valid') checkTargetVersion(name);
+});
+
 watch(selectedWorldbookName, worldbookName => {
   entrySearch.value = '';
   entryPickerOpen.value = false;
@@ -2257,7 +2403,10 @@ watch(viewerPreviewSource, () => {
 
 onMounted(() => {
   const initialCharacterName = props.initialCharacterName.trim();
-  if (initialCharacterName) profile.characterName = initialCharacterName;
+  if (initialCharacterName) {
+    profile.characterName = initialCharacterName;
+    checkTargetVersion(initialCharacterName);
+  }
   if (hasInitialWorldbookTarget.value) void loadWorldbooks();
 });
 
@@ -2373,6 +2522,29 @@ button {
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.version-dialog {
+  width: min(420px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 22px;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 32%);
+  overflow-wrap: anywhere;
+}
+.version-dialog::backdrop { background: rgb(0 0 0 / 54%); }
+.version-dialog h2 { margin: 0; font-size: 18px; }
+.version-dialog p { font-size: 14px; line-height: 1.65; }
+.version-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.version-warning {
+  padding: 10px 14px;
+  border: 0;
+  background: color-mix(in srgb, var(--warning) 16%, var(--surface-raised));
+  color: var(--text);
+  cursor: pointer;
 }
 
 .manager-dialog {
@@ -3587,6 +3759,23 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
+}
+
+.variable-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(78px, 0.5fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.variable-value { grid-column: 1 / -1; }
+.variable-row select { min-width: 0; }
+.variable-row .secondary-button { padding-inline: 10px; }
+@media (max-width: 480px) {
+  .variable-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .variable-row > :first-child { grid-column: 1 / -1; }
 }
 
 .presentation-editor-panel > .field {
