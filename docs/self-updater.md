@@ -4,15 +4,9 @@
 
 自动更新默认开启。关闭后仍可检查新版，但不会自动选择新候选；已经成功运行的版本会继续保留。开发入口显示「开发版」，不会自动切换到正式版。
 
-## 首次安装
+## 安装入口
 
-v0.3.7 及更旧版本不含更新器，需要手动升级一次。首次支持自更新的目标版本为 v0.3.8，必须在该正式 Tag 发布且 CDN 文件可访问后安装。版本号只用于说明首次安装目标，不表示它已经发布。
-
-独立安装可以在酒馆助手脚本中使用固定正式版本入口：
-
-```javascript
-import 'https://testingcf.jsdelivr.net/gh/uikawinwing/CharInfo-Manager@v0.3.8/dist/char_info_viewer_runtime/index.js';
-```
+独立安装及旧版升级见[安装与更新](getting-started.md)。以下内容供维护角色卡加载器和发布流程时查阅。
 
 命定之诗角色卡的安装 Loader 在相邻 `Destined-Poem-Card` 仓库的 `tools/lib/resource-loader.mjs` 维护。首次发卡时还需将该仓库 `release.json` 的角色管理库依赖入口更新到已发布的支持版本，然后重新生成并安装脚本。旧 Loader 会优先读取角色变量中的旧版本，不能仅修改 CharInfo 仓库便让所有旧安装获得自更新。
 
