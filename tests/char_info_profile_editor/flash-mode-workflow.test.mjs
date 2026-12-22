@@ -15,7 +15,7 @@ test('两个角色资料库入口都进入同一个角色档案编辑器，并�
   assert.match(overlaySource, /initialCharacterName: options\.initialCharacterName/u);
   assert.match(profileEditorSource, /const editorMode = ref<EditorMode \| null>\(null\)/u);
   assert.match(profileEditorSource, /<strong>快速建立<\/strong>/u);
-  assert.match(profileEditorSource, /第一次使用推荐。只需要确认角色和一张图片/u);
+  assert.match(profileEditorSource, /用图片直链添加一张立绘/u);
   assert.match(profileEditorSource, /<strong>完整编辑<\/strong>/u);
   assert.match(profileEditorSource, /@click="selectEditorMode\('flash'\)"/u);
   assert.match(profileEditorSource, /@click="selectEditorMode\('pro'\)"/u);
@@ -24,12 +24,12 @@ test('两个角色资料库入口都进入同一个角色档案编辑器，并�
 test('快速建立是三步教学，只暴露角色来源、一张图片直链和最终确认', () => {
   assert.match(profileEditorSource, /1 · 角色/u);
   assert.match(profileEditorSource, /2 · 图片/u);
-  assert.match(profileEditorSource, /3 · 完成/u);
+  assert.match(profileEditorSource, /3 · 确认/u);
   assert.match(profileEditorSource, /从世界书找/u);
   assert.match(profileEditorSource, /当前聊天/u);
-  assert.match(profileEditorSource, /没有 \/ 我懒得找/u);
+  assert.match(profileEditorSource, /直接填名/u);
   assert.match(profileEditorSource, /什么是图片直链？/u);
-  assert.match(profileEditorSource, /flashSource\.value === 'manual'\) loadProfileFromCurrentChat\(characterName\)/u);
+  assert.match(profileEditorSource, /flashSource\.value === 'manual'[\s\S]*?loadProfileFromCurrentChat\(characterName\)/u);
   assert.match(profileEditorSource, /https:\/\/example\.com\/portrait\.png/u);
   assert.match(profileEditorSource, /图床的相册页 \/ 分享页/u);
   assert.match(profileEditorSource, /现有的作者资料、配色和其他图库内容都会保留/u);
@@ -63,7 +63,7 @@ test('快速建立和完整编辑都支持自动保存位置，并在持久化�
 
 test('完整编辑 Step 1 可从当前聊天选角色或让系统自动建立保存位置', () => {
   assert.match(profileEditorSource, /从当前聊天选角色/u);
-  assert.match(profileEditorSource, /没有 \/ 我懒得找 → 自动建立/u);
+  assert.match(profileEditorSource, /直接填名，自动建档/u);
   assert.match(profileEditorSource, /await waitGlobalInitialized\('Mvu'\);\s*currentChatCharacters\.value = collectEncounteredCharacters\(Mvu\.getMvuData\(\{ type: 'message', message_id: 'latest' \}\)\)/u);
   assert.match(profileEditorSource, /if \(proCurrentChatPickerOpen\.value\) await refreshCurrentChatCharacters\(\)/u);
   assert.match(profileEditorSource, /if \(source === 'current-chat'\) await refreshCurrentChatCharacters\(\)/u);
@@ -76,13 +76,13 @@ test('完整编辑 Step 1 可从当前聊天选角色或让系统自动建立保
   assert.match(profileEditorSource, /galleryStep\.value\?\.reportMissingMedia\(\)/u);
 });
 
-test('入口和快速建立保持移动安全区，并用双色票券卡区分两种模式', () => {
+test('入口和快速建立保持移动安全区，并用插图和具体操作区分两种模式', () => {
   assert.match(profileEditorSource, /--ci-mobile-safe-top: max\(env\(safe-area-inset-top, 0px\), 28px\);/u);
   assert.match(profileEditorSource, /--ci-mobile-safe-bottom: max\(env\(safe-area-inset-bottom, 0px\), 18px\);/u);
-  assert.match(profileEditorSource, /class="mode-choice-ticket-label">FLASH<\/span>/u);
-  assert.match(profileEditorSource, /class="mode-choice-ticket-label">PRO<\/span>/u);
-  assert.match(profileEditorSource, /\.mode-choice-card\.flash\s*\{[\s\S]*?--mode-accent-rgb: var\(--ci-success-rgb\);/u);
-  assert.match(profileEditorSource, /\.mode-choice-card\s*\{[\s\S]*?--mode-accent-rgb: var\(--ci-primary-rgb\);/u);
-  assert.match(profileEditorSource, /@media \(max-width: 900px\)[\s\S]*?\.flash-source-grid,[\s\S]*?grid-template-columns: 1fr;/u);
+  assert.match(profileEditorSource, /<ModeIllustration quick/);
+  assert.match(profileEditorSource, /<ModeIllustration \/>/);
+  assert.match(profileEditorSource, /flashSource\.value = 'manual'/);
+  assert.match(profileEditorSource, /galleryStep\.value\?\.openUpload\(\)/);
+  assert.doesNotMatch(profileEditorSource, /✓ 自动刷新角色卡|我懒得找/);
   assert.match(profileEditorSource, /function scheduleFlashReturn\(\)[\s\S]*?props\.onReturnToLibrary\(\)[\s\S]*?700\);/u);
 });

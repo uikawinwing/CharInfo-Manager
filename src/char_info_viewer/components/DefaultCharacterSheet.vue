@@ -137,7 +137,7 @@
           <strong>心里话</strong>
           <p>{{ libraryActivity.thought }}</p>
         </div>
-        <div class="tab-nav" :class="{ 'ci-card-tabs': libraryActivity }" role="group" aria-label="角色资料分页">
+        <div class="tab-nav ci-card-tabs" role="group" aria-label="角色资料分页">
           <button
             v-for="tab in visibleTabs"
             :key="tab.key"
@@ -147,7 +147,7 @@
             :aria-pressed="activeTab === tab.key"
             @click="activeTab = tab.key"
           >
-            <svg v-if="libraryActivity" viewBox="0 0 24 24" aria-hidden="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path :d="tabIcons[tab.key]" />
             </svg>
             {{ tab.label }}
@@ -1447,6 +1447,8 @@ onBeforeUnmount(() => {
     color 0.2s ease,
     border-color 0.2s ease;
 }
+
+.tab-button svg { display: none; }
 
 .tab-button.active {
   color: var(--race-color);

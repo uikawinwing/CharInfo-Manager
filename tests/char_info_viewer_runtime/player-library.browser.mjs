@@ -188,7 +188,7 @@ test('角色资料库与档案编辑器的玩家操作', async t => {
   await press('Escape');
   await focused(card);
   const editor = page.frameLocator('[data-char-info-profile-editor] iframe');
-  const mode = editor.getByRole('dialog', { name: /角色档案编辑器.*要怎样建立/u });
+  const mode = editor.getByRole('dialog', { name: /角色档案编辑器.*编辑「/u });
   for (const choice of ['flash', 'pro']) {
     await card.click();
     await button('编辑档案').click();
@@ -279,4 +279,25 @@ test('角色资料库与档案编辑器的玩家操作', async t => {
   await focused(mode);
   await press('Escape');
   await focused(entry);
+
+  // A first-time user can type a name immediately, go back without losing edits, then switch to upload.
+  await page.evaluate(() => window.CharInfo.openProfileEditor({}));
+  await editor.locator('.mode-choice-card.flash').click();
+  const name = editor.getByPlaceholder('输入角色在聊天里的名字');
+  await focused(name);
+  assert.ok(await editor.getByText('下一步：添加图片', { exact: true }).isDisabled());
+  await name.fill('新角色');
+  await name.press('Enter');
+  const url = editor.locator('.flash-mode-url-field input[type=url]');
+  const alias = editor.getByPlaceholder('例如：本名');
+  await url.fill('https://example.com/portrait.webp');
+  await alias.fill('昵称');
+  await editor.getByRole('button', { name: '上一步' }).click();
+  await editor.getByText('下一步：添加图片', { exact: true }).click();
+  assert.equal(await alias.inputValue(), '昵称');
+  assert.equal(await url.inputValue(), 'https://example.com/portrait.webp');
+  await editor.locator('.upload-shortcut').click();
+  await editor.locator('#manager-step-4 .source-choice.active').getByText('直接上传 ImgBed').waitFor();
+  assert.equal(await editor.getByPlaceholder('例如：本名').inputValue(), '昵称');
+  assert.deepEqual(errors, []);
 });

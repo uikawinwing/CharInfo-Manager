@@ -6,7 +6,15 @@
       {{ editorNotice }}
     </div>
 
-    <main v-dialog-focus="onEscape" tabindex="-1" class="manager-dialog" role="dialog" aria-modal="true" :aria-labelledby="modeSelection ? 'manager-title mode-question' : 'manager-title'">
+    <main
+      v-dialog-focus="onEscape"
+      tabindex="-1"
+      class="manager-dialog"
+      :class="{ onboarding: !proMode }"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="modeSelection ? 'manager-title mode-question' : 'manager-title'"
+    >
       <dialog ref="versionDialog" class="version-dialog" aria-labelledby="version-title" @keydown.esc.stop>
         <h2 id="version-title">检测到 v{{ blockedVersion }} 角色档案</h2>
         <p>当前管理库支持 {{ PROFILE_FORMAT_RANGE }}。为保留新版资料，已暂停保存这个角色的档案。请更新 CharInfo Manager 后再编辑。</p>
@@ -70,80 +78,53 @@
       >
         <section v-if="modeSelection" class="mode-selection">
           <div class="mode-selection-hero">
-            <span class="mode-eyebrow">{{ editorContextSource }}</span>
-            <h2 id="mode-question">要怎样建立这个角色档案？</h2>
-            <strong>{{ editorContextName }}</strong>
+            <NameFrame :rank="3" />
+            <h2 id="mode-question">{{ editorContextName ? `编辑「${editorContextName}」` : '选择建档方式' }}</h2>
             <p>{{ editorContextDescription }}</p>
-            <p>支持的档案格式 {{ PROFILE_FORMAT_RANGE }}</p>
           </div>
-
           <div class="mode-choice-grid">
-            <button
-              class="mode-choice-card flash"
-              type="button"
-              :disabled="hasInitialWorldbookTarget && loadingWorldbooks"
-              @click="selectEditorMode('flash')"
-            >
-              <span class="mode-choice-stub" aria-hidden="true">
-                <span class="mode-choice-ticket-label">FLASH</span>
-                <span class="mode-choice-icon">⚡</span>
-              </span>
-              <span class="mode-choice-copy">
-                <strong>快速建立</strong>
-                <small>第一次使用推荐。只需要确认角色和一张图片，其余由系统自动处理。</small>
-                <span class="mode-choice-fields">找角色 · 图片直链 · 完成</span>
-              </span>
-              <span class="mode-choice-action">跟着做就好 <span aria-hidden="true">→</span></span>
+            <button class="mode-choice-card flash" type="button" :disabled="hasInitialWorldbookTarget && loadingWorldbooks" @click="selectEditorMode('flash')">
+              <ModeIllustration quick />
+              <strong>快速建立</strong>
+              <small>用图片直链添加一张立绘。</small>
+              <span class="mode-choice-action">{{ editorContextName ? '添加图片' : '选择角色' }} <span aria-hidden="true">→</span></span>
             </button>
-
-            <button
-              class="mode-choice-card pro"
-              type="button"
-              :disabled="hasInitialWorldbookTarget && loadingWorldbooks"
-              @click="selectEditorMode('pro')"
-            >
-              <span class="mode-choice-stub" aria-hidden="true">
-                <span class="mode-choice-ticket-label">PRO</span>
-                <span class="mode-choice-icon">✦</span>
-              </span>
-              <span class="mode-choice-copy">
-                <strong>完整编辑</strong>
-                <small>编辑完整档案、配色、图库与作者资料；适合想自己控制细节的作者。</small>
-                <span class="mode-choice-fields">档案 · 配色 · 相册 · Metadata · 远程图库</span>
-              </span>
-              <span class="mode-choice-action">打开完整编辑器 <span aria-hidden="true">→</span></span>
+            <button class="mode-choice-card pro" type="button" :disabled="hasInitialWorldbookTarget && loadingWorldbooks" @click="selectEditorMode('pro')">
+              <ModeIllustration />
+              <strong>完整编辑</strong>
+              <small>上传图片，编辑相册、配色和故事。</small>
+              <span class="mode-choice-action">打开编辑器 <span aria-hidden="true">→</span></span>
             </button>
           </div>
+          <div class="mode-footnote"><span>支持档案格式 {{ PROFILE_FORMAT_RANGE }}</span></div>
         </section>
 
         <form v-else-if="flashMode" class="flash-mode-editor" novalidate @submit.prevent="saveFlashProfile">
           <div class="flash-mode-gallery flash-onboarding">
             <div class="flash-progress" aria-label="快速建立进度">
-              <span :class="{ active: flashStep === 1, complete: flashStep > 1 }">1 · 角色</span>
-              <span :class="{ active: flashStep === 2, complete: flashStep > 2 }">2 · 图片</span>
-              <span :class="{ active: flashStep === 3 }">3 · 完成</span>
+              <span :aria-current="flashStep === 1 ? 'step' : undefined" :class="{ active: flashStep === 1, complete: flashStep > 1 }">1 · 角色</span>
+              <span :aria-current="flashStep === 2 ? 'step' : undefined" :class="{ active: flashStep === 2, complete: flashStep > 2 }">2 · 图片</span>
+              <span :aria-current="flashStep === 3 ? 'step' : undefined" :class="{ active: flashStep === 3 }">3 · 确认</span>
             </div>
 
             <section v-if="flashStep === 1" class="flash-tutorial-step">
               <div class="flash-mode-heading">
-                <span class="mode-eyebrow">快速建立 · 1 / 3</span>
-                <h2>这个角色是谁？</h2>
-                <p>知道角色在哪就直接选；懒得找也没关系，输入名字就能继续。</p>
+                <h2>选择角色</h2>
+                <p>想更新已有条目？请从世界书选择。</p>
               </div>
 
-              <div class="flash-source-grid">
-                <button type="button" :class="{ active: flashSource === 'worldbook' }" @click="chooseCharacterSource('worldbook')">
-                  <strong>从世界书找</strong><small>选择已有角色条目</small>
-                </button>
-                <button type="button" :class="{ active: flashSource === 'current-chat' }" @click="chooseCharacterSource('current-chat')">
-                  <strong>当前聊天</strong><small>从已遇到角色中选择</small>
-                </button>
-                <button type="button" :class="{ active: flashSource === 'manual' }" @click="chooseCharacterSource('manual')">
-                  <strong>没有 / 我懒得找</strong><small>直接输入角色名字</small>
+              <div class="flash-source-grid" role="group" aria-label="角色来源">
+                <button v-for="source in characterSources" :key="source.id" type="button" :aria-pressed="flashSource === source.id" :class="{ active: flashSource === source.id }" @click="chooseCharacterSource(source.id)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="source.path" /></svg>
+                  <strong>{{ source.label }}</strong>
                 </button>
               </div>
 
               <div v-if="flashSource === 'worldbook'" class="flash-source-panel">
+                <p v-if="loadingWorldbooks || loadingEntries" role="status">正在读取世界书…</p>
+                <p v-else-if="loadError" class="field-error" role="alert">{{ loadError }}</p>
+                <p v-else-if="selectedWorldbookName && !filteredEntries.length">这本世界书没有可选条目，可以直接填名。</p>
+                <p v-if="writeBlocked && selectedEntry && !blockedVersion" role="alert">{{ entryStateDescription }}</p>
                 <label class="flash-mode-url-field">
                   <span>世界书</span>
                   <select v-model="selectedWorldbookName" :disabled="loadingWorldbooks || worldbooks.length === 0">
@@ -177,60 +158,73 @@
                     <strong>{{ character.name }}</strong>
                     <small>{{ character.race || '点击选择' }}</small>
                   </button>
-                  <p v-if="filteredCurrentChatCharacters.length === 0">当前聊天没有可读取的角色；可以改用「直接输入」。</p>
+                  <p v-if="filteredCurrentChatCharacters.length === 0">{{ currentChatCharacters.length ? '没有匹配的角色，试试其他名字。' : '还没有遇到角色，可以改用「直接填名」。' }}</p>
                 </div>
               </div>
 
               <div v-else-if="flashSource === 'manual'" class="flash-source-panel">
                 <label class="flash-mode-url-field">
                   <span>角色全名</span>
-                  <input v-model="profile.characterName" type="text" maxlength="80" autocomplete="off" placeholder="例如：傲雪" />
+                  <input
+                    ref="flashNameInput"
+                    v-model="flashManualName"
+                    type="text"
+                    maxlength="80"
+                    autocomplete="off"
+                    placeholder="输入角色在聊天里的名字"
+                    @keydown.enter="advanceFlashInput($event, continueFlashIdentity)"
+                  />
+                  <small>使用聊天里的姓名，已有档案会自动带入。</small>
                 </label>
               </div>
 
-              <div class="flash-step-actions">
-                <span></span>
-                <button type="button" class="primary-button" @click="continueFlashIdentity">下一步：添加图片</button>
+              <div v-if="flashSource !== 'current-chat'" class="flash-step-actions">
+                <span>{{ flashSource === 'worldbook' ? '保存到所选条目' : '保存到当前聊天世界书' }}</span>
+                <button type="button" class="primary-button" :disabled="flashSource === 'worldbook' ? !selectedEntry || loadingEntries || writeBlocked : !flashManualName.trim()" @click="continueFlashIdentity">下一步：添加图片</button>
               </div>
             </section>
 
-            <section v-else-if="flashStep === 2" class="flash-tutorial-step">
+            <section v-else-if="flashStep === 2" class="flash-tutorial-step flash-picture-step">
               <div class="flash-mode-heading">
-                <span class="mode-eyebrow">快速建立 · 2 / 3</span>
-                <h2>给「{{ profile.characterName }}」一张图片</h2>
-                <p>这里只要一张图片。现有的作者资料、配色和其他图库内容都会保留，不会因为快速模式被清掉。</p>
+                <h2>为「{{ profile.characterName }}」添加立绘</h2>
+                <p>这张图会作为主立绘。现有的作者资料、配色和其他图库内容都会保留。</p>
               </div>
 
-              <label class="flash-mode-url-field">
-                <span>图片直链</span>
-                <input
-                  ref="flashUrlInput"
-                  :aria-invalid="flashUrlError"
-                  :aria-describedby="flashUrlError ? 'flash-url-error' : undefined"
-                  :value="primaryFlashImageUrl"
-                  type="url"
-                  inputmode="url"
-                  autocomplete="off"
-                  placeholder="https://…/portrait.webp"
-                  @input="updatePrimaryFlashImageUrl(($event.target as HTMLInputElement).value)"
-                />
-              </label>
+              <div class="flash-picture-fields">
+                <label class="flash-mode-url-field">
+                  <span>图片直链</span>
+                  <input
+                    ref="flashUrlInput"
+                    :aria-invalid="flashUrlError"
+                    :aria-describedby="flashUrlError ? 'flash-url-error' : undefined"
+                    :value="primaryFlashImageUrl"
+                    type="url"
+                    inputmode="url"
+                    autocomplete="off"
+                    placeholder="https://…/portrait.webp"
+                    @keydown.enter="advanceFlashInput($event, continueFlashImage)"
+                    @input="updatePrimaryFlashImageUrl(($event.target as HTMLInputElement).value)"
+                  />
+                </label>
 
-              <p v-if="flashUrlError" id="flash-url-error" class="field-error" role="alert">
-                请填写 HTTPS 图片直链，例如 https://example.com/portrait.webp。相册分享页不能用作图片。
-              </p>
-              <label class="flash-mode-url-field">
-                <span>角色别名（可选，每行一个）</span>
-                <textarea v-model="aliasText" rows="2" placeholder="例如：本名"></textarea>
-              </label>
-              <div class="flash-direct-link-tip">
-                <strong>什么是图片直链？</strong>
-                <p>打开这个网址时会直接看到图片本身。常见结尾是 <code>.png</code>、<code>.jpg</code>、<code>.jpeg</code>、<code>.webp</code> 或 <code>.avif</code>。</p>
-                <small>✅ https://example.com/portrait.png · ❌ 图床的相册页 / 分享页</small>
+                <p v-if="flashUrlError" id="flash-url-error" class="field-error" role="alert">
+                  请填写 HTTPS 图片直链，例如 https://example.com/portrait.webp。相册分享页不能用作图片。
+                </p>
+                <label class="flash-mode-url-field">
+                  <span>角色别名（可选，每行一个）</span>
+                  <textarea v-model="aliasText" rows="2" placeholder="例如：本名"></textarea>
+                </label>
+                <div class="flash-direct-link-tip">
+                  <details>
+                    <summary>什么是图片直链？</summary>
+                    <p>打开后只显示图片，例如 https://example.com/portrait.png 。图床的相册页 / 分享页不能直接使用。</p>
+                  </details>
+                  <button type="button" class="upload-shortcut" @click="openFlashUpload">只有本地图片？转到完整编辑上传 →</button>
+                </div>
               </div>
-
               <div class="flash-image-preview" :class="{ ready: flashImageReady }">
-                <img v-if="flashImageReady" :src="primaryFlashImageUrl" alt="角色图片预览" />
+                <img v-if="flashImageReady && !flashPreviewFailed" :key="primaryFlashImageUrl" :src="primaryFlashImageUrl" alt="角色图片预览" referrerpolicy="no-referrer" @error="flashPreviewFailed = true" />
+                <span v-else-if="flashPreviewFailed" role="alert">图片加载失败，请检查链接或图床访问权限。</span>
                 <span v-else>{{ primaryFlashImageUrl.trim() ? '这个网址还不是可用的图片直链' : '贴上图片直链后会在这里预览' }}</span>
               </div>
 
@@ -244,32 +238,27 @@
                   上一步
                 </button>
                 <span v-else></span>
-                <button type="button" class="primary-button" @click="continueFlashImage">下一步：确认</button>
+                <button type="button" class="primary-button" @click="continueFlashImage">{{ flashPreviewFailed ? '重试加载' : '下一步：确认' }}</button>
               </div>
             </section>
 
             <section v-else class="flash-tutorial-step">
               <div class="flash-mode-heading">
                 <span class="mode-eyebrow">快速建立 · 3 / 3</span>
-                <h2>准备好了</h2>
-                <p>保存后会自动处理持久化、当前聊天即时生效和 CharInfo 刷新；不需要再理解世界书或变量。</p>
+                <h2>确认角色和保存位置</h2>
+                <p>确认后将保存档案，并刷新当前聊天中的角色卡。</p>
               </div>
 
               <div class="flash-confirm-card">
-                <img v-if="flashImageReady" :src="primaryFlashImageUrl" alt="角色图片预览" />
+                <img v-if="flashImageReady && !flashPreviewFailed" :src="primaryFlashImageUrl" alt="角色图片预览" referrerpolicy="no-referrer" @error="flashPreviewFailed = true" />
                 <div>
                   <strong>{{ profile.characterName }}</strong>
                   <span>{{ flashTargetLabel }}</span>
+                  <span v-if="flashPreviewFailed" role="alert">图片加载失败，请返回上一步检查链接。</span>
                 </div>
               </div>
 
-              <div class="flash-auto-checklist">
-                <span>✓ 保存角色档案</span>
-                <span>✓ 当前聊天立即生效</span>
-                <span>✓ 自动刷新角色卡</span>
-              </div>
-
-              <div class="save-feedback flash-save-feedback" aria-live="polite">
+              <div v-if="saveState !== 'idle' || saving || validationErrors.length" class="save-feedback flash-save-feedback" aria-live="polite">
                 <strong :class="{ success: saveState === 'success', error: saveState === 'error' }">{{ saveMessage }}</strong>
                 <span v-if="validationErrors.length">{{ validationErrors[0] }}</span>
                 <span v-else-if="applyMessage && saveState !== 'success'">{{ applyMessage }}</span>
@@ -367,7 +356,7 @@
                   从当前聊天选角色
                 </button>
                 <button type="button" class="secondary-button" @click="useAutomaticProfileTarget">
-                  没有 / 我懒得找 → 自动建立
+                  直接填名，自动建档
                 </button>
               </div>
 
@@ -1019,6 +1008,8 @@ import {
   DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
 } from '../char_info_shared/viewerUiDefaults';
 import { copyTextWithDocumentSelection, copyTextWithFallback } from './clipboard';
+import ModeIllustration from './components/ModeIllustration.vue';
+import NameFrame from '../char_info_viewer/folio/NameFrame.vue';
 import GalleryStep from './components/GalleryStep.vue';
 import type { ImgbedUploadBridge } from './services/imgbedUploadBridge';
 import type { createImgbedBridge } from './services/imgbedBridge';
@@ -1137,6 +1128,7 @@ const flashMode = computed(() => editorMode.value === 'flash');
 const proMode = computed(() => editorMode.value === 'pro');
 const flashProfileExists = ref(false);
 const flashStep = ref<FlashStep>(1);
+const flashManualName = ref('');
 const flashSource = ref<CharacterSource | null>(null);
 const currentChatCharacters = ref<EncounteredCharacterRecord[]>([]);
 const currentChatCharacterSearch = ref('');
@@ -1286,6 +1278,7 @@ function toSerializableProfile(): CharacterProfile {
 function draftSnapshot() {
   return JSON.stringify({
     ...profile,
+    manualName: flashManualName.value,
     aliasText: aliasText.value,
     variables: variables.value,
     gallery: profile.gallery.map(({ title, sources, thumbnail, viewerVisible }) => ({ title, sources, thumbnail, viewerVisible })),
@@ -1347,32 +1340,34 @@ const selectedEntry = computed(() => entries.value.find(entry => entry.uid === s
 const hasInitialWorldbookTarget = computed(
   () => !!props.initialWorldbookName.trim() && props.initialEntryUid !== undefined,
 );
-const editorContextSource = computed(() => {
-  if (hasInitialWorldbookTarget.value) return '来自世界书角色库';
-  if (props.initialCharacterName.trim()) return '来自当前聊天角色库';
-  return '角色资料库';
-});
 const editorContextName = computed(() => {
   const profileName = profile.characterName.trim();
-  if (profileName) return profileName;
+  if (profileName && (hasInitialWorldbookTarget.value || props.initialCharacterName.trim())) return profileName;
   const initialName = props.initialCharacterName.trim();
   if (initialName) return initialName;
   const entry = selectedEntry.value;
-  if (entry) return parseWorldbookCharacterDisplayName(entry.name) || entry.name || `条目 #${entry.uid}`;
-  return '尚未选择角色';
+  if (entry && hasInitialWorldbookTarget.value) return parseWorldbookCharacterDisplayName(entry.name) || entry.name || `条目 #${entry.uid}`;
+  return '';
 });
-const editorContextDescription = computed(() =>
-  hasInitialWorldbookTarget.value
-    ? selectedEntry.value
-      ? `目标已锁定到「${selectedWorldbookName.value}」中的「${selectedEntry.value.name || `#${selectedEntry.value.uid}`}」。选择模式后直接编辑。`
-      : '正在读取所选世界书角色条目…'
-    : props.initialCharacterName.trim()
-      ? '角色姓名已从当前聊天带入；选择模式后再决定用最少字段快速建立，还是进入完整编辑。'
-      : '选择模式后再指定世界书与角色条目。',
-);
+const editorContextDescription = computed(() => {
+  if (hasInitialWorldbookTarget.value) {
+    if (loadingWorldbooks.value) return '正在读取世界书…';
+    return selectedEntry.value ? `世界书 · ${selectedWorldbookName.value}` : loadError.value || '没有找到原条目，请重新选择角色。';
+  }
+  if (editorContextName.value) return '已选好角色，可直接编辑。';
+  return '从当前聊天或世界书选角色，也可以直接填名。';
+});
+const characterSources = [
+  { id: 'manual', label: '直接填名', path: 'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3M12 20h9' },
+  { id: 'current-chat', label: '当前聊天', path: 'M4 4h16a1 1 0 011 1v11a1 1 0 01-1 1H10l-6 4v-4H3V5a1 1 0 011-1ZM7 9h10M7 13h6' },
+  { id: 'worldbook', label: '从世界书找', path: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14' },
+] as const;
+const flashNameInput = ref<HTMLInputElement | null>(null);
+const flashPreviewFailed = ref(false);
 const flashUrlInput = ref<HTMLInputElement | null>(null);
 const flashUrlAttempted = ref(false);
 const primaryFlashImageUrl = computed(() => profile.gallery[0]?.sources[0] ?? '');
+watch(primaryFlashImageUrl, () => { flashPreviewFailed.value = false; });
 const flashImageReady = computed(() => {
   const url = primaryFlashImageUrl.value.trim();
   return isHttpsUrl(url) && isSupportedRemoteImageUrl(url);
@@ -1396,7 +1391,7 @@ const flashTargetLabel = computed(() => {
       ? `${selectedWorldbookName.value} · ${entry.name || `#${entry.uid}`}`
       : `${selectedWorldbookName.value} · 正在读取条目`;
   }
-  return '当前聊天角色档案 · 自动建立保存位置';
+  return '当前聊天世界书 · 自动建立或更新同名档案';
 });
 const versionDialog = ref<HTMLDialogElement>();
 const blockedVersion = ref<number>();
@@ -1439,6 +1434,7 @@ const canFlashSave = computed(
     flashStep.value === 3 &&
     !writeBlocked.value &&
     flashImageReady.value &&
+    !flashPreviewFailed.value &&
     (flashSource.value !== 'worldbook' || hasSelectedWorldbookTarget.value) &&
     canApplyCurrentProfile.value &&
     !saving.value &&
@@ -1764,6 +1760,8 @@ function loadProfileFromCurrentChat(characterName: string): boolean {
 }
 
 async function chooseCharacterSource(source: CharacterSource) {
+  if (flashSource.value === source) return;
+  if (source === 'worldbook' || flashSource.value === 'worldbook') replaceProfile(createEmptyProfile());
   flashSource.value = source;
   saveState.value = 'idle';
   saveMessage.value = '';
@@ -1771,9 +1769,12 @@ async function chooseCharacterSource(source: CharacterSource) {
     selectedEntryUid.value = null;
     selectedWorldbookName.value = '';
   }
-  if (source === 'worldbook' && worldbooks.value.length === 0) await loadWorldbooks();
+  if (source === 'worldbook' && !selectedWorldbookName.value) await loadWorldbooks();
   if (source === 'current-chat') await refreshCurrentChatCharacters();
-  if (source === 'manual') replaceProfile(createEmptyProfile(profile.characterName.trim()));
+  if (source === 'manual') {
+    await nextTick();
+    flashNameInput.value?.focus();
+  }
 }
 
 function chooseCurrentChatCharacter(character: EncounteredCharacterRecord) {
@@ -1802,31 +1803,52 @@ function useAutomaticProfileTarget() {
   goToStep(2);
 }
 
-async function continueFlashIdentity() {
+function advanceFlashInput(event: KeyboardEvent, advance: () => void) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  advance();
+}
+
+function continueFlashIdentity() {
   if (flashSource.value === 'worldbook') {
+    if (loadingEntries.value || writeBlocked.value) return;
     if (!selectedEntry.value) {
       showEditorNotice('请先选择一个角色条目。');
       return;
     }
-    await loadSelectedEntryProfile();
     flashProfileExists.value = entryInspection.value.state === 'valid';
   }
 
-  const characterName = profile.characterName.trim();
+  const characterName = flashSource.value === 'manual' ? flashManualName.value.trim() : profile.characterName.trim();
   if (!characterName) {
     showEditorNotice('请先填写角色全名。');
     return;
   }
-  if (flashSource.value === 'manual') loadProfileFromCurrentChat(characterName);
+  if (flashSource.value === 'manual' && characterName !== (chatPreviewName.value || profile.characterName.trim())) {
+    loadProfileFromCurrentChat(characterName);
+  }
   ensureFlashRows();
   syncFlashRoleUrls();
   flashStep.value = 2;
+}
+
+async function openFlashUpload() {
+  proAutoTarget.value = !hasSelectedWorldbookTarget.value;
+  editorMode.value = 'pro';
+  goToStep(4);
+  await nextTick();
+  galleryStep.value?.openUpload();
 }
 
 function continueFlashImage() {
   if (!flashImageReady.value) {
     flashUrlAttempted.value = true;
     void nextTick(() => flashUrlInput.value?.focus());
+    return;
+  }
+  if (flashPreviewFailed.value) {
+    flashPreviewFailed.value = false;
+    flashUrlInput.value?.focus();
     return;
   }
   flashUrlAttempted.value = false;
@@ -1838,8 +1860,10 @@ async function initializeFlashMode() {
   saveState.value = 'idle';
   applyMessage.value = '';
   flashStep.value = 1;
-  flashSource.value = null;
-  refreshCurrentChatCharacters();
+  flashSource.value = 'manual';
+  flashManualName.value = '';
+  currentChatCharacterSearch.value = '';
+  flashPreviewFailed.value = false;
 
   if (hasInitialWorldbookTarget.value) {
     flashSource.value = 'worldbook';
@@ -1873,7 +1897,9 @@ async function initializeFlashMode() {
 
   replaceProfile(createEmptyProfile());
   ensureFlashRows();
-  saveMessage.value = '先告诉我这个角色是谁；不知道世界书在哪也没关系。';
+  saveMessage.value = '';
+  await nextTick();
+  flashNameInput.value?.focus();
 }
 
 async function selectEditorMode(mode: EditorMode) {
@@ -1911,15 +1937,25 @@ async function selectEditorMode(mode: EditorMode) {
     return;
   }
 
-  if (worldbooks.value.length === 0) await loadWorldbooks();
+  if (!selectedWorldbookName.value) await loadWorldbooks();
   goToStep(1);
 }
 
 function returnToModeSelection() {
   if (!confirmDiscard()) return;
   closeViewerPreview();
-  cleanDraft.value = draftSnapshot();
   editorMode.value = null;
+  flashSource.value = null;
+  flashManualName.value = '';
+  proAutoTarget.value = false;
+  if (!hasInitialWorldbookTarget.value) {
+    selectedEntryUid.value = null;
+    selectedWorldbookName.value = '';
+    replaceProfile(createEmptyProfile(props.initialCharacterName.trim()));
+  } else if (selectedEntry.value) {
+    void loadSelectedEntryProfile();
+  }
+  cleanDraft.value = draftSnapshot();
   saveState.value = 'idle';
   applyMessage.value = '';
 }
@@ -2170,7 +2206,7 @@ function goToStep(step: StepId) {
     return;
   }
   if (!canVisitStep(step)) {
-    if (step === 2) showEditorNotice('请选择一个角色来源，或选择“没有 / 我懒得找”让系统自动建立保存位置。');
+    if (step === 2) showEditorNotice('请选择角色，或点「直接填名，自动建档」。');
     else if (!profile.characterName.trim()) showEditorNotice('请先填写角色全名。');
     else if (step === 5) {
       activeStep.value = 4;
@@ -2455,13 +2491,15 @@ watch([entryInspection, () => profile.characterName], ([entry, name], [, oldName
 });
 
 watch(selectedWorldbookName, worldbookName => {
+  // Entry IDs are only unique within one worldbook.
+  selectedEntryUid.value = null;
   entrySearch.value = '';
   entryPickerOpen.value = false;
   selectedWorldbookEntriesLoad = loadEntries(worldbookName);
 });
 watch(selectedEntryUid, uid => {
   if (uid === null) {
-    if (proAutoTarget.value || (flashMode.value && flashSource.value !== 'worldbook')) return;
+    if (modeSelection.value || proAutoTarget.value || (flashMode.value && flashSource.value !== 'worldbook')) return;
     void loadSelectedEntryProfile();
     furthestStep.value = 1;
     if (proMode.value) goToStep(1);
@@ -2557,6 +2595,8 @@ button {
   padding: 24px;
   overflow: auto;
   place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   color: var(--text);
   font-family:
     Inter,
@@ -2869,222 +2909,104 @@ button {
   overflow: hidden;
 }
 
+.manager-dialog.onboarding {
+  width: min(1024px, 100%);
+  height: auto;
+  max-height: 100%;
+  background: radial-gradient(ellipse at 50% 0%, rgb(var(--ci-primary-rgb) / 8%), transparent 74%), var(--bg);
+  &:focus { outline: none; }
+  .dialog-header { padding: 15px 24px; }
+  .dialog-header h1 { font-size: 21px; }
+  .dialog-body { flex: 0 1 auto; }
+}
 .mode-selection {
   display: grid;
-  width: min(960px, 100%);
+  width: 100%;
   min-height: 0;
-  margin: auto;
-  padding: clamp(28px, 5vw, 58px);
+  padding: 32px clamp(24px, 5vw, 64px) 30px;
   overflow-y: auto;
-  gap: 28px;
+  gap: 26px;
+  text-align: center;
 }
-
 .mode-selection-hero {
+  --tint: var(--primary);
   display: grid;
-  max-width: 720px;
-  gap: 8px;
-}
-
-.mode-eyebrow {
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.mode-selection-hero h2,
-.flash-mode-heading h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: clamp(24px, 4vw, 36px);
-  line-height: 1.18;
-}
-
-.mode-selection-hero > strong {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mode-selection-hero p,
-.flash-mode-heading p {
-  max-width: 700px;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.mode-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.mode-choice-card {
-  --mode-accent: var(--primary);
-  --mode-accent-rgb: var(--ci-primary-rgb);
-
-  position: relative;
-  display: grid;
+  justify-items: center;
+  gap: 9px;
   min-width: 0;
-  min-height: 206px;
-  padding: 0;
-  overflow: visible;
-  grid-template-areas:
-    'stub copy'
-    'stub action';
-  grid-template-columns: 88px minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  color: var(--text);
-  text-align: left;
-  background:
-    radial-gradient(circle at 100% 0, rgb(var(--mode-accent-rgb) / 13%), transparent 48%),
-    linear-gradient(145deg, rgb(var(--mode-accent-rgb) / 7%), var(--surface) 62%);
-  border: 1px solid rgb(var(--mode-accent-rgb) / 32%);
-  border-radius: 20px;
-  box-shadow:
-    0 12px 28px rgb(0 0 0 / 16%),
-    inset 0 1px 0 rgb(255 255 255 / 4%);
-  cursor: pointer;
-  transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+  .name-frame { width: 210px; opacity: .88; }
 }
-
-.mode-choice-card.flash {
-  --mode-accent: var(--ci-success);
-  --mode-accent-rgb: var(--ci-success-rgb);
+.mode-eyebrow { font-size: 12px; letter-spacing: .07em; color: var(--primary); }
+.mode-selection-hero h2, .flash-mode-heading h2 {
+  margin: 0;
+  font: 700 clamp(24px, 3.2vw, 34px)/1.35 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
-
-.mode-choice-card:hover:not(:disabled),
-.mode-choice-card:focus-visible:not(:disabled) {
-  border-color: rgb(var(--mode-accent-rgb) / 64%);
-  box-shadow:
-    0 16px 38px rgb(0 0 0 / 23%),
-    0 0 0 1px rgb(var(--mode-accent-rgb) / 10%);
-  transform: translateY(-2px);
-  outline: none;
-}
-
-.mode-choice-card:focus-visible:not(:disabled) {
-  outline: 2px solid rgb(var(--mode-accent-rgb) / 74%);
-  outline-offset: 3px;
-}
-
-.mode-choice-card:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.mode-choice-stub {
-  position: relative;
-  display: grid;
-  min-height: 100%;
-  padding: 18px 10px;
-  grid-area: stub;
-  place-items: center;
-  align-content: center;
-  gap: 12px;
-  color: var(--mode-accent);
-  background: linear-gradient(180deg, rgb(var(--mode-accent-rgb) / 20%), rgb(var(--mode-accent-rgb) / 8%));
-  border-right: 1px dashed rgb(var(--mode-accent-rgb) / 36%);
-  border-radius: 19px 0 0 19px;
-}
-
-.mode-choice-stub::before,
-.mode-choice-stub::after {
-  position: absolute;
-  right: -9px;
-  width: 16px;
-  height: 16px;
-  content: '';
-  background: var(--bg);
-  border: 1px solid rgb(var(--mode-accent-rgb) / 28%);
-  border-radius: 50%;
-}
-
-.mode-choice-stub::before {
-  top: -9px;
-}
-
-.mode-choice-stub::after {
-  bottom: -9px;
-}
-
-.mode-choice-ticket-label {
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  opacity: 0.72;
-}
-
-.mode-choice-icon {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  place-items: center;
-  color: var(--mode-accent);
-  background: rgb(var(--mode-accent-rgb) / 12%);
-  border: 1px solid rgb(var(--mode-accent-rgb) / 34%);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
-  font-size: 22px;
-}
-
-.mode-choice-copy {
-  display: grid;
-  min-width: 0;
-  padding: 23px 24px 8px;
-  grid-area: copy;
-  align-content: start;
-  gap: 8px;
-}
-
-.mode-choice-copy > strong {
-  color: var(--text);
-  font-size: 23px;
-  line-height: 1.2;
-}
-
-.mode-choice-copy > small {
-  min-height: 3.2em;
+.mode-selection-hero p, .flash-mode-heading p {
+  margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
-
-.mode-choice-fields {
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.5;
+.mode-choice-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.mode-choice-card {
+  --art-base: #302639;
+  --art-light: #885377;
+  --mode-accent: #f8d99b;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 22px 30px;
+  color: #fff8eb;
+  background: radial-gradient(ellipse at 50% -15%, color-mix(in srgb,var(--art-light) 68%,transparent), transparent 79%), linear-gradient(180deg,var(--art-base), #161922);
+  border: 1px solid color-mix(in srgb, var(--mode-accent) 54%, transparent);
+  border-radius: 13px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform .17s, border-color .17s, box-shadow .17s;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 1px solid color-mix(in srgb, var(--mode-accent) 26%, transparent);
+    clip-path: polygon(0 12px,12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px));
+    pointer-events: none;
+  }
+  &.flash { --art-base: #15343c; --art-light: #357f83; --mode-accent: #afe9d9; }
+  .mode-art { display: block; width: 100%; max-width: 420px; color: var(--mode-accent); }
+  strong { font: 700 26px/1.4 'Noto Serif SC', 'Songti SC', SimSun, serif; letter-spacing: .08em; }
+  small { color: #e3e3e6; font-size: 14px; line-height: 1.55; }
+  &:is(:hover,:focus-visible):not(:disabled) {
+    border-color: var(--mode-accent);
+    box-shadow: 0 6px 26px rgb(0 0 0 / 18%), inset 0 0 30px color-mix(in srgb, var(--mode-accent) 12%, transparent);
+    transform: translateY(-3px);
+  }
+  &:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+  &:disabled { opacity: .65; cursor: wait; }
 }
-
 .mode-choice-action {
   display: flex;
-  padding: 10px 24px 22px;
-  grid-area: action;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 16px;
   color: var(--mode-accent);
-  font-size: 13px;
-  font-weight: 850;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  &::before, &::after { content: ''; width: 17%; height: 1px; background: linear-gradient(90deg,transparent,currentColor); opacity: .6; }
+  &::after { transform: scaleX(-1); }
+  span { font-size: 20px; }
 }
-
-.mode-choice-action > span {
-  font-size: 18px;
-  line-height: 1;
-  transition: transform 160ms ease;
-}
-
-.mode-choice-card:hover:not(:disabled) .mode-choice-action > span,
-.mode-choice-card:focus-visible:not(:disabled) .mode-choice-action > span {
-  transform: translateX(3px);
+.mode-footnote { color: var(--text-muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .mode-choice-card { transition: none; transform: none !important; }
 }
 
 .flash-mode-editor {
@@ -3097,65 +3019,58 @@ button {
 
 .flash-mode-gallery {
   display: grid;
-  width: min(760px, 100%);
+  width: 100%;
   min-height: 0;
-  margin: auto;
-  padding: clamp(28px, 5vw, 54px);
+  padding: 30px clamp(26px, 5vw, 72px) 38px;
   overflow-y: auto;
-  align-content: center;
-  gap: 24px;
-}
-
-.flash-mode-heading {
-  display: grid;
-  gap: 8px;
-}
-
-.flash-mode-form,
-.flash-tutorial-step {
-  display: grid;
-  gap: 16px;
-}
-
-.flash-onboarding {
   align-content: start;
+  gap: 28px;
 }
-
+.flash-mode-heading { display: grid; gap: 7px; text-align: center; }
+.flash-tutorial-step { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
 .flash-progress {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.flash-progress span {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text-muted);
-  text-align: center;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
+  font: 600 14px/1.5 'Noto Serif SC', SimSun, serif;
+  gap: 14px;
+  span { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  span::before { content: ''; width: 6px; height: 6px; border: 1px solid currentColor; transform: rotate(45deg); }
+  span:not(:last-child)::after { content: ''; width: clamp(30px, 8vw, 90px); height: 1px; background: linear-gradient(90deg,currentColor, var(--border-strong)); }
+  .active, .complete { color: var(--primary); }
+  .active::before, .complete::before { background: currentColor; }
+  .active::before { outline: 1px solid currentColor; outline-offset: 3px; }
 }
-
-.flash-progress span.active {
-  color: var(--ci-on-primary);
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.flash-progress span.complete {
-  color: var(--success);
-  border-color: color-mix(in srgb, var(--success) 40%, var(--border));
-}
-
 .flash-source-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  align-items: stretch;
+  border-block: 1px solid var(--border);
+  background: var(--ci-header);
+  button {
+    position: relative;
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    min-height: 62px;
+    padding: 10px;
+    background: none;
+    color: var(--text-secondary);
+    border: 0;
+    cursor: pointer;
+    gap: 10px;
+    font-size: 16px;
+    &:hover, &.active { color: var(--primary); }
+    &.active { background: radial-gradient(ellipse at center bottom, var(--primary-soft), transparent 80%); }
+    &.active::before, &.active::after { content: ''; position: absolute; }
+    &.active::before { inset: auto 12% 5px; height: 1px; background: linear-gradient(90deg,transparent,currentColor 44%,transparent 45% 55%,currentColor 56%,transparent); }
+    &.active::after { bottom: 3px; width: 5px; height: 5px; background: currentColor; transform: rotate(45deg); }
+    &:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+  }
+  svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 }
 
-.flash-source-grid button,
 .flash-character-results button {
   display: grid;
   min-width: 0;
@@ -3169,22 +3084,18 @@ button {
   cursor: pointer;
 }
 
-.flash-source-grid button:hover,
-.flash-source-grid button.active,
 .flash-character-results button:hover {
   color: var(--text);
   background: var(--primary-soft);
   border-color: var(--primary-strong);
 }
 
-.flash-source-grid button strong,
 .flash-character-results button strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.flash-source-grid button small,
 .flash-character-results button small {
   color: var(--text-muted);
   font-size: 10px;
@@ -3254,6 +3165,31 @@ button {
   box-shadow: 0 0 0 3px rgb(var(--ci-primary-rgb) / 10%);
 }
 
+.flash-source-panel p, .flash-mode-url-field small, .flash-step-actions > span {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+}
+.flash-direct-link-tip summary { cursor: pointer; font-size: 14px; }
+.upload-shortcut {
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 0;
+  justify-self: start;
+  text-align: left;
+  cursor: pointer;
+}
+.flash-picture-fields { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.flash-picture-step { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; }
+.flash-picture-step > :is(.flash-mode-heading, .flash-step-actions) { grid-column: 1 / -1; }
+.flash-picture-step .flash-image-preview { margin: 0; padding: 10px; font-size: 13px; }
+.flash-picture-step .flash-image-preview img { height: 282px; }
+.flash-picture-fields textarea { min-width: 0; }
+.flash-picture-fields details { overflow-wrap: anywhere; }
 .flash-direct-link-tip {
   display: grid;
   gap: 6px;
@@ -3273,7 +3209,7 @@ button {
 
 .flash-image-preview {
   display: grid;
-  min-height: 260px;
+  min-height: 124px;
   overflow: hidden;
   place-items: center;
   color: var(--text-muted);
@@ -3290,7 +3226,7 @@ button {
 .flash-image-preview img {
   display: block;
   width: 100%;
-  height: min(48vh, 420px);
+  height: clamp(162px, 30vh, 320px);
   object-fit: contain;
 }
 
@@ -3344,22 +3280,6 @@ button {
   line-height: 1.5;
 }
 
-.flash-auto-checklist {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.flash-auto-checklist span {
-  padding: 10px;
-  color: var(--success);
-  text-align: center;
-  background: color-mix(in srgb, var(--success) 8%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--success) 28%, var(--border));
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 750;
-}
 
 .flash-save-feedback {
   padding: 12px 14px;
@@ -4062,7 +3982,7 @@ textarea:focus {
   top: calc(100% + 7px);
   right: 0;
   left: 0;
-  max-height: min(42vh, 360px);
+  max-height: min(27vh, 260px);
   padding: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -4853,64 +4773,6 @@ pre {
     overflow: hidden;
   }
 
-  .mode-selection {
-    width: 100%;
-    margin: 0;
-    padding: 24px 18px calc(28px + var(--ci-mobile-safe-bottom));
-    align-content: start;
-    gap: 22px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .mode-choice-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .mode-choice-card {
-    min-height: 168px;
-    padding: 0;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .mode-choice-stub {
-    padding: 14px 8px;
-    gap: 9px;
-  }
-
-  .mode-choice-ticket-label {
-    font-size: 8px;
-  }
-
-  .mode-choice-icon {
-    width: 42px;
-    height: 42px;
-    font-size: 20px;
-  }
-
-  .mode-choice-copy {
-    padding: 18px 17px 6px;
-    gap: 6px;
-  }
-
-  .mode-choice-copy > strong {
-    font-size: 20px;
-  }
-
-  .mode-choice-copy > small {
-    min-height: 0;
-    font-size: 12.5px;
-    line-height: 1.55;
-  }
-
-  .mode-choice-fields {
-    font-size: 10px;
-  }
-
-  .mode-choice-action {
-    padding: 8px 17px 18px;
-  }
 
   .flash-mode-editor {
     min-height: 0;
@@ -4929,9 +4791,7 @@ pre {
     -webkit-overflow-scrolling: touch;
   }
 
-  .flash-source-grid,
   .flash-character-results,
-  .flash-auto-checklist,
   .pro-source-shortcuts {
     grid-template-columns: 1fr;
   }
@@ -4941,11 +4801,11 @@ pre {
   }
 
   .flash-image-preview {
-    min-height: 220px;
+    min-height: 100px;
   }
 
   .flash-image-preview img {
-    height: min(42vh, 360px);
+    height: min(27vh, 260px);
   }
 
   .flash-step-actions {
@@ -5251,6 +5111,42 @@ pre {
     border-radius: 0;
   }
 
+  .manager-dialog.onboarding {
+    height: 100%;
+    .dialog-body { flex: 1 1 auto; }
+    .dialog-header { padding: calc(10px + var(--ci-mobile-safe-top)) 14px 10px; }
+    .dialog-header h1 { font-size: 18px; }
+    .phase-badge { display: none; }
+  }
+  .mode-selection {
+    padding: 18px 16px calc(20px + var(--ci-mobile-safe-bottom));
+    gap: 16px;
+    align-content: safe center;
+    .name-frame { width: 142px; }
+    .mode-selection-hero p { font-size: 13px; }
+  }
+  .mode-choice-grid { grid-template-columns: 1fr; gap: 14px; }
+  .mode-choice-card {
+    display: grid;
+    grid-template-columns: 32% minmax(0,1fr);
+    gap: 5px 10px;
+    min-height: 154px;
+    padding: 18px 19px 18px 8px;
+    text-align: left;
+    .mode-art { grid-row: 1 / 4; width: 100%; height: 100%; }
+    strong { font-size: 21px; }
+    small { font-size: 13px; }
+  }
+  .mode-choice-action { justify-content: flex-start; gap: 10px; padding-top: 0; font-size: 14px; }
+  .mode-choice-action::before, .mode-choice-action::after { display: none; }
+  .flash-picture-step { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .flash-picture-step .flash-image-preview img { height: 182px; }
+  .flash-step-actions > span { align-self: center; font-size: 12px; white-space: normal; }
+  .flash-source-grid button { padding-inline: 3px; font-size: 13px; flex-direction: column; gap: 4px; min-height: 76px; }
+  .flash-source-grid svg { width: 18px; height: 18px; }
+  .flash-progress { font-size: 13px; gap: 9px; font-family: inherit; }
+  .flash-progress span { gap: 7px; }
+  .flash-progress span:not(:last-child)::after { width: clamp(8px, 6vw, 25px); }
   .dialog-header {
     position: sticky;
     z-index: 3;
@@ -5304,63 +5200,6 @@ pre {
     padding: 0 10px;
   }
 
-  .mode-selection {
-    width: 100%;
-    margin: 0;
-    padding: 24px 18px calc(28px + var(--ci-mobile-safe-bottom));
-    align-content: start;
-    gap: 22px;
-  }
-
-  .mode-choice-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .mode-choice-card {
-    min-height: 168px;
-    padding: 0;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .mode-choice-stub {
-    padding: 14px 8px;
-    gap: 9px;
-  }
-
-  .mode-choice-ticket-label {
-    font-size: 8px;
-  }
-
-  .mode-choice-icon {
-    width: 42px;
-    height: 42px;
-    font-size: 20px;
-  }
-
-  .mode-choice-copy {
-    padding: 18px 17px 6px;
-    gap: 6px;
-  }
-
-  .mode-choice-copy > strong {
-    font-size: 20px;
-  }
-
-  .mode-choice-copy > small {
-    min-height: 0;
-    font-size: 12.5px;
-    line-height: 1.55;
-  }
-
-  .mode-choice-fields {
-    font-size: 10px;
-  }
-
-  .mode-choice-action {
-    padding: 8px 17px 18px;
-  }
 
   .flash-mode-gallery {
     width: 100%;
@@ -5369,9 +5208,7 @@ pre {
     align-content: start;
   }
 
-  .flash-source-grid,
   .flash-character-results,
-  .flash-auto-checklist,
   .pro-source-shortcuts {
     grid-template-columns: 1fr;
   }
@@ -5381,11 +5218,11 @@ pre {
   }
 
   .flash-image-preview {
-    min-height: 220px;
+    min-height: 100px;
   }
 
   .flash-image-preview img {
-    height: min(42vh, 360px);
+    height: min(27vh, 260px);
   }
 
   .flash-step-actions {

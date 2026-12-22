@@ -505,6 +505,7 @@ async function reportMissingMedia() {
 }
 
 defineExpose({
+  openUpload: () => { sourceMode.value = 'upload'; },
   reportMissingMedia,
   galleryBlock,
   hasUnsavedUploads: computed(() => uploadPanel.value?.hasUnsavedChanges || uploadPanel.value?.hasPendingMedia),
