@@ -36,9 +36,9 @@ Phase 0–5 已完成。默认 renderer 已从「单文件壳 + 大半 CSS」拆
 4. **`<script setup>` 里的 Ref 不能当 prop 传下去再用 `:ref` 接收。** binding 属于 `setup-maybe-ref`，编译产物是 `_unref(x)`，子组件拿到 `.value`。`setRef` 的实现本身是对的（`rawRef.f` 为 false 时直接 `ref.value = value`），错在 prop 传过去之前就被解包了——只读 runtime 源码、不看编译产物会得出相反结论。要跨组件传 DOM 引用就用 callback template-ref。
 
 
-### DX 代码当前不在 `dev` 上
+### DX 迁移背景
 
-DX 实现在 `origin/feat/dx-character-v2-dev-sync` 与 `origin/DX-character-V2-remake`，**尚未合入本分支**（Phase 6 才接入）。`IllustratedV2Sheet.vue` 是 690 行 wrapper：template + script 只有 27 行，其余 654 行是 CSS，其中 81 个 selector 直接打在默认 renderer 私有 class 上。
+DX 已随 [PR #38](https://github.com/uikawinwing/CharInfo-Manager/pull/38) 合入 `dev`。当前运行入口见 [RuntimeIllustratedSheet.vue](../../src/char_info_viewer/components/illustrated/RuntimeIllustratedSheet.vue)，专属主题见 [IllustratedV2Sheet.vue](../../src/char_info_viewer/components/illustrated/dx/IllustratedV2Sheet.vue)。下文的 81 个选择器是迁移前的统计。
 
 这就是本平台存在的理由：**外部设计一旦依赖默认 renderer 的私有 DOM，默认 DOM 一动，外部一起坏。**
 
