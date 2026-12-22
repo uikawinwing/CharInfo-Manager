@@ -247,8 +247,7 @@ function submit() {
 
 <style scoped>
 .char-info-portrait-controls {
-  --portrait-accent: var(--tier-color, #bca774);
-  --portrait-accent-rgb: var(--tier-color-rgb, 188, 167, 116);
+  --portrait-accent: var(--ci-primary);
   display: grid;
   box-sizing: border-box;
   width: 100%;
@@ -256,10 +255,10 @@ function submit() {
   margin: 0.65rem auto 0;
   gap: 0.75rem;
   padding: 0.65rem;
-  border: 1px solid rgba(var(--portrait-accent-rgb), 0.3);
+  border: 1px solid rgb(var(--ci-primary-rgb) / 0.3);
   border-radius: 12px;
-  background: #14161e;
-  color: #f1f2f5;
+  background: var(--ci-surface);
+  color: var(--ci-text);
   font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   font-size: 0.85rem;
 }
@@ -279,7 +278,7 @@ function submit() {
   gap: 0.45rem;
   min-height: 2.5rem;
   padding: 0.4rem 0.85rem;
-  border: 1px solid rgba(var(--portrait-accent-rgb), 0.3);
+  border: 1px solid rgb(var(--ci-primary-rgb) / 0.3);
   border-radius: 7px;
   background: transparent;
   color: inherit;
@@ -287,16 +286,16 @@ function submit() {
   cursor: pointer;
 }
 .char-info-portrait-controls button.char-info-portrait-generate {
-  background: rgba(var(--portrait-accent-rgb), 0.14);
-  border-color: rgba(var(--portrait-accent-rgb), 0.65);
+  background: rgb(var(--ci-primary-rgb) / 0.14);
+  border-color: rgb(var(--ci-primary-rgb) / 0.65);
   color: var(--portrait-accent);
 }
 .char-info-portrait-controls button:hover:not(:disabled) {
-  background: rgba(var(--portrait-accent-rgb), 0.23);
+  background: rgb(var(--ci-primary-rgb) / 0.23);
   border-color: var(--portrait-accent);
 }
 .char-info-portrait-controls button:active:not(:disabled) {
-  background: rgba(var(--portrait-accent-rgb), 0.32);
+  background: rgb(var(--ci-primary-rgb) / 0.32);
 }
 .char-info-portrait-controls :is(button, textarea, select):focus-visible {
   outline: 2px solid var(--portrait-accent);
@@ -315,7 +314,7 @@ function submit() {
   width: 100%;
   min-width: 0;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(var(--portrait-accent-rgb), 0.2);
+  border-top: 1px solid rgb(var(--ci-primary-rgb) / 0.2);
 }
 .char-info-portrait-form label {
   display: grid;
@@ -327,9 +326,9 @@ function submit() {
   width: 100%;
   min-width: 0;
   padding: 0.65rem;
-  border: 1px solid rgba(var(--portrait-accent-rgb), 0.3);
+  border: 1px solid rgb(var(--ci-primary-rgb) / 0.3);
   border-radius: 7px;
-  background: #0e1017;
+  background: var(--ci-input);
   color: inherit;
   font: inherit;
   line-height: 1.6;

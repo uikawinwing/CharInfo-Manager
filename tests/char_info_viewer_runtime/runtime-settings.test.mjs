@@ -29,6 +29,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
     unlimitedCardsPerMessage: true,
     effectsEnabled: true,
     forceMobileLayout: false,
+    activityDisplay: 'inline',
+    normalCardStyle: 'legacy',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -56,6 +58,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: true,
       forceMobileLayout: false,
+      activityDisplay: 'inline',
+      normalCardStyle: 'legacy',
       themeMode: 'dark',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -85,6 +89,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: false,
       forceMobileLayout: false,
+      activityDisplay: 'inline',
+      normalCardStyle: 'legacy',
       themeMode: 'light',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -102,6 +108,13 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       autoUpdateEnabled: true,
     },
   );
+});
+
+test('普通角色卡样式兼容旧设置，保留选择并回退未知样式', () => {
+  assert.equal(readRuntimeSettings({}).normalCardStyle, 'legacy');
+  const saved = mergeRuntimeSettings({}, { normalCardStyle: 'folio-02' });
+  assert.equal(readRuntimeSettings(saved).normalCardStyle, 'folio-02');
+  assert.equal(normalizeRuntimeSettings({ normalCardStyle: 'unknown' }).normalCardStyle, 'legacy');
 });
 
 test('切换界面主题会同步当前运行时 reactive state，避免浅色立即被旧深色状态覆盖', async () => {
@@ -176,6 +189,8 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
     unlimitedCardsPerMessage: true,
     effectsEnabled: false,
     forceMobileLayout: false,
+    activityDisplay: 'inline',
+    normalCardStyle: 'legacy',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -210,6 +225,8 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
           unlimitedCardsPerMessage: true,
           effectsEnabled: true,
           forceMobileLayout: false,
+          activityDisplay: 'inline',
+          normalCardStyle: 'legacy',
           themeMode: 'dark',
           fontSizeAdjustment: 0,
           debugEnabled: false,
@@ -252,6 +269,29 @@ test('折叠设置会规范化、保存并限制借过一下的等级差', () =>
   const merged = mergeRuntimeSettings({}, settings);
   assert.equal(readRuntimeSettings(merged).alwaysExpandRules, '种族: 精灵');
   assert.equal(readRuntimeSettings(merged).autoCollapseRules, '身份: 魔物');
+});
+
+test('旧版立绘选择不再生效，仍能读取普通角色卡样式', () => {
+  const saved = mergeRuntimeSettings({}, { normalCardStyle: 'folio-02' });
+  const settings = normalizeRuntimeSettings({ ...readRuntimeSettings(saved), illustratedCardStyle: 'default' });
+  assert.equal(settings.normalCardStyle, 'folio-02');
+  assert.equal('illustratedCardStyle' in settings, false);
+  assert.equal(normalizeRuntimeSettings({ normalCardStyle: 'folio-01' }).normalCardStyle, 'legacy');
+});
+
+test('角色动态默认内嵌，浮窗选择可跨加载保存，未知值回退内嵌', () => {
+  assert.equal(readRuntimeSettings({}).activityDisplay, 'inline');
+  const saved = mergeRuntimeSettings({}, { activityDisplay: 'popup' });
+  assert.equal(readRuntimeSettings(saved).activityDisplay, 'popup');
+  assert.equal(normalizeRuntimeSettings({ activityDisplay: 'unknown' }).activityDisplay, 'inline');
+});
+
+
+test('界面四套主题独立保存，旧版深色保持深蓝', () => {
+  for (const themeMode of ['light', 'parchment', 'gray', 'dark']) {
+    assert.equal(readRuntimeSettings(mergeRuntimeSettings({}, { themeMode })).themeMode, themeMode);
+  }
+  assert.equal(normalizeRuntimeSettings({ themeMode: 'invalid' }).themeMode, 'dark');
 });
 
 test('自定义连接地址可保存，运行中的密钥不会进入可导出的脚本设置', () => {

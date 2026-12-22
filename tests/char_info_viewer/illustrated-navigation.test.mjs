@@ -2,12 +2,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const navPath = new URL('../../src/char_info_viewer/components/illustrated/IllustratedTabNav.vue', import.meta.url);
+const navPath = new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedTabNav.vue', import.meta.url);
 const sheetPath = new URL(
-  '../../src/char_info_viewer/components/illustrated/IllustratedCharacterSheet.vue',
+  '../../src/char_info_viewer/components/illustrated/default/IllustratedDefaultSheet.vue',
   import.meta.url,
 );
-const [navSource, sheetSource] = await Promise.all([readFile(navPath, 'utf8'), readFile(sheetPath, 'utf8')]);
+const controllerPath = new URL(
+  '../../src/char_info_viewer/components/illustrated/core/useIllustratedSheetController.ts',
+  import.meta.url,
+);
+const [navSource, sheetSource, controllerSource] = await Promise.all([
+  readFile(navPath, 'utf8'),
+  readFile(sheetPath, 'utf8'),
+  readFile(controllerPath, 'utf8'),
+]);
 
 test('mobile illustrated character navigation keeps the main page outside the scrolling detail tabs', () => {
   assert.match(navSource, /const homeTab = computed\(\(\) => props\.tabs\.find\(tab => tab\.key === 'overview'\)/);
@@ -35,32 +43,16 @@ test('mobile illustrated character navigation exposes active state and reliable 
   );
 });
 
-test('立绘角色卡 navigation keeps the current six tabs without DX-only story tabs', () => {
-  assert.match(
-    sheetSource,
-    /const tabs = computed<IllustratedTab\[\]>\(\(\) => \[[\s\S]*?\{ key: 'overview', label: '首页' \},[\s\S]*?\{ key: 'characterPanel', label: '面板' \},[\s\S]*?\{ key: 'profile', label: '档案' \},[\s\S]*?\{ key: 'skills', label: '技能' \},[\s\S]*?\{ key: 'holdings', label: '持有' \},[\s\S]*?\{ key: 'divinity', label: '登神' \},[\s\S]*?\]\);/,
-  );
+test('立绘角色卡沿用普通卡有内容的分页，故事只在档案中显示', () => {
+  assert.match(controllerSource, /readVm\(\)\.visibleTabs\.map/u);
+  assert.doesNotMatch(controllerSource, /key: 'backstory'/u);
+  assert.match(sheetSource, /^\s+tabs,$/m);
   assert.doesNotMatch(sheetSource, /mergedTabs|characterStory|illustratedTabOrder|availableKeys|available:/);
   assert.doesNotMatch(navSource, /:disabled="!tab\.available"|暂无\$\{tab\.label\}资料/);
 });
 
-test('desktop illustrated character navigation uses content-sized buttons in one centered row', () => {
-  assert.match(
-    navSource,
-    /\.illustrated-tabs\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%;[^}]*justify-content:\s*center;[^}]*margin:\s*0 auto;/,
-  );
-  assert.match(
-    navSource,
-    /\.illustrated-tab-scroll\s*\{[^}]*display:\s*flex;[^}]*flex:\s*0 1 auto;[^}]*flex-wrap:\s*nowrap;[^}]*gap:\s*4px;[^}]*overflow-x:\s*auto;/,
-  );
-  const detailButtonRule = navSource.match(/\.illustrated-tab-scroll \.illustrated-tab-button\s*\{[^}]*\}/)?.[0];
-  assert.ok(detailButtonRule);
-  assert.match(detailButtonRule, /flex:\s*0 0 auto;/);
-  assert.match(detailButtonRule, /width:\s*auto;/);
-  assert.match(detailButtonRule, /min-width:\s*56px;/);
-  assert.match(detailButtonRule, /justify-content:\s*center;/);
-  assert.match(
-    navSource,
-    /\.illustrated-tab-button\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*text-align:\s*center;/,
-  );
+test('illustrated navigation keeps one shared responsive navigation template', () => {
+  assert.equal((navSource.match(/<nav[\s\S]*?class="illustrated-tabs"/g) ?? []).length, 1);
+  assert.match(navSource, /@container char-info-viewer \(min-width: 901px\)/);
+  assert.match(navSource, /@mixin illustrated-mobile-side-rail/);
 });

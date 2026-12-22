@@ -581,3 +581,42 @@ test('已有 v3 自定义 aliases 文本数组转为内置别名，非数组和�
   assert.throws(() => upsertManagedEjsBlock(old.replace('"小雪"', '123'), profile), /无法安全/);
   assert.throws(() => upsertManagedEjsBlock(old.replace('"characterName":', '"aliases": ["别名"], "characterName":'), profile), /无法安全/);
 });
+
+test('pre040 文字色、纹章和挂旗与 v3 别名、自定义变量共同往返，清除样式不影响其他字段', () => {
+  const customVariables = { role_color: '#123456', options: { visible: false, values: [0, null] } };
+  const data = { ...profile, aliases: ['小雪'], emblem: 'lantern', flagStyle: 'lily', inkColor: '#102030', customVariables };
+  const code = buildManagedEjsBlock(data);
+  const { profile: read } = extractManagedEjsBlock(code);
+  assert.deepEqual(read, data);
+  let stored = { thirdParty: true };
+  const run = block => {
+    new Function('getLocalVar', 'setLocalVar', block.slice(block.indexOf('<%_') + 3, block.indexOf('_%>')))(
+      () => stored, (path, value) => { if (path.startsWith('char_info.profiles')) stored = value; },
+    );
+  };
+  run(code);
+  assert.equal(stored.schema_version, 3);
+  assert.deepEqual(stored.custom_variable_keys, Object.keys(customVariables));
+  assert.deepEqual(stored.aliases, ['小雪']);
+  assert.equal(stored.emblem, 'lantern');
+  assert.equal(stored.flagStyle, 'lily');
+  assert.equal(stored.custom_inkcolor, '#102030');
+  run(upsertManagedEjsBlock(code, { ...profile, aliases: read.aliases, customVariables }));
+  for (const key of ['emblem', 'flagStyle', 'custom_inkcolor']) assert.equal(Object.hasOwn(stored, key), false);
+  assert.deepEqual(stored.aliases, ['小雪']);
+  assert.equal(stored.thirdParty, true);
+  assert.deepEqual(stored.options, customVariables.options);
+});
+
+test('旧 v3 样式变量移入内置字段，无法转换或与已有设置冲突则拒绝覆盖', () => {
+  const old = buildManagedEjsBlock({ ...profile, customVariables: { oldFlag: 'blade', oldEmblem: 'off', oldInk: '#aabbcc', x: 0 } })
+    .replace('"oldFlag"', '"flagStyle"').replace('"oldEmblem"', '"emblem"').replace('"oldInk"', '"custom_inkcolor"');
+  const read = extractManagedEjsBlock(old).profile;
+  assert.equal(read.flagStyle, 'blade');
+  assert.equal(read.emblem, 'off');
+  assert.equal(read.inkColor, '#AABBCC');
+  assert.deepEqual(read.customVariables, { x: 0 });
+  assert.deepEqual(extractManagedEjsBlock(upsertManagedEjsBlock(old, read)).profile, read);
+  assert.throws(() => upsertManagedEjsBlock(old.replace('"blade"', '"unknown"'), profile), /无法安全/);
+  assert.throws(() => upsertManagedEjsBlock(old.replace('"characterName":', '"emblem":"tree","characterName":'), profile), /无法安全/);
+});

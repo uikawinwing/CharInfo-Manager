@@ -1,4 +1,7 @@
 import { dump } from 'js-yaml';
+import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
+import { buildCurrentCharacterViewerData } from '../char_info_viewer_runtime/currentCharacterLibrary.ts';
+import type { EncounteredCharacterRecord } from '../char_info_shared/characterEntryLibrary.ts';
 
 import {
   CHAR_INFO_PROFILE_SCHEMA_VERSION,
@@ -12,7 +15,18 @@ export type ProfileEditorViewerVisualOverride = {
   config: Record<string, unknown>;
 };
 
-export type ProfileEditorViewerPreviewSource = 'sample' | 'pasted';
+export type ProfileEditorViewerPreviewSource = 'chat' | 'sample' | 'pasted';
+
+export function chatPreviewData(
+  name: string, characters: EncounteredCharacterRecord[], selectedName = '', aliases: string[] = [],
+): CharacterData | undefined {
+  // Use the selected relationship for an alias, but keep the canonical name for the unsaved visual override.
+  const selected = matchCharacterProfile(selectedName, { [name]: { aliases } });
+  const match = matchCharacterProfile(selected.kind === 'matched' ? selectedName : name, Object.fromEntries(characters.map(c => [c.name, c])));
+  if (match.kind !== 'matched') return;
+  const character = characters.find(c => c.name === match.key)!;
+  return buildCurrentCharacterViewerData({ name: name.trim(), data: character.data });
+}
 
 export const PROFILE_EDITOR_VIEWER_REMOTE_GALLERY_SCOPE = 'profile-editor-viewer';
 
@@ -154,6 +168,9 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
       ...(normalized.aliases?.length ? { aliases: normalized.aliases } : {}),
       __char_info_remote_gallery_scope: PROFILE_EDITOR_VIEWER_REMOTE_GALLERY_SCOPE,
       ...(normalized.raceColor ? { custom_racecolor: normalized.raceColor } : {}),
+      ...(normalized.flagStyle ? { flagStyle: normalized.flagStyle } : {}),
+      ...(normalized.emblem ? { emblem: normalized.emblem } : {}),
+      ...(normalized.inkColor ? { custom_inkcolor: normalized.inkColor } : {}),
       ...(normalized.tierColor ? { custom_tiercolor: normalized.tierColor } : {}),
       ...(normalized.entranceQuote ? { 登场台词: normalized.entranceQuote } : {}),
       ...(normalized.remoteGalleryUrl ? { gallery_pack_url: normalized.remoteGalleryUrl } : {}),

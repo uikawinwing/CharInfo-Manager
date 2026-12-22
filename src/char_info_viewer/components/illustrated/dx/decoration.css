@@ -1,0 +1,118 @@
+.illustrated-v2-surface {
+  position: relative;
+  width: 100%;
+}
+
+.illustrated-v2-surface.dx-paused *,
+.illustrated-v2-surface.dx-paused *::before,
+.illustrated-v2-surface.dx-paused *::after {
+  animation-play-state: paused !important;
+}
+
+.illustrated-v2-surface.dx-static *,
+.illustrated-v2-surface.dx-static *::before,
+.illustrated-v2-surface.dx-static *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.illustrated-v2-surface .dx-decoration {
+  --dx-nav-inline-size: calc(100% * 101 / 1200 + 1px);
+  --dx-nav-block-size: 0px;
+  position: absolute;
+  inset: 0;
+  width: min(100%, 1200px);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.illustrated-v2-surface .dx-decoration .dx-corner {
+  position: absolute;
+  z-index: 12;
+  width: 42px;
+  height: 42px;
+}
+
+.illustrated-v2-surface .dx-decoration .dx-corner.tl {
+  top: 12px;
+  left: 12px;
+}
+.illustrated-v2-surface .dx-decoration .dx-corner.tr {
+  top: 12px;
+  right: calc(var(--dx-nav-inline-size) + 12px);
+  transform: scaleX(-1);
+}
+.illustrated-v2-surface .dx-decoration .dx-corner.bl {
+  bottom: calc(var(--dx-nav-block-size) + 12px);
+  left: 12px;
+  transform: scaleY(-1);
+}
+.illustrated-v2-surface .dx-decoration .dx-corner.br {
+  right: calc(var(--dx-nav-inline-size) + 12px);
+  bottom: calc(var(--dx-nav-block-size) + 12px);
+  transform: scale(-1, -1);
+}
+
+.illustrated-v2-surface .dx-decoration .dx-crest {
+  position: absolute;
+  right: calc(var(--dx-nav-inline-size) + 24px);
+  bottom: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  opacity: 0.75;
+}
+
+.illustrated-v2-surface .dx-decoration .dx-crest i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+}
+
+.illustrated-v2-surface:has([data-illustrated-tab='divinity']) .dx-data-decoration {
+  left: 0;
+}
+
+.illustrated-v2-surface:has([data-illustrated-tab='divinity']) .dx-decoration .dx-portrait-fx,
+.illustrated-v2-surface:has([data-illustrated-tab]:not([data-illustrated-tab='overview'])) .dx-decoration .dx-crest {
+  display: none;
+}
+
+.illustrated-v2-surface:has([data-illustrated-force-mobile]) .dx-decoration {
+  width: min(100%, 640px);
+  --dx-nav-inline-size: 0px;
+  --dx-nav-block-size: 60px;
+}
+.illustrated-v2-surface:has([data-illustrated-force-mobile]) .dx-decoration .dx-desktop-decoration,
+.illustrated-v2-surface:has([data-illustrated-force-mobile]) .dx-decoration .dx-crest {
+  display: none;
+}
+
+@container char-info-viewer (max-width: 900px) {
+  .illustrated-v2-surface .dx-decoration {
+    width: min(100%, 414px);
+    --dx-nav-inline-size: 0px;
+    --dx-nav-block-size: 60px;
+  }
+  .illustrated-v2-surface .dx-decoration .dx-desktop-decoration,
+  .illustrated-v2-surface .dx-decoration .dx-crest {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .illustrated-v2-surface .dx-decoration *,
+  .illustrated-v2-surface .dx-decoration *::before,
+  .illustrated-v2-surface .dx-decoration *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

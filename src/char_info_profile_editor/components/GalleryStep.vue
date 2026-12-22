@@ -30,9 +30,7 @@
       <p v-if="sourceMode === 'links' && remoteGalleryUrl.trim()" class="source-choice-notice">
         此角色已经绑定远程图库。若只想使用第三方直链，请在 ImgBed 入口移除远程图库 URL。
       </p>
-      <p v-if="sourceMode === 'links' && uploadPanel?.hasPendingMedia" class="source-choice-notice">
-        ImgBed 还有未上传的图片。请切回「直接上传 ImgBed」完成上传，或移除待上传文件后再保存档案。
-      </p>
+      <p v-if="galleryBlock" ref="galleryWarning" class="url-error" tabindex="-1" role="alert">{{ galleryBlock }}</p>
     </section>
 
     <section v-if="!props.flashMode && sourceMode === 'links'" class="role-panel">
@@ -56,11 +54,12 @@
 
         <label class="field">
           <span class="field-label">状态栏头像</span>
-          <select :value="avatarSelection" @change="onAvatarSelectionChange">
+          <select :value="linkedToGallery(avatarUrl) ? 'remote' : avatarSelection" @change="onAvatarSelectionChange">
             <option value="">不设置</option>
             <option v-for="image in staticImages" :key="image.id" :value="`gallery:${image.id}`">
               第 {{ indexForImage(image) + 1 }} 张 · {{ image.title || `图片 ${indexForImage(image) + 1}` }}
             </option>
+            <option v-if="linkedToGallery(avatarUrl)" value="remote">沿用 ImgBed 头像</option>
             <option value="custom">使用独立 URL</option>
           </select>
           <small>只列出静态图片；视频不会写入状态栏头像。</small>
@@ -78,7 +77,7 @@
         </label>
       </div>
 
-      <label v-if="avatarSelection === 'custom'" class="field custom-avatar-field">
+      <label v-if="avatarSelection === 'custom' && !linkedToGallery(avatarUrl)" class="field custom-avatar-field">
         <span class="field-label">独立头像 URL</span>
         <input
           :value="avatarUrl"
@@ -99,7 +98,8 @@
       <div class="imgbed-topline">
         <div class="imgbed-topline-copy">
           <strong>ImgBed 图库</strong>
-          <small v-if="imgbedPreview">已同步 · {{ imgbedPreview.gallery.length }} 张图片或视频</small>
+          <small v-if="uploadPanel?.hasUnsavedChanges">更改尚未同步</small>
+          <small v-else-if="imgbedPreview && !galleryBlock">已同步 · {{ imgbedPreview.gallery.length }} 张图片或视频</small>
           <small v-else-if="imgbedAlbumId">已绑定图库</small>
           <small v-else>连接后即可上传图片</small>
         </div>
@@ -130,8 +130,8 @@
         :gallery-preview="imgbedPreview"
         @update:remote-gallery-url="updateRemoteUrl"
       />
-      <p v-if="imgbedStatus" class="gallery-storage-message" role="status">{{ imgbedStatus }}</p>
-      <section v-if="imgbedPreview && imgbedAlbumId" class="role-panel imgbed-compact-roles">
+      <p v-if="imgbedStatus && !uploadPanel?.hasUnsavedChanges" class="gallery-storage-message" role="status">{{ imgbedStatus }}</p>
+      <section v-if="imgbedPreview && imgbedAlbumId && !galleryBlock" class="role-panel imgbed-compact-roles">
         <div class="panel-heading"><h3>图片用途</h3></div>
         <div class="role-grid">
           <label class="field">
@@ -169,14 +169,14 @@
       <details class="imgbed-extra-settings">
         <summary>更换图库 / 手动设置</summary>
         <div class="imgbed-actions">
-          <button type="button" class="toolbar-button" :disabled="imgbedBusy" @click="selectImgbed()">
+          <button type="button" class="toolbar-button" :disabled="imgbedBusy || uploadPanel?.hasUnsavedChanges" @click="selectImgbed()">
             {{ imgbedAlbumId ? '更换图库' : '选择已有图库' }}
           </button>
           <button
             v-if="imgbedAlbumId"
             type="button"
             class="toolbar-button"
-            :disabled="imgbedBusy"
+            :disabled="imgbedBusy || uploadPanel?.hasUnsavedChanges"
             @click="disconnectImgbed"
           >
             解除图库绑定
@@ -188,6 +188,10 @@
         <label class="field">
           <span class="field-label">图库 URL</span>
           <input
+            ref="remoteInput"
+            :disabled="uploadPanel?.hasUnsavedChanges"
+            :aria-invalid="showMediaError && sourceMode === 'upload'"
+            :aria-describedby="showMediaError && sourceMode === 'upload' ? 'remote-url-error' : undefined"
             :value="remoteGalleryUrl"
             type="url"
             inputmode="url"
@@ -197,6 +201,9 @@
             @input="onRemoteGalleryInput"
           />
         </label>
+        <p v-if="showMediaError && sourceMode === 'upload'" id="remote-url-error" class="url-error" role="alert">
+          请粘贴 ImgBed 公开图库链接，或先上传并保存图库。
+        </p>
       </details>
     </section>
     <div v-if="sourceMode === 'links' || props.flashMode" class="image-host-links">
@@ -324,7 +331,10 @@
                 </span>
                 <span class="source-input-row">
                   <input
+                    :ref="el => { if (index === 0 && sourceIndex === 0) urlInput = el as HTMLInputElement | null; }"
                     v-model="image.sources[sourceIndex]"
+                    :aria-invalid="showMediaError && index === 0 && sourceIndex === 0"
+                    :aria-describedby="showMediaError && index === 0 && sourceIndex === 0 ? 'gallery-url-error' : undefined"
                     type="url"
                     inputmode="url"
                     autocomplete="off"
@@ -363,6 +373,9 @@
                       ×
                     </button>
                   </span>
+                </span>
+                <span v-if="showMediaError && index === 0 && sourceIndex === 0" id="gallery-url-error" class="url-error" role="alert">
+                  请至少填写一个可直接打开的媒体地址，例如 https://example.com/portrait.webp，或切换到「直接上传 ImgBed」。
                 </span>
               </label>
               <button type="button" class="add-source-button" @click="addImageSource(image)">
@@ -449,6 +462,7 @@ const props = withDefaults(
     characterName: string;
     debugEnabled: boolean;
     flashMode?: boolean;
+    hasValidMedia?: boolean;
     imgbedBridge?: ReturnType<typeof createImgbedBridge>;
     imgbedUploadBridge?: ImgbedUploadBridge;
   }>(),
@@ -461,7 +475,39 @@ const props = withDefaults(
 
 const sourceMode = ref<'links' | 'upload'>(props.remoteGalleryUrl.trim() ? 'upload' : 'links');
 const uploadPanel = ref<InstanceType<typeof ImgbedUploadPanel> | null>(null);
+const galleryWarning = ref<HTMLElement | null>(null);
+const refreshFailed = ref(false);
+const galleryBlock = computed(() => {
+  if (uploadPanel.value?.hasUnsavedChanges) return 'ImgBed 图库更改尚未同步。请在「直接上传 ImgBed」中保存或撤销更改，再预览或继续。';
+  if (imgbedAlbumId.value && (refreshFailed.value || !imgbedPreview.value || imgbedBusy.value)) {
+    return imgbedBusy.value ? '正在核对 ImgBed 图库…' : '尚未核实 ImgBed 图库。请刷新图库，或在「更换图库 / 手动设置」中解除绑定。';
+  }
+  return '';
+});
+const urlInput = ref<HTMLInputElement | null>(null);
+const remoteInput = ref<HTMLInputElement | null>(null);
+const showMediaError = ref(false);
+watch([sourceMode, () => props.hasValidMedia], () => { showMediaError.value = false; });
+
+async function reportMissingMedia() {
+  if (galleryBlock.value) {
+    sourceMode.value = 'upload';
+    await nextTick();
+    galleryWarning.value?.focus();
+    return;
+  }
+  showMediaError.value = true;
+  await nextTick();
+  const input = sourceMode.value === 'upload' ? remoteInput.value : urlInput.value;
+  const details = input?.closest('details');
+  if (details) details.open = true;
+  input?.focus();
+}
+
 defineExpose({
+  reportMissingMedia,
+  galleryBlock,
+  hasUnsavedUploads: computed(() => uploadPanel.value?.hasUnsavedChanges || uploadPanel.value?.hasPendingMedia),
   saveUploads: () => uploadPanel.value?.save(),
   hasPendingUploadMedia: computed(() => uploadPanel.value?.hasPendingMedia ?? false),
 });
@@ -573,6 +619,7 @@ function onRemoteCoverChange(event: Event) {
   emit('update:coverUrl', option?.coverUrl || imgbedPreview.value?.libraryThumbnail || '');
 }
 function applyImgbedPreview(payload: RemoteGalleryPayload) {
+  refreshFailed.value = false;
   const previous = imgbedPreview.value;
   function refreshedChoice(
     current: string,
@@ -581,7 +628,7 @@ function applyImgbedPreview(payload: RemoteGalleryPayload) {
     variant: 'avatar' | 'library',
   ): string {
     const currentUrl = current.trim();
-    if (!currentUrl || (oldDefault && currentUrl === oldDefault)) return newDefault || currentUrl;
+    if (!currentUrl || (oldDefault && currentUrl === oldDefault)) return newDefault;
     const matches = (pack: RemoteGalleryPayload) =>
       pack.gallery.find(image => sameRemoteImage(image.thumbnail || image.sources[0] || '', currentUrl));
     const updated = matches(payload);
@@ -643,19 +690,18 @@ watch(
   { flush: 'sync' },
 );
 
-function updateRemoteUrl(value: string) {
-  const sameAlbum = value === props.remoteGalleryUrl && !!parseImgbedGalleryUrl(value);
-  emittedRemoteUrl = sameAlbum ? null : value;
+function updateRemoteUrl(value: string, verified?: RemoteGalleryPayload) {
+  emittedRemoteUrl = value === props.remoteGalleryUrl ? null : value;
   emit('update:remoteGalleryUrl', value);
-  // The uploader also emits after saving an existing album, when its URL is unchanged.
-  if (sameAlbum) {
-    void nextTick().then(() => {
-      if (!uploadPanel.value?.hasUnsavedChanges) void refreshImgbed();
-    });
+  if (verified) {
+    cancelImgbedOperation();
+    applyImgbedPreview(verified);
+    imgbedStatus.value = '';
   }
 }
 
 function onRemoteGalleryInput(event: Event) {
+  clearLinkedChoices();
   cancelImgbedOperation();
   imgbedPreview.value = null;
   imgbedStatus.value = '';
@@ -665,6 +711,7 @@ function onRemoteGalleryInput(event: Event) {
 async function loadImgbed(url: string, albumId: string, operation: number) {
   imgbedAbort = new AbortController();
   const payload = await refreshRemoteGallery(url, imgbedAbort.signal, candidate => {
+    if (!candidate.gallery.some(image => image.viewerVisible !== false)) throw new Error('图库没有可展示的立绘。');
     if (parseImgbedGalleryUrl(url) !== albumId || candidate.packId !== albumId || candidate.profileId !== albumId) {
       throw new Error('图库身份与所选相册不一致。');
     }
@@ -728,7 +775,6 @@ function confirmImgbedSelection() {
 
 function cancelImgbedSelection() {
   cancelImgbedOperation();
-  imgbedPreview.value = null;
   imgbedStatus.value = '已取消图库操作；原有图库设置保持不变。';
 }
 
@@ -753,6 +799,7 @@ async function refreshImgbed() {
     imgbedStatus.value = `已更新 · ${payload.gallery.length} 张图片或视频`;
   } catch (error) {
     if (operation === imgbedOperation) {
+      refreshFailed.value = true;
       imgbedStatus.value = `刷新失败：${error instanceof Error ? error.message : String(error)}`;
     }
   } finally {
@@ -769,7 +816,20 @@ watch(
   { immediate: true, flush: 'post' },
 );
 
+function linkedToGallery(url: string) {
+  const pack = imgbedPreview.value;
+  return !!url && !!pack && [pack.avatarThumbnail, pack.libraryThumbnail, ...pack.gallery.flatMap(image => [image.thumbnail, ...image.sources])]
+    .some(source => source && sameRemoteImage(source, url));
+}
+function clearLinkedChoices() {
+  if (linkedToGallery(props.avatarUrl)) {
+    avatarSelection.value = '';
+    emit('update:avatarUrl', '');
+  }
+  if (linkedToGallery(props.coverUrl)) emit('update:coverUrl', '');
+}
 function disconnectImgbed() {
+  clearLinkedChoices();
   cancelImgbedOperation();
   updateRemoteUrl('');
   imgbedPreview.value = null;
@@ -799,7 +859,7 @@ function syncRoleSelections() {
     const fallback = firstStaticImage(gallery.value);
     avatarSelection.value = fallback ? `gallery:${fallback.id}` : '';
     emit('update:avatarUrl', preferredStaticImageUrl(fallback));
-  } else {
+  } else if (avatarUrl || avatarSelection.value !== 'custom') {
     avatarSelection.value = avatarMatch ? `gallery:${avatarMatch.id}` : avatarUrl ? 'custom' : '';
   }
 
@@ -833,7 +893,7 @@ function onAvatarSelectionChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
   avatarSelection.value = value;
   if (value === 'custom') {
-    if (gallery.value.some(image => preferredStaticImageUrl(image) === props.avatarUrl.trim()))
+    if (linkedToGallery(props.avatarUrl) || gallery.value.some(image => preferredStaticImageUrl(image) === props.avatarUrl.trim()))
       emit('update:avatarUrl', '');
     return;
   }
@@ -1170,6 +1230,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.url-error {
+  margin: 4px 0;
+  color: var(--ci-danger);
+  font-weight: 600;
+}
+
 .gallery-step {
   display: grid;
   gap: 12px;
@@ -1496,10 +1562,10 @@ select:focus {
 .gallery-storage-errors {
   margin: 0;
   padding: 10px 12px 10px 30px;
-  border: 1px solid color-mix(in srgb, #ef8585 48%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ci-danger) 48%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, #ef8585 9%, transparent);
-  color: #f2a2a2;
+  background: color-mix(in srgb, var(--ci-danger) 9%, transparent);
+  color: var(--ci-danger);
   font-size: 11px;
   line-height: 1.55;
 }
@@ -1656,7 +1722,7 @@ select:focus {
   position: absolute;
   z-index: 2;
   padding: 3px 6px;
-  color: var(--text);
+  color: white;
   background: rgba(8, 12, 18, 0.78);
   border-radius: 999px;
   font-size: 9px;
@@ -1705,7 +1771,7 @@ select:focus {
 }
 
 .usage-pill.primary {
-  color: #071310;
+  color: var(--ci-on-primary);
   background: var(--primary);
   border-color: var(--primary);
 }
@@ -1809,7 +1875,7 @@ select:focus {
 }
 
 .primary-button {
-  color: #071310;
+  color: var(--ci-on-primary);
   background: var(--primary);
   border: 1px solid var(--primary);
 }

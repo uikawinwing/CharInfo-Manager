@@ -114,7 +114,7 @@
               </button>
             </template>
             <div class="upload-media-meta">
-              <span>{{ item.file ? '待上传' : index === 0 ? '主立绘' : '已保存' }}</span>
+              <span>{{ item.file ? '待上传' : dirty ? '已保存的图片' : index === 0 ? '主立绘' : '已保存' }}</span>
               <label v-if="item.file" class="upload-nsfw-label">
                 <input
                   type="checkbox"
@@ -151,8 +151,8 @@
             <button
               class="toolbar-button upload-icon-button upload-remove-button"
               type="button"
-              aria-label="移除"
-              title="从图库移除"
+              :aria-label="item.file ? '取消待上传' : '从图库移除'"
+              :title="item.file ? '取消上传此文件' : '保存图库后解除关联，保留原文件'"
               :disabled="busy || !!requestId"
               @click="remove(index)"
             >
@@ -161,7 +161,13 @@
           </div>
         </li>
       </ul>
+      <p v-if="dirty && !requestId" class="upload-pending-note" role="status">
+        图库草稿 · {{ entries.length }} 项。{{ entries.length ? '保存后才会同步顺序和成员，移除不会删除原文件。' : '不能保存空图库。请添加图片或撤销移除。如需停用，请先撤销再解除图库绑定。' }}
+      </p>
       <div v-if="dirty" class="upload-panel-actions">
+        <button v-if="!requestId && !mismatched" type="button" class="toolbar-button" :disabled="busy" @click="restoreSaved">
+          撤销图库更改
+        </button>
         <button
           type="button"
           class="toolbar-button upload-commit-button"
@@ -216,7 +222,7 @@
         </ol>
       </details>
     </section>
-    <p v-if="uploadStage === 'success'" class="upload-saved" role="status">✓ 图库已更新，图片选择已同步</p>
+    <p v-if="uploadStage === 'success' && !dirty" class="upload-saved" role="status">✓ 图库已更新，图片选择已同步</p>
     <p v-if="hasPendingMedia" class="upload-guidance">勾选 NSFW 后，媒体会在 ImgBed 网页上默认模糊显示。</p>
     <p v-if="hasPendingMedia" class="upload-pending-note">有待上传图片 · 离开页面会丢失</p>
     <p v-if="visibleMessage" role="status">{{ visibleMessage }}</p>
@@ -241,7 +247,7 @@ const props = defineProps<{
   characterName: string;
   galleryPreview?: RemoteGalleryPayload | null;
 }>();
-const emit = defineEmits<{ 'update:remoteGalleryUrl': [value: string] }>();
+const emit = defineEmits<{ 'update:remoteGalleryUrl': [value: string, verified: RemoteGalleryPayload] }>();
 type Entry = { id: string; title: string; kind: 'image' | 'video'; preview: string; file?: File; nsfw?: boolean };
 const entries = ref<Entry[]>([]);
 const editingTitleIds = ref(new Set<string>());
@@ -447,6 +453,21 @@ let albumId: string | null = null;
 let loadedAccountId: string | undefined;
 let loadedKey = '';
 const dirty = ref(false);
+let savedEntries: Entry[] = [];
+function setSavedEntries(items: Entry[]) {
+  savedEntries = items.slice();
+  entries.value = items;
+  dirty.value = false;
+}
+function restoreSaved() {
+  if (busy.value || requestId.value) return;
+  if (hasPendingMedia.value && !window.confirm('撤销会移除待上传文件并恢复上次保存的图库。确定撤销吗？')) return;
+  clearEntries();
+  entries.value = savedEntries.slice();
+  dirty.value = false;
+  message.value = '';
+  uploadStage.value = 'idle';
+}
 const canRebindNewAlbumAccount = computed(
   () =>
     dirty.value &&
@@ -484,7 +505,12 @@ function clearEntries() {
   entries.value = [];
 }
 function changed() {
-  dirty.value = true;
+  dirty.value = entries.value.length !== savedEntries.length ||
+    entries.value.some((entry, index) => !!entry.file || entry.id !== savedEntries[index]?.id);
+  if (!dirty.value && !requestId.value) {
+    uploadStage.value = 'idle';
+    message.value = '';
+  }
 }
 function rename(item: Entry, event: Event) {
   if (!item.file || busy.value || requestId.value) return;
@@ -513,6 +539,7 @@ async function load() {
   loaded.value = false;
   albumId = id;
   clearEntries();
+  savedEntries = [];
   if (!id) {
     loaded.value = true;
     return;
@@ -521,7 +548,7 @@ async function load() {
   try {
     const result = await props.bridge.readGallery(id, props.characterName.trim());
     if (generation !== loadGeneration) return;
-    entries.value = result.items.map(item => ({ ...item, preview: item.url }));
+    setSavedEntries(result.items.map(item => ({ ...item, preview: item.url })));
     failedImagePreviews.value = new Map();
     loaded.value = true;
   } catch (error) {
@@ -670,7 +697,7 @@ async function save() {
     if (uploadStage.value !== 'verifying') {
       setUploadStage('verifying', 'ImgBed 已返回保存结果，正在读取并核对公开图库…');
     }
-    await refreshRemoteGallery(result.remoteGalleryUrl, undefined, payload => {
+    const verified = await refreshRemoteGallery(result.remoteGalleryUrl, undefined, payload => {
       if (
         parseImgbedGalleryUrl(result.remoteGalleryUrl) !== result.albumId ||
         payload.packId !== result.albumId ||
@@ -686,12 +713,11 @@ async function save() {
     if (generation !== saveGeneration || request?.characterName !== props.characterName.trim())
       throw new Error('操作已取消或角色已改变，请恢复原角色后重试。');
     clearEntries();
-    entries.value = result.items.map(item => ({ ...item, preview: item.url }));
+    setSavedEntries(result.items.map(item => ({ ...item, preview: item.url })));
     failedImagePreviews.value = new Map();
     loadedKey = `${result.remoteGalleryUrl}\n${props.characterName.trim()}`;
-    emit('update:remoteGalleryUrl', result.remoteGalleryUrl);
+    emit('update:remoteGalleryUrl', result.remoteGalleryUrl, verified);
     completed = null;
-    dirty.value = false;
     requestId.value = '';
     request = null;
     message.value = '';
@@ -801,7 +827,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   width: 8px;
   height: 8px;
   border-radius: 100%;
-  background: #65b88d;
+  background: var(--ci-success);
 }
 .upload-file-picker {
   position: relative;
@@ -834,11 +860,11 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   opacity: 0;
 }
 .upload-panel .upload-inline-error {
-  color: #f2a2a2;
+  color: var(--ci-danger);
   font-size: 0.78rem;
 }
 .upload-saved {
-  color: #90c9a7;
+  color: var(--ci-success);
   font-size: 0.81rem;
 }
 .upload-pending-note {
@@ -958,7 +984,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   line-height: 1;
 }
 .upload-panel .upload-remove-button:not(:disabled) {
-  color: #dcaaaa;
+  color: var(--ci-danger);
 }
 .upload-panel button {
   width: fit-content;
@@ -1008,7 +1034,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
 }
 .upload-panel .upload-commit-button:not(:disabled) {
   background: var(--primary, #cda86d);
-  color: #151515;
+  color: var(--ci-on-primary);
   font-weight: 600;
 }
 .upload-progress {
@@ -1079,8 +1105,8 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   color: var(--text-secondary, inherit);
 }
 .upload-progress-steps li.failed {
-  color: #f19696;
-  border-color: #c36666;
+  color: var(--ci-danger);
+  border-color: var(--ci-danger);
 }
 .upload-step-dot {
   display: grid;
@@ -1093,7 +1119,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
 }
 .upload-progress-steps li.active .upload-step-dot {
   background: var(--primary, #cda86d);
-  color: #171717;
+  color: var(--ci-on-primary);
 }
 .upload-progress p {
   margin: 0;
@@ -1107,7 +1133,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   border-radius: 7px;
 }
 .upload-error-detail {
-  color: #f19696;
+  color: var(--ci-danger);
   overflow-wrap: anywhere;
 }
 .upload-diagnostic {

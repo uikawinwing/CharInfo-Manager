@@ -225,7 +225,7 @@ test('生成的 UUID 文件名对用户隐藏，手机列表保持紧凑行布�
   assert.equal(walk(view.root, entry => entry.tag === 'input' && entry.type === 'checkbox'), undefined);
   const actions = walk(firstRow, entry => entry.role === 'group');
   assert.ok(actions, '排序和移除应属于同一行操作组');
-  for (const label of ['上移', '下移', '移除']) {
+  for (const label of ['上移', '下移', '从图库移除']) {
     assert.ok(
       walk(actions, entry => entry.tag === 'button' && entry['aria-label'] === label),
       label,
@@ -456,11 +456,13 @@ test('服务端确认尚无副作用的文件拒绝后，允许移除错误文�
   choose(view.root, [new File(['data'], 'bad.png', { type: 'image/png' })]);
   await assert.rejects(view.panel.save(), /文件签名无效/);
   await flush();
-  const remove = walk(view.root, item => item.tag === 'button' && item['aria-label'] === '移除');
+  const remove = walk(view.root, item => item.tag === 'button' && item['aria-label'] === '取消待上传');
   assert.equal(remove.disabled, false);
   remove.onClick();
   await flush();
-  await assert.rejects(view.panel.save(), /至少保留/);
+  assert.equal(view.panel.hasUnsavedChanges, false);
+  await view.panel.save();
+  assert.equal(view.calls.length, 0);
   view.app.unmount();
 });
 
@@ -513,7 +515,7 @@ test('复用相册并提交移除及新增后的顺序', async () => {
   fetchPack();
   const view = mount({}, url);
   await flush();
-  click(view.root, '移除');
+  click(view.root, '从图库移除');
   choose(view.root, [new File(['data'], 'b.png', { type: 'image/png' })]);
   await flush();
   await view.panel.save();

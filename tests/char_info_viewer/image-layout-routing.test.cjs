@@ -215,3 +215,13 @@ test('gallery keeps animated GIF and MP4 URLs away from the static Catbox image 
   assert.equal(vm.imageUrls[1], gifUrl);
   assert.equal(vm.imageUrls[2], mp4Url);
 });
+
+test('背景故事和状态不单独开页，装备或背包任一有内容时只显示一个持有页', () => {
+  const profile = { 姓名: '旅人', 背景故事: '来自北境。', 状态效果: { 护盾: { 类型: '增益' } } };
+  const gear = { 装备: { 短剑: { 位置: '主手' } } };
+  const bag = { 背包: { 药草: { 数量: 1 } } };
+  const tabs = data => buildCharacterViewModel({ ...profile, ...data }).visibleTabs.map(tab => tab.label);
+  assert.deepEqual(tabs({}), ['档案']);
+  for (const data of [gear, bag, { ...gear, ...bag }]) assert.deepEqual(tabs(data), ['档案', '持有']);
+  assert.deepEqual(tabs({ ...gear, 技能: { 格挡: {} } }), ['档案', '技能', '持有']);
+});

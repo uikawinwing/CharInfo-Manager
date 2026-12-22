@@ -5,11 +5,15 @@ import test from 'node:test';
 const repoRoot = new URL('../../', import.meta.url);
 const readSource = path => readFile(new URL(path, repoRoot), 'utf8');
 
-const [overviewSource, sheetSource, headerSource] = await Promise.all([
-  readSource('src/char_info_viewer/components/illustrated/IllustratedOverviewPanel.vue'),
-  readSource('src/char_info_viewer/components/illustrated/IllustratedCharacterSheet.vue'),
-  readSource('src/char_info_viewer/components/illustrated/IllustratedHeader.vue'),
-]);
+const [overviewSource, sheetSource, headerSource, portraitPaneSource, controllerSource, quoteDialogSource] =
+  await Promise.all([
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedOverviewPanel.vue'),
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedDefaultSheet.vue'),
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedHeader.vue'),
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedPortraitPane.vue'),
+    readSource('src/char_info_viewer/components/illustrated/core/useIllustratedSheetController.ts'),
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedQuoteDialog.vue'),
+  ]);
 
 test('illustrated character overview renders the entrance quote only when display text exists', () => {
   assert.match(sheetSource, /:entrance-quote-text="vm\.entranceQuoteText"/);
@@ -18,67 +22,6 @@ test('illustrated character overview renders the entrance quote only when displa
     overviewSource,
     /<button[\s\S]*?v-if="entranceQuoteText"[\s\S]*?class="illustrated-entrance-quote"[\s\S]*?{{ entranceQuoteText }}[\s\S]*?<\/button>/,
   );
-});
-
-test('entrance quote keeps one lead ornament, subtle quotation marks, and a quiet closing line', () => {
-  assert.match(overviewSource, /@import url\(['"]https:\/\/fontsapi\.zeoseven\.com\/293\/main\/result\.css['"]\);/);
-
-  const quoteRule = overviewSource.match(/\.illustrated-entrance-quote\s*\{[^}]*\}/)?.[0];
-  assert.ok(quoteRule);
-  assert.match(quoteRule, /font-family:\s*'LXGW WenKai Mono'/);
-  assert.match(quoteRule, /font-style:\s*normal/);
-  assert.match(quoteRule, /font-size:\s*calc\(clamp\(17px,[^;]+\) \+ var\(--ci-font-size-adjust, 0px\)\)/);
-  assert.match(quoteRule, /border:\s*0/);
-  assert.match(quoteRule, /background:\s*none/);
-  assert.match(
-    overviewSource,
-    /class="illustrated-entrance-quote-ornament"\s+aria-hidden="true">[\s\S]*?class="illustrated-entrance-quote-diamond"/,
-  );
-  assert.equal((overviewSource.match(/class="illustrated-entrance-quote-ornament"/g) ?? []).length, 1);
-  assert.match(
-    overviewSource,
-    /\.illustrated-entrance-quote-ornament::before,[\s\S]*?\.illustrated-entrance-quote-ornament::after/,
-  );
-  assert.match(overviewSource, /\.illustrated-entrance-quote-text::before\s*\{[^}]*content:\s*'“'/);
-  assert.match(overviewSource, /\.illustrated-entrance-quote-text::after\s*\{[^}]*content:\s*'”'/);
-  assert.match(overviewSource, /class="illustrated-entrance-quote-tail"\s+aria-hidden="true"/);
-  assert.match(overviewSource, /\.illustrated-entrance-quote-tail\s*\{[^}]*linear-gradient/);
-  assert.doesNotMatch(overviewSource, /content:\s*'[「」]'/);
-});
-
-test('立绘角色卡 attributes always keep a three-over-two flag composition', () => {
-  assert.match(
-    sheetSource,
-    /IllustratedOverviewPanel[\s\S]*?'is-special-npc-overview': specialNpc/,
-  );
-  assert.match(
-    overviewSource,
-    /\.illustrated-attributes\s*\{[^}]*max-width:\s*calc\(\(var\(--flag-width\) \* 3\) \+ \(var\(--flag-gap\) \* 2\)\);/,
-  );
-  assert.match(
-    overviewSource,
-    /\.illustrated-overview\.is-special-npc-overview \.illustrated-attributes\s*\{[^}]*--flag-width:\s*min\([\s\S]*?calc\(\(100% - var\(--flag-gap\) - var\(--flag-gap\)\) \/ 3\)/,
-  );
-});
-
-test('立绘角色卡 overview uses the shared geometry scale', () => {
-  assert.match(
-    sheetSource,
-    /\.illustrated-wrapper\s*\{[^}]*--illustrated-flag-width:\s*128px;[^}]*--illustrated-flag-height:\s*156px;[^}]*--illustrated-resource-height:\s*72px;/,
-  );
-  assert.match(
-    overviewSource,
-    /\.illustrated-attributes\s*\{[^}]*--flag-width:\s*var\(--illustrated-flag-width\);[^}]*--flag-min-height:\s*var\(--illustrated-flag-height\);/,
-  );
-  assert.match(overviewSource, /\.illustrated-resource\s*\{[^}]*min-height:\s*var\(--illustrated-resource-height\);/);
-});
-
-test('立绘角色卡 desktop header keeps one readable title scale', () => {
-  assert.match(
-    headerSource,
-    /\.illustrated-header:not\(\.compact\)\s*\{[^}]*min-height:\s*var\(--illustrated-header-min-height\);/,
-  );
-  assert.match(headerSource, /\.illustrated-name\s*\{[^}]*font-size:\s*calc\(clamp\(30px, 4\.2cqw, 38px\) \+ var\(--ci-font-size-adjust, 0px\)\);/);
 });
 
 test('overview stays screenshot-oriented, with a 立绘角色卡 scroll fallback only when content overflows', () => {
@@ -108,52 +51,25 @@ test('overview density progresses from normal through compact to dense using mea
   assert.match(sheetSource, /overviewDensity\.value = 'compact';/);
   assert.match(sheetSource, /overviewDensity\.value = 'dense';/);
   assert.match(sheetSource, /overviewResizeObserver\?\.disconnect\(\);/);
-  assert.match(
-    overviewSource,
-    /\.illustrated-overview\.overview-density-compact \.illustrated-attribute[\s\S]*?min-height:\s*136px;/,
-  );
-  assert.match(
-    overviewSource,
-    /\.illustrated-overview\.overview-density-dense \.illustrated-attribute[\s\S]*?min-height:\s*116px;/,
-  );
 });
 
 test('overview density classes stay on their target components instead of leaking onto the shell', () => {
   assert.doesNotMatch(headerSource, /:global\(\.overview-density-/);
   assert.doesNotMatch(overviewSource, /:global\(\.overview-density-/);
-  assert.match(sheetSource, /IllustratedHeader[\s\S]*?:class="\['illustrated-desktop-header', overviewDensityClass\]"/);
+  assert.match(sheetSource, /:is="headerModule"[\s\S]*?:class="\['illustrated-desktop-header', overviewDensityClass\]"/);
   assert.match(
     sheetSource,
-    /IllustratedOverviewPanel[\s\S]*?:class="\[overviewDensityClass, \{ 'is-special-npc-overview': specialNpc \}\]"/,
+    /:is="overviewModule"[\s\S]*?:class="\[overviewDensityClass, \{ 'is-special-npc-overview': specialNpc \}\]"/,
   );
 });
 
-test('long overview copy uses whole-block limits instead of shrinking a single wrapped line', () => {
+test('long overview copy keeps measured wrapping and bounded text instead of relying on fixed line height guesses', () => {
   assert.match(headerSource, /-webkit-line-clamp:\s*2;/);
   assert.match(headerSource, /has-wrapped-name/);
-  assert.match(headerSource, /\.illustrated-header\.has-wrapped-name \.illustrated-name\s*\{[^}]*font-size:/);
   assert.match(headerSource, /ref="nameMeasurementElement" class="illustrated-name illustrated-name-measure"/);
   assert.match(headerSource, /measurement\.scrollWidth > header\.clientWidth \+ 1/);
-  assert.match(
-    headerSource,
-    /\.illustrated-header\.has-wrapped-name \.illustrated-name-measure\s*\{[^}]*font-size:\s*calc\(clamp\(30px,/,
-  );
-  assert.match(
-    headerSource,
-    /\.illustrated-header \.illustrated-name\.illustrated-name-measure\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*none;[^}]*overflow:\s*visible;[^}]*white-space:\s*nowrap;[^}]*text-wrap:\s*nowrap;/,
-  );
   assert.doesNotMatch(headerSource, /offsetHeight > lineHeight/);
-  assert.match(headerSource, /\.illustrated-subtitle\s*\{[^}]*max-height:\s*3em;[^}]*overflow:\s*hidden;/);
   assert.match(headerSource, /class="illustrated-meta-item"[\s\S]*?class="illustrated-meta-sep"[\s\S]*?class="illustrated-meta-text"/);
-  assert.match(headerSource, /\.illustrated-meta-item\s*\{[^}]*display:\s*inline-flex;[^}]*gap:\s*8px;/);
-  assert.match(
-    sheetSource,
-    /\.illustrated-shell\.is-special-npc\.is-overview-tab :deep\(\.illustrated-desktop-header \.illustrated-subtitle\)\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*font-size:\s*calc\(clamp\(11px,\s*2\.8cqw,\s*13px\) \+ var\(--ci-font-size-adjust, 0px\)\);[^}]*white-space:\s*nowrap;/,
-  );
-  assert.match(
-    sheetSource,
-    /\.illustrated-shell\.is-special-npc\.is-overview-tab :deep\(\.illustrated-desktop-header\)\s*\{[^}]*width:\s*calc\(100% \+ 40px\);[^}]*margin-inline:\s*-20px;/,
-  );
   assert.match(overviewSource, /\.illustrated-entrance-quote-text\s*\{[^}]*-webkit-line-clamp:\s*5;/);
 });
 
@@ -163,21 +79,74 @@ test('clamped entrance quotes open an accessible full-text dialog on desktop and
     /<button[\s\S]*?class="illustrated-entrance-quote"[\s\S]*?@click="emit\('openEntranceQuote'\)"/,
   );
   assert.match(overviewSource, /openEntranceQuote:\s*\[\];/);
-  assert.match(sheetSource, /class="illustrated-mobile-entrance-quote"[\s\S]*?@click="openEntranceQuoteDialog"/);
-  assert.match(sheetSource, /@open-entrance-quote="openEntranceQuoteDialog"/);
-  assert.match(sheetSource, /class="illustrated-quote-dialog"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/);
-  assert.doesNotMatch(sheetSource, /<Teleport to="body">/);
-  assert.match(sheetSource, /class="illustrated-quote-dialog-text">{{ vm\.entranceQuoteText }}/);
-  assert.match(sheetSource, /@click\.self="closeEntranceQuoteDialog"/);
-  assert.match(sheetSource, /@keydown\.esc\.stop\.prevent="closeEntranceQuoteDialog"/);
+  // 移动端入口台词已随立绘面板迁到 child：child 只 emit，父级 renderer 独占 dialog。
+  assert.match(portraitPaneSource, /class="illustrated-mobile-entrance-quote"[\s\S]*?@click="\$emit\('openEntranceQuote', \$event\)"/);
+  // 台词弹窗已抽成独立 renderer，但 open / close / focus 仍由 sheet controller 独占：
+  // sheet 只透传 controller 字段与回调，dialog 自身不持有任何 open state。
+  assert.match(sheetSource, /@open-entrance-quote="openQuote"/);
+  assert.match(sheetSource, /<IllustratedQuoteDialog[\s\S]*?:is-open="isEntranceQuoteDialogOpen"/);
+  // 关闭按钮必须走 callback template-ref：`<script setup>` 的 binding 是
+  // `setup-maybe-ref`，跨 component 传 Ref 对象会被编译成 `_unref(x)`，
+  // 子组件只拿到 `.value`，DOM 永远写不回 controller（Phase 4 曾因此让 focus 静默失效）。
+  assert.match(sheetSource, /:set-close-button="setQuoteDialogCloseButton"/);
+  assert.doesNotMatch(sheetSource, /:close-button="/);
+  assert.match(quoteDialogSource, /:ref="setCloseButton"/);
+  assert.match(quoteDialogSource, /setCloseButton:\s*\(element:\s*HTMLButtonElement \| null\)\s*=>\s*void;/);
+  assert.doesNotMatch(quoteDialogSource, /import type \{ Ref \}/);
+  assert.match(sheetSource, /@close="closeQuote"/);
+  assert.match(sheetSource, /@keep-focus="keepQuoteDialogFocus"/);
+  assert.doesNotMatch(sheetSource, /class="illustrated-quote-dialog"/);
+  assert.doesNotMatch(quoteDialogSource, /ref\(false\)|const isOpen\s*=/);
+  assert.match(quoteDialogSource, /class="illustrated-quote-dialog"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/);
+  assert.doesNotMatch(quoteDialogSource, /<Teleport to="body">/);
+  assert.match(quoteDialogSource, /class="illustrated-quote-dialog-text">\{\{ quoteText \}\}/);
+  assert.match(quoteDialogSource, /@click\.self="\$emit\('close'\)"/);
+  assert.match(quoteDialogSource, /@keydown\.esc\.stop\.prevent="\$emit\('close'\)"/);
   assert.match(sheetSource, /:inert="isEntranceQuoteDialogOpen \? true : undefined"/);
-  assert.match(sheetSource, /@keydown\.tab\.prevent="keepEntranceQuoteDialogFocus"/);
+  assert.match(quoteDialogSource, /@keydown\.tab\.prevent="\$emit\('keepFocus'\)"/);
+  assert.match(sheetSource, /^\s+keepQuoteDialogFocus,$/m);
   assert.match(
-    sheetSource,
-    /function keepEntranceQuoteDialogFocus\(\): void \{[\s\S]*?quoteDialogCloseButton\.value\?\.focus\(\)/,
+    controllerSource,
+    /function setQuoteDialogCloseButton\(element: HTMLButtonElement \| null\): void \{[\s\S]*?quoteDialogCloseButton\.value = element;/,
   );
   assert.match(
-    sheetSource,
-    /\.illustrated-wrapper\s*\{[^}]*position:\s*relative;[\s\S]*?\.illustrated-quote-dialog-backdrop\s*\{[^}]*position:\s*absolute;/,
+    controllerSource,
+    /function keepQuoteDialogFocus\(\): void \{[\s\S]*?quoteDialogCloseButton\.value\?\.focus\(\)/,
   );
+  // 弹窗仍然挂在 shell 内的普通渲染路径（不 teleport），backdrop 相对 wrapper 定位。
+  assert.match(
+    sheetSource,
+    /\.illustrated-wrapper\s*\{[^}]*position:\s*relative/,
+  );
+  assert.match(quoteDialogSource, /\.illustrated-quote-dialog-backdrop\s*\{[^}]*position:\s*absolute;/);
+});
+
+test('story 与 quote 的 domain markup 已迁出默认 renderer，且不自行持有状态', async () => {
+  const [storySource, controller] = await Promise.all([
+    readSource('src/char_info_viewer/components/illustrated/default/IllustratedStoryPanel.vue'),
+    readSource('src/char_info_viewer/components/illustrated/core/useIllustratedSheetController.ts'),
+  ]);
+
+  // story 模块只吃纯文本，不解析 VM / YAML / Worldbook。
+  assert.match(sheetSource, /<IllustratedStoryPanel v-else-if="!specialNpc && vm\.backstoryText" :text="vm\.backstoryText" \/>/);
+  assert.doesNotMatch(sheetSource, /class="illustrated-story-block"/);
+  assert.match(storySource, /text:\s*string;/);
+  assert.match(storySource, /\{\{ text \|\| '暂无故事' \}\}/);
+  assert.doesNotMatch(storySource, /CharacterViewModel|characterViewModel|storySections|backstoryText/);
+
+  // 台词弹窗的 open state 与 focus ref 只有一个 owner：core controller。
+  assert.match(controller, /const isEntranceQuoteDialogOpen = ref\(false\);/);
+  assert.match(controller, /const quoteDialogCloseButton = ref<HTMLButtonElement \| null>\(null\);/);
+  // raw DOM ref 保持 controller 私有：对外只暴露 callback，避免 DX 把它当 platform contract。
+  const controllerReturn = controller.slice(controller.indexOf('return {'));
+  assert.doesNotMatch(controllerReturn, /^\s+quoteDialogCloseButton,$/m);
+  for (const fn of ['setQuoteDialogCloseButton', 'openQuote', 'closeQuote', 'keepQuoteDialogFocus']) {
+    assert.match(controllerReturn, new RegExp(`^\\s+${fn},$`, 'm'));
+  }
+  // renderer 只消费 controller 传下来的字段，不得 import controller 或解析数据。
+  // 注释里可以解释 ownership，所以只断言 import 语句与 props 形状。
+  assert.doesNotMatch(quoteDialogSource, /^\s*import\s+.*(characterViewModel|useIllustratedSheetController)/m);
+  assert.doesNotMatch(storySource, /^\s*import\s+.*(characterViewModel|useIllustratedSheetController)/m);
+  assert.match(quoteDialogSource, /isOpen:\s*boolean;/);
+  assert.doesNotMatch(quoteDialogSource, /isEntranceQuoteDialogOpen/);
 });

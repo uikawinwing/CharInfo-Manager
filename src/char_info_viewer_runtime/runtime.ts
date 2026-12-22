@@ -10,7 +10,8 @@ import { preloadPortraitImages } from '../char_info_viewer/services/imagePreload
 import { resolveRemoteGalleryPresentation } from '../char_info_viewer/services/remoteGalleryService';
 import { resolveCharacterProfileMatch, resolveCharacterVisualPreloadUrls } from '../char_info_viewer/services/themeService';
 import RuntimeRoot from './RuntimeRoot.vue';
-import { collectChangedAffinityNames, collectCurrentCharacterSnapshots, updateInnerThoughtInbox } from './currentCharacterLibrary';
+import { characterStatus, type StatusBaseline } from './characterStatus';
+import { collectChangedAffinityNames, collectCurrentCharacterSnapshots, trackAffinityChanges, updateInnerThoughtInbox } from './currentCharacterLibrary';
 import {
   mountCharInfoCardHosts,
   type MountedNativeCardHost,
@@ -152,17 +153,24 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   let visualRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   let libraryRefreshPending = false;
   let libraryRefreshPromise: Promise<void> | null = null;
+  const baselines = new Map<string, StatusBaseline>();
+  let baselineFloor = -1;
+  function syncActivityTarget() {
+    const library = state.library;
+    if (!library) return;
+    const message = getMessageElement(library.messageId);
+    const target = state.settings.activityDisplay === 'inline' && message?.matches('[is_user="false"]')
+      ? message.querySelector<HTMLElement>('.mes_block') : null;
+    library.activityTarget = target ? markRaw(target) : undefined;
+  }
   const pendingAffinityNames = new Set<string>();
   let previousInnerThoughts: ReadonlyMap<string, string> | null = null;
   let lifecycleRevision = 0;
   let chatRevision = 0;
   let started = false;
 
-  const setSaveState = (cardKey: string, phase: 'pending' | 'success' | 'error') => {
-    state.saveStateByCard[cardKey] = {
-      phase,
-      label: phase === 'pending' ? '保存中…' : phase === 'success' ? '✓ 已保存' : '保存失败',
-    };
+  const setSaveState = (cardKey: string, phase: ViewerSaveFeedback['phase']) => {
+    state.saveStateByCard[cardKey] = { phase };
   };
 
   const handleViewerSaveFeedback = (cardKey: string, feedback: ViewerSaveFeedback) => {
@@ -205,6 +213,9 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     pendingAffinityNames.clear();
     library.messageId = Math.max(0, getLastMessageId());
     library.revision += 1;
+    baselines.clear();
+    baselineFloor = -1;
+    library.activityTarget = undefined;
     library.characters = [];
     library.listOpen = false;
     library.viewerOpen = false;
@@ -254,7 +265,24 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     library.messageId = Math.max(0, getLastMessageId());
     library.revision += 1;
     const snapshotRevision = library.revision;
+    if (baselineFloor !== library.messageId) {
+      baselines.clear();
+      // A user message between assistant turns may have no MVU snapshot.
+      for (let id = library.messageId - 1; id >= Math.max(0, library.messageId - 2); id--) {
+        const previous = collectCurrentCharacterSnapshots(Mvu.getMvuData({ type: 'message', message_id: id }));
+        if (!previous.length) continue;
+        for (const c of previous) baselines.set(c.name, { messageId: id, status: characterStatus(c) });
+        break;
+      }
+      baselineFloor = library.messageId;
+    }
+    for (const c of baseCharacters) {
+      if (!baselines.has(c.name)) baselines.set(c.name, { messageId: library.messageId, status: characterStatus(c) });
+      c.baseline = baselines.get(c.name);
+    }
+    trackAffinityChanges(baseCharacters, library.characters, library.messageId);
     library.characters = baseCharacters;
+    syncActivityTarget();
     library.unreadCharacterNames = Array.from(nextUnread);
     const innerThoughts = new Map(baseCharacters.map(({ name, innerThought }) => [name, innerThought]));
     library.innerThoughtInbox = updateInnerThoughtInbox(library.innerThoughtInbox, previousInnerThoughts, innerThoughts);
@@ -336,6 +364,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     if (!library?.characters.some(character => character.name === name)) return;
     library.unreadCharacterNames = library.unreadCharacterNames.filter(characterName => characterName !== name);
     library.listOpen = true;
+    const thought = library.innerThoughtInbox.find(entry => entry.name === name);
+    if (thought) thought.unread = false;
     library.viewerOpen = true;
     library.viewerLoading = true;
     try {
@@ -401,6 +431,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     state.settings.unlimitedCardsPerMessage = nextSettings.unlimitedCardsPerMessage;
     state.settings.effectsEnabled = nextSettings.effectsEnabled;
     state.settings.forceMobileLayout = nextSettings.forceMobileLayout;
+    state.settings.activityDisplay = nextSettings.activityDisplay;
+    state.settings.normalCardStyle = nextSettings.normalCardStyle;
     state.settings.themeMode = nextSettings.themeMode;
     state.settings.fontSizeAdjustment = nextSettings.fontSizeAdjustment;
     state.settings.debugEnabled = nextSettings.debugEnabled;
@@ -496,8 +528,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
 
   const openSettings = () => {
     if (!started) return;
-    closeProfileEditor();
-    closeLibrary();
+    // Keep the originating library mounted and inert until settings close.
     if (state.settingsView) return;
     portraits.updateAvailability();
 
@@ -801,6 +832,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   };
 
   const scanRecentFloors = () => {
+    syncActivityTarget();
     const messageIds = Array.from(window.parent.document.querySelectorAll<HTMLElement>('#chat > .mes'))
       .map(element => Number(element.getAttribute('mesid')))
       .filter(Number.isInteger);
@@ -880,6 +912,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     });
     listen(tavern_events.MESSAGE_EDITED, messageId => {
       portraits.invalidateMessage(messageId);
+      if (messageId === getLastMessageId()) void refreshLibrary();
       enqueueMessage(messageId, 'MESSAGE_EDITED', { lifecycleDriven: true });
     });
     listen(tavern_events.MESSAGE_UPDATED, messageId => {
@@ -894,6 +927,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     listen(tavern_events.MESSAGE_DELETED, messageId => {
       portraits.invalidateMessage(messageId);
       removeMessage(messageId);
+      baselineFloor = -1;
+      void refreshLibrary();
       scheduleRecentScan();
     });
     listen(tavern_events.CHAT_CHANGED, () => {

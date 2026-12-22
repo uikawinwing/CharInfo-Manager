@@ -1,5 +1,8 @@
+import { normalizeFlagStyle } from '../char_info_shared/flagStyles.ts';
+import { normalizeEmblem } from '../char_info_shared/emblems.ts';
 import {
   buildManagedEjsBlock,
+  canPromoteField,
   createEmptyProfile,
   inspectManagedBlock,
   normalizeProfile,
@@ -79,7 +82,7 @@ export function readFlashProfileFromChatVariables(
   const aliases = Array.isArray(stored?.aliases) && stored.aliases.every(item => typeof item === 'string')
     ? stored.aliases : undefined;
   const customVariables = Object.fromEntries(ownedKeys.flatMap(key =>
-    stored && typeof key === 'string' && (key !== 'aliases' || !aliases) && Object.hasOwn(stored, key) ? [[key, stored[key]]] : [],
+    stored && typeof key === 'string' && Object.hasOwn(stored, key) && !canPromoteField(key, stored[key]) ? [[key, stored[key]]] : [],
   ));
   const profile = normalizeProfile({
     ...(ownedKeys.length ? { customVariables } : {}),
@@ -89,6 +92,9 @@ export function readFlashProfileFromChatVariables(
     coverUrl: readString(stored?.cover_url),
     raceColor: readString(stored?.custom_racecolor),
     tierColor: readString(stored?.custom_tiercolor),
+    inkColor: readString(stored?.custom_inkcolor),
+    emblem: normalizeEmblem(stored?.emblem),
+    flagStyle: normalizeFlagStyle(stored?.flagStyle),
     entranceQuote: readString(stored?.['登场台词']),
     ...(readString(stored?.gallery_pack_url) ? { remoteGalleryUrl: readString(stored?.gallery_pack_url) } : {}),
     gallery,

@@ -1,0 +1,340 @@
+:is(.char-info-character-library, .ci-reply-feed) {
+  background: var(--ci-bg);
+  .char-info-character-library-switch {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: min(360px, 100%);
+    border: 0;
+    background: transparent;
+    gap: 4px;
+    overflow: visible;
+    button {
+      border: 0;
+      border-radius: 8px;
+      min-width: 78px;
+    }
+    button.active {
+      box-shadow: none;
+      color: var(--ci-primary-strong);
+    }
+  }
+  .ci-new-count {
+    margin-left: 6px;
+    color: var(--ci-affinity);
+  }
+  .char-info-character-library-actions button {
+    border-color: transparent;
+    background: transparent;
+  }
+  .char-info-character-library-actions .char-info-character-library-settings-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ci-surface-soft);
+  }
+  .char-info-library-list > button {
+    background: transparent;
+    border-color: transparent;
+    border-radius: 9px;
+  }
+  .char-info-library-list > button:is(.active, :hover) {
+    background: var(--ci-primary-soft);
+  }
+  .char-info-library-list > button.active {
+    box-shadow: inset 3px 0 var(--ci-primary);
+  }
+  .char-info-library-list {
+    align-content: start;
+    gap: 3px;
+  }
+  .char-info-library-list-dialog {
+    background: var(--ci-header);
+  }
+  .char-info-library-viewer {
+    padding-top: 12px;
+  }
+  .char-info-library-list > button {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 14px;
+    padding: 15px 12px;
+  }
+  .char-info-library-list-copy { gap: 5px; }
+  .char-info-library-list-copy strong { font-size: 17px; font-weight: 700; }
+  .char-info-library-list-copy small { font-size: 13px; font-weight: 400; }
+  .ci-roster-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    font-size: 13px;
+    color: var(--ci-primary);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    .loss { color: var(--ci-danger); }
+    .gain { color: var(--ci-success); }
+    .ci-roster-quiet { color: var(--ci-text-muted); }
+  }
+  .char-info-library-list-meta { gap: 8px; }
+  .char-info-library-avatar { width: 48px; height: 48px; }
+  .char-info-library-icon-action:disabled { opacity: 0.55; }
+  @media (min-width: 721px) {
+    &:not(.force-mobile-layout) {
+      .char-info-character-library-header {
+        min-height: 70px;
+        padding: 12px 24px;
+      }
+      .char-info-library-current-layout {
+        grid-template-columns: clamp(300px, 26%, 448px) minmax(0, 1fr);
+      }
+      .char-info-character-library-switch {
+        width: 250px;
+        &:has(button:nth-child(3)) { width: 310px; }
+      }
+    }
+  }
+  @media (max-width: 900px) {
+    .char-info-character-library-title p {
+      display: none;
+    }
+  }
+}
+.ci-reply-feed {
+  .ci-seal {
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    width: 52px;
+    height: 52px;
+    border: 1px solid currentColor;
+    outline: 1px solid var(--ci-border);
+    outline-offset: 3px;
+    border-radius: 50%;
+    color: var(--ci-primary);
+    background: var(--ci-primary-soft);
+    font:
+      600 23px SimSun,
+      serif;
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+}
+.char-info-character-library.force-mobile-layout
+  .char-info-character-library-actions
+  .char-info-character-library-settings-action {
+  display: flex;
+}
+.ci-reply-feed {
+  container: journal / inline-size;
+  background: var(--ci-bg);
+  color: var(--ci-text);
+  font:
+    15px/1.5 'Microsoft YaHei',
+    sans-serif;
+  border: 1px solid var(--ci-border);
+  border-radius: 12px;
+  margin: 12px 0;
+  overflow: hidden;
+  .ci-journal-page {
+    padding: 0 16px;
+  }
+  .ci-news .ci-headline {
+    padding-block: 12px;
+  }
+  .ci-news .ci-seal {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+  }
+}
+.ci-reply-feed {
+  .ci-feed-tools {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    flex-wrap: wrap;
+    color: var(--ci-text-muted);
+    font-size: 14px;
+    strong {
+      color: var(--ci-primary);
+    }
+    button[aria-pressed='true'] {
+      color: var(--ci-primary-strong);
+      font-weight: 700;
+      box-shadow: 0 2px var(--ci-primary);
+    }
+    button {
+      padding: 6px 0;
+    }
+    .ci-read {
+      margin-left: auto;
+    }
+  }
+  .ci-news {
+    border-top: 1px solid var(--ci-border);
+    overflow-wrap: anywhere;
+    button {
+      background: transparent;
+      cursor: pointer;
+      border: 0;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--ci-primary);
+      outline-offset: -2px;
+    }
+    .ci-headline {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      gap: 20px;
+      padding: 20px 12px;
+      line-height: 1.55;
+    }
+    .ci-headline:hover {
+      background: var(--ci-primary-soft);
+    }
+    .ci-seal {
+      flex: none;
+    }
+    .ci-headline svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--ci-text-muted);
+      stroke-width: 1.6;
+      fill: none;
+      flex: none;
+    }
+    .ci-headline[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+    .ci-story {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 6px 20px;
+      flex-wrap: wrap;
+    }
+    .ci-byline,
+    .ci-events {
+      display: flex;
+      align-items: baseline;
+      gap: 6px 12px;
+      flex-wrap: wrap;
+    }
+    .ci-byline strong {
+      font-size: 17px;
+      color: var(--ci-text);
+    }
+    small {
+      font-size: 13px;
+      color: var(--ci-text-muted);
+    }
+    .ci-events {
+      color: var(--ci-primary-strong);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+    }
+    .ci-excerpt {
+      flex-basis: 100%;
+      color: var(--ci-text-secondary);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      line-height: 1.8;
+    }
+    .ci-gain {
+      color: var(--ci-success);
+    }
+    .ci-loss {
+      color: var(--ci-danger);
+      font-weight: 700;
+    }
+    .ci-minor {
+      color: var(--ci-text-muted);
+      font-size: 13px;
+    }
+    &.urgent {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--ci-danger) 9%, transparent), transparent);
+      box-shadow: inset 3px 0 var(--ci-danger);
+    }
+    &.urgent .ci-seal {
+      color: var(--ci-danger);
+    }
+    &.compact .ci-excerpt {
+      -webkit-line-clamp: 1;
+    }
+    &.compact .ci-headline {
+      padding-block: 10px;
+    }
+    .ci-expanded {
+      padding: 0 16px 22px;
+    }
+    .ci-expanded > button {
+      display: block;
+      margin-left: auto;
+      color: var(--ci-primary);
+      font-size: 15px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: var(--ci-primary-soft);
+    }
+  }
+  @container journal (max-width:660px) {
+    .ci-news .ci-headline {
+      gap: 10px;
+      padding: 14px 5px;
+      align-items: flex-start;
+    }
+    .ci-news .ci-seal {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+    }
+    .ci-news .ci-headline svg {
+      margin-top: 6px;
+    }
+    .ci-news .ci-expanded {
+      padding-inline: 2px;
+    }
+    .ci-news .ci-story {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+    }
+    .ci-news .ci-events {
+      font-size: 14px;
+      gap: 4px 10px;
+    }
+    .ci-news .ci-excerpt {
+      -webkit-line-clamp: 3;
+      font-size: 15px;
+    }
+  }
+}
+
+.char-info-character-library-body > .ci-activity-page {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  .ci-journal-page {
+    max-width: 1020px;
+    margin-inline: auto;
+    padding: 12px clamp(16px, 4cqw, 48px) max(24px, env(safe-area-inset-bottom));
+  }
+  .ci-feed-tools strong { font-size: 20px; }
+  .ci-journal-page > p { color: var(--ci-text-muted); }
+}

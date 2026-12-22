@@ -1,8 +1,10 @@
 export type CustomVariables = Record<string, unknown>;
 
+export const promotedFields = { aliases: 'aliases', emblem: 'emblem', flagStyle: 'flagStyle', custom_inkcolor: 'inkColor' };
+
 // These fields belong to the viewer and must also disappear when cleared in the editor.
 export const managedFields = [
-  'schema_version', 'custom_variable_keys', 'aliases', 'gallery', 'gallery_pack_url', 'cover_url', 'url',
+  'schema_version', 'custom_variable_keys', ...Object.keys(promotedFields), 'gallery', 'gallery_pack_url', 'cover_url', 'url',
   'custom_racecolor', 'custom_tiercolor', '登场台词', 'metadata',
 ];
 const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor']);

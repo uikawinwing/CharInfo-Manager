@@ -2,6 +2,11 @@ import { createApp, type App as VueApp } from 'vue';
 
 import { createScriptIdIframe, teleportStyle } from '@util/script';
 import { DEFAULT_CHAR_INFO_THEME_MODE, type CharInfoThemeMode } from '../char_info_shared/managerTheme';
+import {
+  DEFAULT_VIEWER_DEBUG_ENABLED,
+  DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
+  DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
+} from '../char_info_shared/viewerUiDefaults';
 import App from './App.vue';
 import { createImgbedBridge } from './services/imgbedBridge';
 import { createImgbedUploadBridge } from './services/imgbedUploadBridge';
@@ -11,6 +16,7 @@ const MANAGER_IFRAME_SRCDOC =
 
 export type ProfileEditorOverlay = {
   open(): void;
+  confirmDiscard(): boolean;
   close(): void;
   setForceMobileLayout(value: boolean): void;
   destroy(): void;
@@ -30,7 +36,7 @@ export type ProfileEditorOverlayOptions = {
 };
 
 type ProfileEditorController = {
-  resetToInitialView(): void;
+  confirmDiscard(): boolean;
 };
 
 export function createProfileEditorOverlay(
@@ -45,7 +51,7 @@ export function createProfileEditorOverlay(
   let managerRootElement: HTMLElement | null = null;
   let imgbedBridge: ReturnType<typeof createImgbedBridge> | null = null;
   let imgbedUploadBridge: ReturnType<typeof createImgbedUploadBridge> | null = null;
-  let forceMobileLayout = options.forceMobileLayout ?? false;
+  let forceMobileLayout = options.forceMobileLayout ?? DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT;
 
   const getHostWindow = (): Window => (window.parent !== window ? window.parent : window);
 
@@ -101,7 +107,6 @@ export function createProfileEditorOverlay(
 
   const open = () => {
     if ($managerOverlay) {
-      managerController?.resetToInitialView();
       $managerOverlay.show();
       startManagerViewportSync();
       return;
@@ -157,12 +162,17 @@ export function createProfileEditorOverlay(
           initialEntryUid: options.entryUid,
           initialCharacterName: options.initialCharacterName,
           themeMode: options.themeMode ?? DEFAULT_CHAR_INFO_THEME_MODE,
-          fontSizeAdjustment: options.fontSizeAdjustment ?? 0,
-          debugEnabled: options.debugEnabled ?? false,
+          fontSizeAdjustment: options.fontSizeAdjustment ?? DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
+          debugEnabled: options.debugEnabled ?? DEFAULT_VIEWER_DEBUG_ENABLED,
           onCheckUpdate: options.onCheckUpdate,
           onForceRefresh: options.onForceRefresh,
           onReturnToLibrary: options.onReturnToLibrary,
-          onClose: close,
+          onClose: () => {
+            close();
+            // The original edit button was unmounted when the library closed.
+            hostDocument.querySelector('[data-char-info-library]')?.shadowRoot
+              ?.querySelector<HTMLElement>('.char-info-library-floating-button')?.focus({ preventScroll: true });
+          },
         });
         managerController = mountedApp.mount(mountPoint) as ProfileEditorController;
         managerRootElement = mountPoint.querySelector<HTMLElement>('.manager-root');
@@ -180,5 +190,5 @@ export function createProfileEditorOverlay(
     managerRootElement?.classList.toggle('force-mobile-layout', value);
   };
 
-  return { open, close, setForceMobileLayout, destroy };
+  return { open, close, setForceMobileLayout, destroy, confirmDiscard: () => managerController?.confirmDiscard() ?? true };
 }

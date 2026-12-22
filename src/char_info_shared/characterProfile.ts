@@ -1,5 +1,7 @@
+import { normalizeFlagStyle, type FlagStyle } from './flagStyles.ts';
+import { normalizeEmblem } from './emblems.ts';
 import { readExtraOutputFields } from './profileOutput.ts';
-import { managedFields, validateVariables, type CustomVariables } from './customVariables.ts';
+import { managedFields, promotedFields, validateVariables, type CustomVariables } from './customVariables.ts';
 
 import { isSupportedRemoteImageUrl, isSupportedRemoteMediaUrl } from './remoteMediaUrl.ts';
 import { matchCharacterProfile } from './characterName.ts';
@@ -37,6 +39,9 @@ export interface CharacterProfile {
   coverUrl: string;
   raceColor: string;
   tierColor: string;
+  inkColor?: string;
+  emblem?: string;
+  flagStyle?: FlagStyle;
   entranceQuote: string;
   gallery: GalleryImage[];
   remoteGalleryUrl?: string;
@@ -283,6 +288,9 @@ export function validateProfile(profile: CharacterProfile, options: { pendingRem
   if (profile.raceColor.trim() && !HEX_PATTERN.test(normalizeHex(profile.raceColor))) {
     errors.push('种族颜色必须使用 #RRGGBB 格式。');
   }
+  if (profile.inkColor?.trim() && !HEX_PATTERN.test(normalizeHex(profile.inkColor))) {
+    errors.push('文字色调必须使用 #RRGGBB 格式。');
+  }
   if (profile.tierColor.trim() && !HEX_PATTERN.test(normalizeHex(profile.tierColor))) {
     errors.push('阶层颜色必须使用 #RRGGBB 格式。');
   }
@@ -337,17 +345,22 @@ export function normalizeProfile(
   const remoteGalleryUrl =
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
   const metadata = normalizeProfileMetadata(profile.metadata);
+  const emblem = normalizeEmblem(profile.emblem);
+  const flagStyle = normalizeFlagStyle(profile.flagStyle);
   if (profile.aliases !== undefined && (!Array.isArray(profile.aliases) || profile.aliases.some(alias => typeof alias !== 'string'))) {
     throw new Error('角色别名必须是文字列表。');
   }
   const aliases = [...new Set((profile.aliases ?? []).map(alias => alias.trim()).filter(alias => alias && alias !== profile.characterName.trim()))];
   return {
     ...(profile.customVariables !== undefined ? { customVariables: profile.customVariables } : {}),
+    ...(emblem ? { emblem } : {}),
+    ...(flagStyle ? { flagStyle } : {}),
     characterName: profile.characterName.trim(),
     ...(aliases.length ? { aliases } : {}),
     avatarUrl: profile.avatarUrl.trim(),
     coverUrl: typeof profile.coverUrl === 'string' ? profile.coverUrl.trim() : '',
     raceColor: profile.raceColor.trim() ? normalizeHex(profile.raceColor) : '',
+    ...(typeof profile.inkColor === 'string' && profile.inkColor.trim() ? { inkColor: normalizeHex(profile.inkColor) } : {}),
     tierColor: profile.tierColor.trim() ? normalizeHex(profile.tierColor) : '',
     entranceQuote: profile.entranceQuote.trim(),
     gallery: profile.gallery.map((image, index) => ({
@@ -373,6 +386,16 @@ function decodeLegacyProfile(value: string): StoredCharacterProfile {
   const binary = atob(base64);
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes)) as StoredCharacterProfile;
+}
+
+export function canPromoteField(key: string, value: unknown): boolean {
+  switch (key) {
+    case 'aliases': return Array.isArray(value) && value.every(alias => typeof alias === 'string');
+    case 'emblem': return !!normalizeEmblem(value);
+    case 'flagStyle': return !!normalizeFlagStyle(value);
+    case 'custom_inkcolor': return typeof value === 'string' && HEX_PATTERN.test(normalizeHex(value));
+    default: return false;
+  }
 }
 
 function extractJsonProfile(block: string): StoredCharacterProfile {
@@ -437,15 +460,15 @@ function extractJsonProfile(block: string): StoredCharacterProfile {
     }
     raw.customVariables[key] = value;
   }
-  // Before aliases became built-in, v3 allowed a creator to store them as a custom field.
-  if (raw.customVariables && Object.hasOwn(raw.customVariables, 'aliases')) {
-    const aliases = raw.customVariables.aliases;
-    if (!Array.isArray(aliases) || aliases.some((alias: unknown) => typeof alias !== 'string') ||
-      (raw.aliases !== undefined && JSON.stringify(raw.aliases) !== JSON.stringify(aliases))) {
-      throw new Error('自定义变量 aliases 无法安全转为角色别名，请先改名或整理为文本数组。');
+  // These keys were available to creators before the corresponding editor controls existed.
+  for (const [key, field] of Object.entries(promotedFields)) {
+    if (!raw.customVariables || !Object.hasOwn(raw.customVariables, key)) continue;
+    const value = raw.customVariables[key];
+    if (!canPromoteField(key, value) || (raw[field] !== undefined && JSON.stringify(raw[field]) !== JSON.stringify(value))) {
+      throw new Error(`自定义变量 ${key} 无法安全转为内置字段，请先检查格式或改名。`);
     }
-    raw.aliases = aliases;
-    delete raw.customVariables.aliases;
+    raw[field] = value;
+    delete raw.customVariables[key];
   }
   const error = validateVariables(raw.customVariables)[0];
   if (error) throw new Error(error);
@@ -505,7 +528,7 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
     }
 
     // Older authors sometimes added their fields directly to the readable profile object.
-    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables', 'aliases']);
+    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables', 'aliases', 'emblem', 'flagStyle', 'inkColor']);
     const extras = Object.entries(rawProfile).filter(([key]) => !known.has(key));
     if (extras.length) {
       const variables = rawProfile.customVariables ?? {};
@@ -594,6 +617,9 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
   lines.push('    ...(profile.raceColor ? { custom_racecolor: profile.raceColor } : {}),');
+  if (profile.inkColor) lines.push('    custom_inkcolor: profile.inkColor,');
+  if (profile.flagStyle) lines.push('    flagStyle: profile.flagStyle,');
+  if (profile.emblem) lines.push('    emblem: profile.emblem,');
   lines.push('    ...(profile.tierColor ? { custom_tiercolor: profile.tierColor } : {}),');
   lines.push("    ...(profile.entranceQuote ? { '登场台词': profile.entranceQuote } : {}),");
   lines.push(

@@ -1,25 +1,25 @@
 <template>
-  <div class="manager-root" :class="managerThemeClass(props.themeMode)" @keydown.esc="onEscape">
-    <button class="backdrop" type="button" aria-label="关闭管理器" @click="emit('close')"></button>
+  <div class="manager-root" :class="managerThemeClass(props.themeMode)">
+    <button class="backdrop" type="button" aria-label="关闭管理器" @click="requestClose"></button>
 
     <div v-if="editorNotice" class="editor-notice" role="alert" aria-live="assertive">
       {{ editorNotice }}
     </div>
 
-    <dialog ref="versionDialog" class="version-dialog" aria-labelledby="version-title" @keydown.esc.stop>
-      <h2 id="version-title">检测到 v{{ blockedVersion }} 角色档案</h2>
-      <p>当前管理库支持 {{ PROFILE_FORMAT_RANGE }}。为保留新版资料，已暂停保存这个角色的档案。请更新 CharInfo Manager 后再编辑。</p>
-      <p v-if="updateResult" role="status">{{ updateResult }}</p>
-      <p v-else-if="!props.onCheckUpdate">请前往「查看器设置 → 更新」检查更新。</p>
-      <div class="version-actions">
-        <button type="button" class="secondary-button" @click="versionDialog?.close()">知道了</button>
-        <button v-if="props.onCheckUpdate" type="button" class="primary-button" :disabled="checkingUpdate" @click="checkUpdate">
-          {{ checkingUpdate ? '正在检查…' : '检查更新' }}
-        </button>
-      </div>
-    </dialog>
+    <main v-dialog-focus="onEscape" tabindex="-1" class="manager-dialog" role="dialog" aria-modal="true" :aria-labelledby="modeSelection ? 'manager-title mode-question' : 'manager-title'">
+      <dialog ref="versionDialog" class="version-dialog" aria-labelledby="version-title" @keydown.esc.stop>
+        <h2 id="version-title">检测到 v{{ blockedVersion }} 角色档案</h2>
+        <p>当前管理库支持 {{ PROFILE_FORMAT_RANGE }}。为保留新版资料，已暂停保存这个角色的档案。请更新 CharInfo Manager 后再编辑。</p>
+        <p v-if="updateResult" role="status">{{ updateResult }}</p>
+        <p v-else-if="!props.onCheckUpdate">请前往「查看器设置 → 更新」检查更新。</p>
+        <div class="version-actions">
+          <button type="button" class="secondary-button" @click="versionDialog?.close()">知道了</button>
+          <button v-if="props.onCheckUpdate" type="button" class="primary-button" :disabled="checkingUpdate" @click="checkUpdate">
+            {{ checkingUpdate ? '正在检查…' : '检查更新' }}
+          </button>
+        </div>
+      </dialog>
 
-    <main class="manager-dialog" role="dialog" aria-modal="true" aria-labelledby="manager-title">
       <header class="dialog-header">
         <div class="header-title">
           <button
@@ -57,7 +57,7 @@
           >
             预览
           </button>
-          <button class="close-button" type="button" aria-label="关闭" @click="emit('close')">×</button>
+          <button class="close-button" type="button" aria-label="关闭" @click="requestClose">×</button>
         </div>
       </header>
       <button v-if="blockedVersion" class="version-warning" type="button" @click="versionDialog?.showModal()">
@@ -71,7 +71,7 @@
         <section v-if="modeSelection" class="mode-selection">
           <div class="mode-selection-hero">
             <span class="mode-eyebrow">{{ editorContextSource }}</span>
-            <h2>要怎样建立这个角色档案？</h2>
+            <h2 id="mode-question">要怎样建立这个角色档案？</h2>
             <strong>{{ editorContextName }}</strong>
             <p>{{ editorContextDescription }}</p>
             <p>支持的档案格式 {{ PROFILE_FORMAT_RANGE }}</p>
@@ -204,6 +204,9 @@
               <label class="flash-mode-url-field">
                 <span>图片直链</span>
                 <input
+                  ref="flashUrlInput"
+                  :aria-invalid="flashUrlError"
+                  :aria-describedby="flashUrlError ? 'flash-url-error' : undefined"
                   :value="primaryFlashImageUrl"
                   type="url"
                   inputmode="url"
@@ -213,6 +216,9 @@
                 />
               </label>
 
+              <p v-if="flashUrlError" id="flash-url-error" class="field-error" role="alert">
+                请填写 HTTPS 图片直链，例如 https://example.com/portrait.webp。相册分享页不能用作图片。
+              </p>
               <label class="flash-mode-url-field">
                 <span>角色别名（可选，每行一个）</span>
                 <textarea v-model="aliasText" rows="2" placeholder="例如：本名"></textarea>
@@ -403,7 +409,7 @@
                     @keydown.down.prevent="moveWorldbookHighlight(1)"
                     @keydown.up.prevent="moveWorldbookHighlight(-1)"
                     @keydown.enter.prevent="selectHighlightedWorldbook"
-                    @keydown.esc.stop="worldbookPickerOpen = false"
+                    @keydown.esc="closeWorldbookPicker($event)"
                   />
                   <button
                     class="entry-picker-button"
@@ -462,7 +468,7 @@
                     @keydown.down.prevent="moveEntryHighlight(1)"
                     @keydown.up.prevent="moveEntryHighlight(-1)"
                     @keydown.enter.prevent="selectHighlightedEntry"
-                    @keydown.esc.stop="entryPickerOpen = false"
+                    @keydown.esc="closeEntryPicker($event)"
                   />
                   <button
                     class="entry-picker-button"
@@ -616,14 +622,14 @@
                     建议 12–32 字；超过 48 字时，首页最多显示三行，完整内容仍会保存。
                   </small>
                 </label>
-                <div class="story-editor-panel">
+                <div ref="storyPanel" class="story-editor-panel">
                   <div class="story-editor-heading">
                     <h4>角色故事</h4>
                     <button type="button" class="secondary-button story-add-button" @click="addStorySection">＋ 添加故事段落</button>
                   </div>
 
                   <p v-if="profile.metadata.storySections.length === 0" class="story-editor-empty">
-                    尚未添加故事段落。
+                    故事选填。添加段落后请填写标题和内容，不需要的段落可以删除。
                   </p>
 
                   <div v-else class="story-section-list">
@@ -644,16 +650,26 @@
                           >
                             ↓
                           </button>
-                          <button type="button" class="danger" title="删除" @click="removeStorySection(index)">×</button>
+                          <button type="button" class="danger" title="删除" :aria-label="`删除故事段落 ${index + 1}`" @click="removeStorySection(index)">×</button>
                         </div>
                       </header>
                       <label class="field">
                         <span class="field-label field-label-main">段落标题 <b aria-hidden="true">*</b></span>
-                        <input v-model="section.title" type="text" autocomplete="off" required placeholder="例如：初遇 · 雪夜" />
+                        <input
+v-model="section.title"
+                          :aria-invalid="storyAttempted && !section.title.trim()"
+                          :aria-describedby="storyAttempted && !section.title.trim() ? `story-title-${section.id}` : undefined"
+                          type="text" autocomplete="off" required placeholder="例如：初遇 · 雪夜" />
+                        <span v-if="storyAttempted && !section.title.trim()" :id="`story-title-${section.id}`" class="field-error" role="alert">请填写段落标题，或删除这个段落。</span>
                       </label>
                       <label class="field">
                         <span class="field-label field-label-main">故事内容 <b aria-hidden="true">*</b></span>
-                        <textarea v-model="section.content" rows="6" required placeholder="填写故事内容。"></textarea>
+                        <textarea
+v-model="section.content"
+                          :aria-invalid="storyAttempted && !section.content.trim()"
+                          :aria-describedby="storyAttempted && !section.content.trim() ? `story-content-${section.id}` : undefined"
+                          rows="6" required placeholder="填写故事内容。"></textarea>
+                        <span v-if="storyAttempted && !section.content.trim()" :id="`story-content-${section.id}`" class="field-error" role="alert">请填写故事内容，或删除这个段落。</span>
                       </label>
                     </article>
                   </div>
@@ -756,7 +772,7 @@
             <div class="section-heading">
               <span class="step-number">3</span>
               <div>
-                <h2>主题颜色</h2>
+                <h2>配色与纹章</h2>
               </div>
             </div>
 
@@ -769,24 +785,47 @@
                 </span>
               </label>
 
+              <p v-if="customizeColors" class="color-guidance">
+                默认立绘卡直接使用所选背景色，装饰色用于藤纹与挂旗刺绣。字号跟随玩家设置。
+              </p>
+              <div v-if="customizeColors" class="folio-palettes" role="group" aria-label="配色预设">
+                <button
+                  v-for="palette in folioPalettes"
+                  :key="palette.name"
+                  type="button"
+                  :aria-pressed="profile.raceColor === palette.thread && profile.tierColor === palette.dye"
+                  @click="profile.raceColor = palette.thread; profile.tierColor = palette.dye"
+                >
+                  <span aria-hidden="true" :style="{ background: `linear-gradient(120deg, ${palette.thread} 50%, ${palette.dye} 50%)` }"></span>
+                  {{ palette.name }}
+                </button>
+              </div>
               <div v-if="customizeColors" class="color-grid">
                 <label class="color-field">
-                  <span>种族颜色</span>
+                  <span>装饰色（种族色）</span>
                   <div class="color-control">
-                    <input v-model="profile.raceColor" type="color" aria-label="选择种族颜色" />
+                    <input v-model="profile.raceColor" type="color" aria-label="选择装饰色" />
                     <input v-model="profile.raceColor" type="text" maxlength="7" spellcheck="false" />
                   </div>
                 </label>
 
                 <label class="color-field">
-                  <span>阶层颜色</span>
+                  <span>背景色（阶层色）</span>
                   <div class="color-control">
-                    <input v-model="profile.tierColor" type="color" aria-label="选择阶层颜色" />
+                    <input v-model="profile.tierColor" type="color" aria-label="选择背景色" />
                     <input v-model="profile.tierColor" type="text" maxlength="7" spellcheck="false" />
                   </div>
                 </label>
               </div>
 
+              <ReadingColors
+                v-if="customizeColors"
+                v-model="profile.inkColor"
+                :background="profile.tierColor"
+                :trim="profile.raceColor"
+              />
+              <FlagPicker v-model="profile.flagStyle" :thread="profile.raceColor" />
+              <EmblemPicker v-model="profile.emblem" />
               <div class="wizard-step-actions">
                 <button type="button" class="secondary-button wizard-back-button" @click="goToStep(2)">上一步</button>
                 <button type="button" class="primary-button" @click="goToStep(4)">下一步：相册与头像</button>
@@ -820,6 +859,7 @@
                 ref="galleryStep"
                 :key="profileRevision"
                 v-model:gallery="profile.gallery"
+                :has-valid-media="hasValidProfileMedia"
                 :imgbed-bridge="props.imgbedBridge"
                 :imgbed-upload-bridge="props.imgbedUploadBridge"
                 :avatar-url="profile.avatarUrl"
@@ -870,6 +910,7 @@
             </details>
 
             <div class="wizard-step-actions wizard-step-actions-final">
+              <button type="button" class="secondary-button" :disabled="!canPreviewViewer" @click="openViewerPreview">预览角色卡</button>
               <button type="button" class="secondary-button wizard-back-button" @click="goToStep(4)">上一步</button>
             </div>
 
@@ -902,17 +943,18 @@
         </form>
       </div>
 
-      <section v-if="viewerPreviewOpen" class="profile-editor-viewer-preview" role="dialog" aria-modal="true" aria-label="角色卡预览">
+      <section v-if="viewerPreviewOpen" v-dialog-focus="closeViewerPreview" tabindex="-1" class="profile-editor-viewer-preview" role="dialog" aria-modal="true" aria-label="角色卡预览">
         <header class="dialog-header profile-editor-viewer-preview-header">
           <strong>角色卡预览 · {{ profile.characterName || '未命名角色' }}</strong>
           <div class="profile-editor-viewer-preview-toolbar">
-            <div class="profile-editor-viewer-preview-source-state" aria-live="polite">
+            <label class="profile-editor-viewer-preview-source-state">
               <span>预览资料</span>
-              <strong>{{ viewerPreviewSource === 'pasted' ? '自定义 CharInfo' : '示例资料' }}</strong>
-            </div>
-            <button class="secondary-button profile-editor-viewer-preview-source-toggle" type="button" @click="toggleViewerPreviewSource">
-              {{ viewerPreviewSource === 'pasted' ? '使用示例资料' : '粘贴自己的 CharInfo' }}
-            </button>
+              <select v-model="viewerPreviewSource" aria-label="预览资料" @change="initializeViewerPreviewScale">
+                <option v-if="viewerChatData" value="chat">当前聊天</option>
+                <option value="sample">示例资料</option>
+                <option value="pasted">粘贴自己的 CharInfo</option>
+              </select>
+            </label>
             <button class="close-button" type="button" aria-label="关闭预览" @click="closeViewerPreview">×</button>
           </div>
         </header>
@@ -938,8 +980,9 @@
                 v-else
                 :key="viewerPreviewKey"
                 :yaml-text="viewerPreviewYaml"
-                :preview-data="viewerPreviewSource === 'sample' ? viewerPreviewSampleData : undefined"
+                :preview-data="viewerPreviewData"
                 :message-id="-1"
+                :light="props.themeMode === 'light' || props.themeMode === 'parchment'"
                 :font-size-adjustment="props.fontSizeAdjustment"
                 :debug-enabled="props.debugEnabled"
                 :visual-config-override="viewerPreviewVisualOverride"
@@ -956,6 +999,7 @@
 </template>
 
 <script setup lang="ts">
+import { vDialogFocus } from '../char_info_shared/dialogFocus';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 import {
@@ -966,7 +1010,14 @@ import {
   readStaticCharacterFields,
   type EncounteredCharacterRecord,
 } from '../char_info_shared/characterEntryLibrary';
+import ReadingColors from './components/ReadingColors.vue';
+import FlagPicker from './components/FlagPicker.vue';
+import EmblemPicker from './components/EmblemPicker.vue';
 import { DEFAULT_CHAR_INFO_THEME_MODE, managerThemeClass, type CharInfoThemeMode } from '../char_info_shared/managerTheme';
+import {
+  DEFAULT_VIEWER_DEBUG_ENABLED,
+  DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
+} from '../char_info_shared/viewerUiDefaults';
 import { copyTextWithDocumentSelection, copyTextWithFallback } from './clipboard';
 import GalleryStep from './components/GalleryStep.vue';
 import type { ImgbedUploadBridge } from './services/imgbedUploadBridge';
@@ -1011,6 +1062,7 @@ import {
   saveFlashProfileToCurrentChatWorldbook,
 } from './flashProfile';
 import {
+  chatPreviewData,
   buildProfileEditorViewerPreviewData,
   buildProfileEditorViewerVisualOverride,
   resolveProfileEditorViewerPreviewYaml,
@@ -1061,8 +1113,8 @@ const props = withDefaults(
     initialEntryUid: undefined,
     initialCharacterName: '',
     themeMode: DEFAULT_CHAR_INFO_THEME_MODE,
-    fontSizeAdjustment: 0,
-    debugEnabled: false,
+    fontSizeAdjustment: DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
+    debugEnabled: DEFAULT_VIEWER_DEBUG_ENABLED,
     imgbedBridge: undefined,
     imgbedUploadBridge: undefined,
     onCheckUpdate: undefined,
@@ -1075,7 +1127,7 @@ const galleryStep = ref<InstanceType<typeof GalleryStep> | null>(null);
 const steps: { id: StepId; shortLabel: string; title: string }[] = [
   { id: 1, shortLabel: '来源', title: '选择角色来源' },
   { id: 2, shortLabel: '档案', title: '填写角色档案' },
-  { id: 3, shortLabel: '配色', title: '设置主题颜色' },
+  { id: 3, shortLabel: '配色', title: '配色与纹章' },
   { id: 4, shortLabel: '相册', title: '整理相册与头像' },
   { id: 5, shortLabel: '保存', title: '确认并保存' },
 ];
@@ -1108,6 +1160,13 @@ let selectedWorldbookEntriesLoad: Promise<void> = Promise.resolve();
 let entriesLoadRevision = 0;
 const activeStep = ref<StepId>(1);
 const furthestStep = ref<StepId>(1);
+const folioPalettes = [
+  { name: '月桂', thread: '#AFCDA9', dye: '#247462' },
+  { name: '鸢尾', thread: '#D7B8FF', dye: '#6747A6' },
+  { name: '蔷薇', thread: '#F8ABB3', dye: '#AD354E' },
+  { name: '琥珀', thread: '#F3CD84', dye: '#B07427' },
+  { name: '潮汐', thread: '#8DE1EC', dye: '#1867AE' },
+];
 const customizeColors = ref(false);
 const saving = ref(false);
 const applyingSavedProfile = ref(false);
@@ -1137,6 +1196,7 @@ let viewerPreviewResizeObserver: ResizeObserver | null = null;
 
 const profile = reactive<EditableProfile>(toEditableProfile(createEmptyProfile()));
 const aliasText = ref('');
+const chatPreviewName = ref('');
 const profileRevision = ref(0);
 const variables = ref<VariableRow[]>([]);
 const parsedVariables = computed(() => parseVariableRows(variables.value));
@@ -1153,11 +1213,8 @@ function loadVariables(value: CharacterProfile) {
   originalAliases = value.aliases ?? [];
 }
 
-async function saveAutomaticEntry(value: CharacterProfile) {
-  const result = await saveFlashProfileToCurrentChatWorldbook(value, originalVariables, originalAliases);
-  aliasText.value = (result.profile.aliases ?? []).join('\n');
-  loadVariables(result.profile);
-  return result;
+function saveAutomaticEntry(value: CharacterProfile) {
+  return saveFlashProfileToCurrentChatWorldbook(value, originalVariables, originalAliases);
 }
 
 function toEditableProfile(value: CharacterProfile): EditableProfile {
@@ -1199,6 +1256,9 @@ function toSerializableMetadata(): CharacterProfileMetadata | undefined {
 function toFullSerializableProfile(): CharacterProfile {
   const metadata = toSerializableMetadata();
   return {
+    ...(profile.inkColor ? { inkColor: profile.inkColor } : {}),
+    ...(profile.flagStyle ? { flagStyle: profile.flagStyle } : {}),
+    ...(profile.emblem ? { emblem: profile.emblem } : {}),
     ...(variables.value.length || originalVariables ? { customVariables: parsedVariables.value.values } : {}),
     characterName: profile.characterName,
     aliases: aliasText.value.split(/\r?\n/u).map(alias => alias.trim()).filter(Boolean),
@@ -1222,8 +1282,42 @@ function toSerializableProfile(): CharacterProfile {
   return toFullSerializableProfile();
 }
 
+// Keep only an in-memory comparison. Include incomplete stories, which serialization omits.
+function draftSnapshot() {
+  return JSON.stringify({
+    ...profile,
+    aliasText: aliasText.value,
+    variables: variables.value,
+    gallery: profile.gallery.map(({ title, sources, thumbnail, viewerVisible }) => ({ title, sources, thumbnail, viewerVisible })),
+  });
+}
+const cleanDraft = ref(draftSnapshot());
+const dirtyDraft = computed(() => !!galleryStep.value?.hasUnsavedUploads || draftSnapshot() !== cleanDraft.value);
+function confirmDiscard() {
+  if (saving.value || applyingSavedProfile.value) {
+    showEditorNotice('正在保存角色档案，请稍候。');
+    return false;
+  }
+  return !dirtyDraft.value || window.parent.confirm('角色档案还有未保存的更改。确定放弃草稿？选择“取消”可继续编辑。');
+}
+function requestClose() {
+  if (confirmDiscard()) emit('close');
+}
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (!dirtyDraft.value) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
+watch(dirtyDraft, (dirty, _, onCleanup) => {
+  if (!dirty) return;
+  window.parent.addEventListener('beforeunload', warnBeforeUnload);
+  onCleanup(() => window.parent.removeEventListener('beforeunload', warnBeforeUnload));
+});
+defineExpose({ confirmDiscard });
+
 function replaceProfile(value: CharacterProfile) {
   profileRevision.value += 1;
+  chatPreviewName.value = '';
   loadVariables(value);
   const editable = toEditableProfile(value);
   profile.characterName = editable.characterName;
@@ -1232,6 +1326,9 @@ function replaceProfile(value: CharacterProfile) {
   profile.coverUrl = editable.coverUrl;
   profile.raceColor = editable.raceColor;
   profile.tierColor = editable.tierColor;
+  profile.inkColor = editable.inkColor;
+  profile.emblem = editable.emblem;
+  profile.flagStyle = editable.flagStyle;
   customizeColors.value = !!(editable.raceColor || editable.tierColor);
   profile.entranceQuote = editable.entranceQuote;
   profile.remoteGalleryUrl = editable.remoteGalleryUrl;
@@ -1241,7 +1338,9 @@ function replaceProfile(value: CharacterProfile) {
   profile.metadata.authorNote = editable.metadata.authorNote;
   profile.metadata.sex = editable.metadata.sex;
   profile.metadata.race = editable.metadata.race;
+  storyAttempted.value = false;
   profile.metadata.storySections.splice(0, profile.metadata.storySections.length, ...editable.metadata.storySections);
+  cleanDraft.value = draftSnapshot();
 }
 
 const selectedEntry = computed(() => entries.value.find(entry => entry.uid === selectedEntryUid.value) ?? null);
@@ -1271,11 +1370,14 @@ const editorContextDescription = computed(() =>
       ? '角色姓名已从当前聊天带入；选择模式后再决定用最少字段快速建立，还是进入完整编辑。'
       : '选择模式后再指定世界书与角色条目。',
 );
+const flashUrlInput = ref<HTMLInputElement | null>(null);
+const flashUrlAttempted = ref(false);
 const primaryFlashImageUrl = computed(() => profile.gallery[0]?.sources[0] ?? '');
 const flashImageReady = computed(() => {
   const url = primaryFlashImageUrl.value.trim();
   return isHttpsUrl(url) && isSupportedRemoteImageUrl(url);
 });
+const flashUrlError = computed(() => flashUrlAttempted.value && !flashImageReady.value);
 const hasSelectedWorldbookTarget = computed(() => !!selectedWorldbookName.value && !!selectedEntry.value);
 const filteredCurrentChatCharacters = computed(() => {
   const query = currentChatCharacterSearch.value.trim().toLocaleLowerCase();
@@ -1342,11 +1444,16 @@ const canFlashSave = computed(
     !saving.value &&
     !flashSaveCelebrating.value,
 );
-const canPreviewViewer = computed(() => proMode.value && profile.characterName.trim().length > 0);
+const canPreviewViewer = computed(() => proMode.value && profile.characterName.trim().length > 0 && !galleryStep.value?.galleryBlock);
 const viewerPreviewProfile = computed(() => toFullSerializableProfile());
-const viewerPreviewSampleData = computed(() => buildProfileEditorViewerPreviewData(viewerPreviewProfile.value));
+const viewerChatData = computed(() => chatPreviewData(profile.characterName, currentChatCharacters.value, chatPreviewName.value, viewerPreviewProfile.value.aliases));
+const viewerPreviewData = computed(() => {
+  if (viewerPreviewSource.value === 'chat') return viewerChatData.value;
+  if (viewerPreviewSource.value === 'sample') return buildProfileEditorViewerPreviewData(viewerPreviewProfile.value);
+  return undefined;
+});
 const viewerPreviewYaml = computed(() =>
-  resolveProfileEditorViewerPreviewYaml(viewerPreviewProfile.value, viewerPreviewSource.value, viewerPreviewPastedText.value),
+  viewerPreviewSource.value === 'pasted' ? resolveProfileEditorViewerPreviewYaml(viewerPreviewProfile.value, 'pasted', viewerPreviewPastedText.value) : '',
 );
 const viewerPreviewVisualOverride = computed(() => buildProfileEditorViewerVisualOverride(viewerPreviewProfile.value));
 const viewerPreviewKey = computed(
@@ -1445,7 +1552,12 @@ const entryStateDescription = computed(() => {
   return '保存后不会改动角色原有设定。';
 });
 
+const storyPanel = ref<HTMLElement | null>(null);
+const storyAttempted = ref(false);
+const incompleteStory = computed(() => profile.metadata.storySections.some(section => !section.title.trim() || !section.content.trim()));
 const validationErrors = computed(() => [
+  ...(galleryStep.value?.galleryBlock ? [galleryStep.value.galleryBlock] : []),
+  ...(incompleteStory.value ? ['请补全故事段落的标题和内容，或删除未完成的段落。'] : []),
   ...(!hasSelectedWorldbookTarget.value && profile.characterName && matchCharacterProfile(profile.characterName, getVariables({ type: 'chat' }).char_info?.profiles).kind === 'ambiguous'
     ? ['该姓名或别名对应多个档案，请选择一个完整档案姓名。'] : []),
   ...parsedVariables.value.errors.filter(Boolean),
@@ -1588,6 +1700,7 @@ function onCustomizeColorsChange() {
   }
   profile.raceColor = '';
   profile.tierColor = '';
+  profile.inkColor = undefined;
 }
 
 function ensureFlashRows() {
@@ -1624,7 +1737,10 @@ function updatePrimaryFlashImageUrl(value: string) {
 }
 
 async function refreshCurrentChatCharacters() {
-  if (typeof Mvu === 'undefined') return;
+  if (typeof Mvu === 'undefined') {
+    currentChatCharacters.value = [];
+    return;
+  }
   await waitGlobalInitialized('Mvu');
   currentChatCharacters.value = collectEncounteredCharacters(Mvu.getMvuData({ type: 'message', message_id: 'latest' }));
 }
@@ -1637,9 +1753,12 @@ async function toggleProCurrentChatPicker() {
 function loadProfileFromCurrentChat(characterName: string): boolean {
   const name = characterName.trim();
   if (!name) return false;
+  const manualBaseline = flashSource.value === 'manual' ? cleanDraft.value : null;
   const chat = getVariables({ type: 'chat' });
   const existingProfile = checkTargetVersion(name, chat) ? readFlashProfileFromChatVariables(name, chat) : null;
   replaceProfile(existingProfile ?? createEmptyProfile(name));
+  if (existingProfile) chatPreviewName.value = name;
+  if (manualBaseline !== null) cleanDraft.value = manualBaseline;
   flashProfileExists.value = !!existingProfile;
   return !!existingProfile;
 }
@@ -1706,13 +1825,16 @@ async function continueFlashIdentity() {
 
 function continueFlashImage() {
   if (!flashImageReady.value) {
-    showEditorNotice('请填写有效的 HTTPS 图片直链，例如以 .png、.jpg 或 .webp 结尾的网址。');
+    flashUrlAttempted.value = true;
+    void nextTick(() => flashUrlInput.value?.focus());
     return;
   }
+  flashUrlAttempted.value = false;
   flashStep.value = 3;
 }
 
 async function initializeFlashMode() {
+  flashUrlAttempted.value = false;
   saveState.value = 'idle';
   applyMessage.value = '';
   flashStep.value = 1;
@@ -1794,7 +1916,9 @@ async function selectEditorMode(mode: EditorMode) {
 }
 
 function returnToModeSelection() {
+  if (!confirmDiscard()) return;
   closeViewerPreview();
+  cleanDraft.value = draftSnapshot();
   editorMode.value = null;
   saveState.value = 'idle';
   applyMessage.value = '';
@@ -1970,13 +2094,16 @@ async function initializeViewerPreviewScale() {
   updateViewerPreviewScale();
 }
 
-function toggleViewerPreviewSource() {
-  viewerPreviewSource.value = viewerPreviewSource.value === 'pasted' ? 'sample' : 'pasted';
-}
-
-function openViewerPreview() {
+async function openViewerPreview() {
   if (!canPreviewViewer.value) return;
-  viewerPreviewSource.value = 'sample';
+  try {
+    await refreshCurrentChatCharacters();
+  } catch (error) {
+    currentChatCharacters.value = [];
+    console.warn('[CharInfo] 预览无法读取当前聊天角色', error);
+    showEditorNotice('未能读取聊天变量，已使用示例资料。');
+  }
+  viewerPreviewSource.value = viewerChatData.value && !hasSelectedWorldbookTarget.value ? 'chat' : 'sample';
   viewerPreviewOpen.value = true;
   void initializeViewerPreviewScale();
 }
@@ -1987,31 +2114,37 @@ function closeViewerPreview() {
   viewerPreviewOpen.value = false;
 }
 
+function closeWorldbookPicker(event: KeyboardEvent) {
+  if (worldbookPickerOpen.value) event.stopPropagation();
+  worldbookPickerOpen.value = false;
+}
+
+function closeEntryPicker(event: KeyboardEvent) {
+  if (entryPickerOpen.value) event.stopPropagation();
+  entryPickerOpen.value = false;
+}
+
 function onEscape() {
-  if (viewerPreviewOpen.value) {
-    closeViewerPreview();
-    return;
-  }
   if (editorMode.value) {
     returnToModeSelection();
     return;
   }
-  emit('close');
+  requestClose();
 }
 
 function canVisitStep(step: StepId): boolean {
   if (step === 1) return true;
   if (step === 2) return hasSelectedWorldbookTarget.value || proAutoTarget.value;
   if (!profile.characterName.trim()) return false;
-  if (step === 5) return hasValidProfileMedia.value && !galleryStep.value?.hasPendingUploadMedia;
+  if (step === 5) return hasValidProfileMedia.value && !galleryStep.value?.galleryBlock;
   return true;
 }
 
 function isStepComplete(step: StepId): boolean {
   if (step === 1) return hasSelectedWorldbookTarget.value || proAutoTarget.value;
-  if (step === 2) return profile.characterName.trim().length > 0;
+  if (step === 2) return profile.characterName.trim().length > 0 && !incompleteStory.value;
   if (step === 3) return furthestStep.value > 3;
-  if (step === 4) return hasValidProfileMedia.value && furthestStep.value > 4;
+  if (step === 4) return hasValidProfileMedia.value && !galleryStep.value?.galleryBlock && furthestStep.value > 4;
   return saveState.value === 'success';
 }
 
@@ -2025,6 +2158,12 @@ function showEditorNotice(message: string) {
 }
 
 function goToStep(step: StepId) {
+  if (step > 2 && profile.characterName.trim() && incompleteStory.value) {
+    storyAttempted.value = true;
+    activeStep.value = 2;
+    void nextTick(() => storyPanel.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+    return;
+  }
   if (step > 2 && parsedVariables.value.errors.some(Boolean)) {
     activeStep.value = 2;
     showEditorNotice('请先修正角色档案中的自定义变量。');
@@ -2033,8 +2172,10 @@ function goToStep(step: StepId) {
   if (!canVisitStep(step)) {
     if (step === 2) showEditorNotice('请选择一个角色来源，或选择“没有 / 我懒得找”让系统自动建立保存位置。');
     else if (!profile.characterName.trim()) showEditorNotice('请先填写角色全名。');
-    else if (step === 5 && galleryStep.value?.hasPendingUploadMedia) showEditorNotice('还有未上传的 ImgBed 文件，请先在第 4 步点击「上传并保存图库」。');
-    else if (step === 5) showEditorNotice('请先添加图片直链，或在 ImgBed 上传并取得图库 URL。');
+    else if (step === 5) {
+      activeStep.value = 4;
+      galleryStep.value?.reportMissingMedia();
+    }
     return;
   }
   editorNotice.value = '';
@@ -2110,6 +2251,7 @@ function scheduleFlashReturn() {
   if (flashSaveSuccessTimer !== null) window.clearTimeout(flashSaveSuccessTimer);
   flashSaveSuccessTimer = window.setTimeout(() => {
     flashSaveSuccessTimer = null;
+    if (dirtyDraft.value) return;
     if (props.onReturnToLibrary) {
       props.onReturnToLibrary();
       return;
@@ -2164,6 +2306,7 @@ async function saveProfile(flash: boolean) {
   applyMessage.value = '';
   saveMessage.value = '正在保存角色档案…';
   try {
+    let submittedDraft = draftSnapshot();
     checkChat();
     let normalizedProfile = normalizeProfile(toFullSerializableProfile());
     if (!entry) {
@@ -2188,9 +2331,15 @@ async function saveProfile(flash: boolean) {
       persistenceSummary = '已更新原世界书角色条目';
     } else {
       const result = await saveAutomaticEntry(normalizedProfile);
+      if (draftSnapshot() === submittedDraft) {
+        aliasText.value = (result.profile.aliases ?? []).join('\n');
+        loadVariables(result.profile);
+        submittedDraft = draftSnapshot();
+      }
       normalizedProfile = result.profile;
       persistenceSummary = result.created ? '已建立角色档案条目' : '已更新角色档案条目';
     }
+    cleanDraft.value = submittedDraft;
     const applied = await applyCurrentProfileToCurrentChat(normalizedProfile, checkChat);
     if (flash) flashProfileExists.value = true;
     saveState.value = 'success';
@@ -2335,6 +2484,7 @@ onMounted(() => {
     profile.characterName = initialCharacterName;
     checkTargetVersion(initialCharacterName);
   }
+  cleanDraft.value = draftSnapshot();
   if (hasInitialWorldbookTarget.value) void loadWorldbooks();
 });
 
@@ -2392,7 +2542,7 @@ button {
   --primary-strong: var(--ci-primary-strong);
   --primary-soft: var(--ci-primary-soft);
   --danger: var(--ci-danger);
-  --danger-soft: rgb(199 125 130 / 12%);
+  --danger-soft: var(--ci-danger-soft);
   --warning: var(--ci-warning);
   --success: var(--ci-success);
   --ci-mobile-safe-top: max(env(safe-area-inset-top, 0px), 28px);
@@ -2610,7 +2760,11 @@ button {
   font-weight: 700;
 }
 
-.profile-editor-viewer-preview-source-state strong {
+.profile-editor-viewer-preview-source-state select {
+  padding: 6px 9px;
+  background: var(--ci-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   color: var(--text);
   font-size: 12px;
 }
@@ -2802,23 +2956,8 @@ button {
 }
 
 .mode-choice-card.flash {
-  --mode-accent: #e1ad5d;
-  --mode-accent-rgb: 225 173 93;
-}
-
-.mode-choice-card.pro {
-  --mode-accent: #8fa9ed;
-  --mode-accent-rgb: 143 169 237;
-}
-
-.manager-root.char-info-theme-light .mode-choice-card.flash {
-  --mode-accent: #9b641d;
-  --mode-accent-rgb: 190 127 45;
-}
-
-.manager-root.char-info-theme-light .mode-choice-card.pro {
-  --mode-accent: #526fbd;
-  --mode-accent-rgb: 82 111 189;
+  --mode-accent: var(--ci-success);
+  --mode-accent-rgb: var(--ci-success-rgb);
 }
 
 .mode-choice-card:hover:not(:disabled),
@@ -3077,6 +3216,12 @@ button {
   color: var(--text-muted);
   text-align: center;
   font-size: 11px;
+}
+
+.field-error {
+  margin: 4px 0;
+  color: var(--ci-danger);
+  font-weight: 600;
 }
 
 .flash-mode-url-field {
@@ -3396,8 +3541,8 @@ button {
 
 .wizard-step-nav button.complete:not(.active) .wizard-step-index {
   color: var(--success);
-  background: rgb(120 213 156 / 9%);
-  border-color: rgb(120 213 156 / 30%);
+  background: color-mix(in srgb, var(--success) 9%, transparent);
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
 }
 
 .wizard-step-copy {
@@ -3591,13 +3736,9 @@ h2 {
 
 .field-label-main b {
   flex: 0 0 auto;
-  color: #ff5c65;
+  color: var(--ci-danger);
   font-size: 14px;
   line-height: 1;
-}
-
-.manager-root.char-info-theme-light .field-label-main b {
-  color: #c61e3c;
 }
 
 .field-guidance.warning {
@@ -3965,7 +4106,7 @@ textarea:focus {
   flex: 0 0 auto;
   padding: 2px 5px;
   color: var(--warning);
-  background: rgb(244 195 106 / 10%);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
   border-radius: 5px;
   font-size: 9px;
 }
@@ -4105,6 +4246,29 @@ code {
 }
 
 .field-grid,
+.folio-palettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:is([aria-pressed='true'], :hover) {border-color: var(--primary);background: var(--primary-soft);}
+  span {width: 20px;height: 20px;border-radius: 50%;box-shadow: inset 0 0 0 1px #0002;}
+}
+
+.color-guidance { margin: 12px 0; color: var(--text-secondary); font-size: 14px; line-height: 1.65; }
+
 .color-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4231,10 +4395,10 @@ code {
 .gallery-storage-errors {
   margin: 0;
   padding: 10px 12px 10px 30px;
-  border: 1px solid color-mix(in srgb, #ef8585 48%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ci-danger) 48%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, #ef8585 9%, transparent);
-  color: #f2a2a2;
+  background: color-mix(in srgb, var(--ci-danger) 9%, transparent);
+  color: var(--ci-danger);
   font-size: 11px;
   line-height: 1.55;
 }
@@ -4557,9 +4721,9 @@ pre {
 }
 
 .gallery-pack-download-status.error {
-  border: 1px solid color-mix(in srgb, #ef8585 48%, transparent);
-  background: color-mix(in srgb, #ef8585 9%, transparent);
-  color: #f2a2a2 !important;
+  border: 1px solid color-mix(in srgb, var(--ci-danger) 48%, transparent);
+  background: color-mix(in srgb, var(--ci-danger) 9%, transparent);
+  color: var(--ci-danger) !important;
 }
 
 .gallery-pack-download-message {

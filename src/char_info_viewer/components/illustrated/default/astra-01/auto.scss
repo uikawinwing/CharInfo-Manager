@@ -1,0 +1,267 @@
+// Keep readable ink and paper independent of the sampled colours' luminance.
+.illustrated-wrapper.astra-01.astra-auto {
+  --deep: color-mix(in srgb, var(--art-cloth) 30%, #060a13);
+  --cloth: color-mix(in srgb, var(--art-cloth) 84%, #121021);
+  --thread: color-mix(in srgb, var(--art-trim) 56%, #fff6db);
+  --paper: var(--deep);
+  --ink: color-mix(in srgb, var(--art-base) 7%, white);
+  --foil: var(--thread);
+  --secondary: color-mix(in srgb, var(--ink) 82%, var(--paper));
+  --rule: color-mix(in srgb, var(--foil) 38%, transparent);
+  --gold: var(--thread);
+  --illustrated-shell-border-color: color-mix(in srgb, var(--art-base), var(--art-trim));
+  --illustrated-shell-background: var(--deep);
+  --illustrated-race-accent: color-mix(in srgb, var(--art-base) 50%, white);
+  --illustrated-tier-accent: var(--thread);
+  --illustrated-detail-pane-background: linear-gradient(
+    142deg,
+    color-mix(in srgb, var(--cloth) 50%, var(--deep)),
+    var(--deep)
+  );
+  --illustrated-group-panel-background: var(--deep);
+  --illustrated-group-panel-border-color: var(--rule);
+  --illustrated-group-toggle-background: linear-gradient(110deg, var(--cloth), var(--deep));
+  --illustrated-compact-row-background: color-mix(in srgb, var(--cloth) 32%, var(--deep));
+  --illustrated-compact-tag-background: color-mix(in srgb, var(--cloth) 63%, var(--deep));
+  --illustrated-compact-skill-background: var(--illustrated-compact-row-background);
+  --illustrated-compact-effect-name-fg: var(--thread);
+  --illustrated-compact-effect-name-background: color-mix(in srgb, var(--art-trim) 16%, var(--deep));
+  --illustrated-surface-card: var(--illustrated-compact-row-background);
+  --illustrated-panel: var(--deep);
+  --illustrated-panel-solid: var(--deep);
+  --illustrated-profile-story-background: var(--deep);
+  --illustrated-profile-story-mobile-background: var(--deep);
+  &.astra-day {
+    --paper: color-mix(in srgb, var(--art-base) 6%, #fffcf6);
+    --ink: color-mix(in srgb, var(--art-cloth) 39%, #0c1020);
+    --foil: color-mix(in srgb, var(--art-trim) 56%, #100c1c);
+  }
+  .illustrated-shell.is-special-npc {
+    .astra-art {
+      border-color: var(--rule);
+      &::after {
+        border-color: color-mix(in srgb, var(--thread) 48%, transparent);
+      }
+    }
+    .astra-nav {
+      background: var(--deep);
+      border-color: color-mix(in srgb, var(--thread) 38%, transparent);
+      .horizon {
+        display: none;
+      }
+      button {
+        color: color-mix(in srgb, var(--art-base) 20%, white);
+      }
+      button:hover,
+      button[aria-current] {
+        color: var(--thread);
+        background: linear-gradient(color-mix(in srgb, currentColor 16%, transparent), transparent);
+        &::before {
+          box-shadow: 0 1px 10px currentColor;
+        }
+      }
+    }
+    &.is-overview-tab {
+      .illustrated-data-pane {
+        isolation: isolate;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse at 50% 40%, var(--paper) 13%, transparent 91%),
+          radial-gradient(ellipse at 80% 110%, color-mix(in srgb, var(--art-trim) 40%, transparent), transparent 60%),
+          linear-gradient(145deg, color-mix(in srgb, var(--art-base) 48%, var(--paper)), var(--paper));
+        &::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          background: var(--art-wash) center / cover;
+          filter: blur(24px);
+          opacity: 0.13;
+          pointer-events: none;
+        }
+      }
+      .astra-title,
+      .astra-overview {
+        --gold: var(--foil);
+        color: var(--ink);
+        h1,
+        .quote,
+        .stats strong:not(.warn) {
+          color: var(--ink);
+          text-shadow: none;
+        }
+        .meta,
+        .stats button {
+          color: var(--secondary);
+        }
+        svg {
+          filter: none;
+        }
+      }
+      .astra-title svg path[fill='#192445'] {
+        fill: var(--paper);
+      }
+      .astra-overview .quote:hover span {
+        text-decoration: underline;
+        text-underline-offset: 0.3em;
+      }
+    }
+  }
+  &.astra-day .formula .warn,
+  &.astra-day:not(.astra-flags) .stats .warn {
+    color: #9c163f;
+  }
+  &.astra-flags .illustrated-shell.is-special-npc.is-overview-tab .astra-overview .stats {
+    align-items: stretch;
+    column-gap: 2.2%;
+    button {
+      --tip: min(17px, calc(var(--sigil, 65px) * 0.32));
+      --gold: var(--thread);
+      position: relative;
+      isolation: isolate;
+      align-content: start;
+      padding: calc(var(--tip) * 0.55) 0 calc(var(--tip) * 1.6);
+      gap: var(--stat-gap, 7px);
+      color: #fff9ed;
+      border-top: 2px solid var(--thread);
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tip)), 50% 100%, 0 calc(100% - var(--tip)));
+        background: var(--thread);
+      }
+      &::after {
+        inset: 0 1px 2px;
+        background:
+          linear-gradient(90deg, #0002, #fff1 19%, transparent 53%, #0002 85%, #fff1),
+          repeating-linear-gradient(90deg, transparent 0 2px, #ffffff06 2px 3px),
+          linear-gradient(165deg, var(--cloth), var(--deep));
+        box-shadow:
+          inset 0 0 0 3px var(--deep),
+          inset 0 0 0 4px #fff3;
+      }
+      &:enabled:is(:hover, [aria-expanded='true'])::after {
+        filter: brightness(1.35);
+      }
+      svg {
+        width: calc(var(--sigil, 65px) * 0.81);
+      }
+      strong:not(.warn) {
+        color: #fff9ed;
+      }
+      i {
+        position: absolute;
+        bottom: calc(var(--tip) * 0.72);
+      }
+    }
+  }
+}
+@container char-info-viewer (min-width:680px) {
+  .illustrated-wrapper.astra-01.astra-auto.is-special-npc:not(.force-mobile-layout)
+    .illustrated-shell.is-special-npc.is-overview-tab:not(:has(.is-expanded))
+    .illustrated-data-pane {
+    padding-block: 24px;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(
+          circle at 50% 0,
+          transparent 44%,
+          var(--foil) 44% calc(44% + 1px),
+          transparent calc(44% + 1px) 45%,
+          var(--foil) 45% calc(45% + 1px),
+          transparent calc(45% + 1px)
+        ),
+        repeating-conic-gradient(from 0deg at 50% 0, var(--foil) 0 0.14deg, transparent 0.14deg 4deg);
+      mask-image: radial-gradient(ellipse 80% 64% at 50% 0, transparent 18%, #000 55%, transparent 90%);
+      opacity: 0.16;
+    }
+  }
+  .illustrated-wrapper.astra-01.astra-auto
+    .illustrated-shell.is-special-npc.is-overview-tab:not(:has(.is-wide))
+    .astra-overview::after {
+    content: '';
+    display: block;
+    height: 22px;
+    margin: var(--quote-gap) auto 0;
+    width: 52%;
+    background: var(--foil);
+    mask: var(--art-flourish) center/contain no-repeat;
+  }
+  .illustrated-wrapper.astra-01.astra-auto
+    .illustrated-shell.is-special-npc.is-overview-tab:not(:has(.is-wide))
+    .astra-nav::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    pointer-events: none;
+    width: var(--horizon-width, 100%);
+    height: var(--horizon, 132px);
+    background: var(--foil);
+    opacity: 0.45;
+    mask: var(--art-corners) center/100% 100% no-repeat;
+  }
+}
+@container char-info-viewer (width < 680px) {
+  .illustrated-wrapper.astra-01.astra-auto .illustrated-list-item.is-compact-row {
+    padding: 14px 12px;
+    .illustrated-list-item-header {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+    }
+    .illustrated-list-item-body,
+    .illustrated-list-item-type {
+      padding-left: 0;
+    }
+    .illustrated-skill-cost {
+      max-width: none;
+      text-align: left;
+      overflow-wrap: anywhere;
+      small {
+        display: inline;
+        margin-right: 6px;
+        color: var(--thread);
+      }
+    }
+  }
+  .illustrated-wrapper.astra-01.astra-auto.is-special-npc
+    .illustrated-shell.is-special-npc.is-overview-tab:not(:has(.is-expanded)) {
+    .illustrated-data-pane {
+      text-shadow: 0 1px 3px var(--paper);
+      background: none;
+      &::before {
+        inset: -115px 0 -60px;
+        background: linear-gradient(
+          transparent 4%,
+          color-mix(in srgb, var(--paper) 83%, transparent) 28%,
+          color-mix(in srgb, var(--paper) 78%, transparent) 59%,
+          color-mix(in srgb, var(--paper) 82%, var(--art-base)) 100%
+        );
+        opacity: 1;
+        filter: none;
+      }
+    }
+    .astra-nav {
+      background: transparent;
+      border-color: var(--rule);
+      button {
+        color: var(--secondary);
+      }
+      button:hover,
+      button[aria-current] {
+        color: var(--foil);
+      }
+    }
+    .stats button {
+      text-shadow: none;
+    }
+  }
+}

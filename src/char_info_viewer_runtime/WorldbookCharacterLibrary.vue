@@ -3,7 +3,7 @@
     class="manager-root library-mode"
     :class="[managerThemeClass(themeMode), { 'force-mobile-layout': forceMobileLayout, embedded }]"
   >
-    <main class="manager-dialog library-dialog" role="dialog" aria-modal="false" aria-labelledby="manager-title">
+    <main class="manager-dialog library-dialog" :role="embedded ? 'region' : 'dialog'" aria-label="世界书角色库" :inert="!!detailCharacter">
       <header class="dialog-header library-header">
         <div class="header-title">
           <svg class="library-title-icon" aria-hidden="true" viewBox="0 0 24 24">
@@ -321,9 +321,11 @@
 
     <section
       v-if="detailCharacter"
+      v-dialog-focus="closeDetails"
       class="character-detail-layer"
       role="dialog"
-      aria-modal="false"
+      aria-modal="true"
+      tabindex="-1"
       aria-labelledby="character-detail-title"
       @click.self="closeDetails"
     >
@@ -454,6 +456,7 @@
 </template>
 
 <script setup lang="ts">
+import { vDialogFocus } from '../char_info_shared/dialogFocus';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 import {
@@ -472,6 +475,7 @@ import {
   type GalleryImage,
 } from '../char_info_shared/characterProfile';
 import { DEFAULT_CHAR_INFO_THEME_MODE, managerThemeClass, type CharInfoThemeMode } from '../char_info_shared/managerTheme';
+import { DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT } from '../char_info_shared/viewerUiDefaults';
 import {
   buildCurrentWorldbookList,
   buildWorldbookList,
@@ -498,7 +502,7 @@ type SortOrder = 'original' | 'name' | 'race' | 'author' | 'encountered' | 'enab
 type Media = NonNullable<ReturnType<typeof normalizePortraitMediaUrlForBrowser>>;
 
 withDefaults(defineProps<{ forceMobileLayout?: boolean; themeMode?: CharInfoThemeMode; embedded?: boolean }>(), {
-  forceMobileLayout: false,
+  forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
   themeMode: DEFAULT_CHAR_INFO_THEME_MODE,
   embedded: false,
 });
@@ -1229,14 +1233,14 @@ select { margin: 0; color: var(--text); background: var(--ci-input); border: 1px
 .character-library-card-meta { display: flex; min-width: 0; flex-wrap: wrap; gap: 4px; }
 .character-library-card-tags { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px; }
 .character-library-card-meta i { padding: 2px 5px; overflow: hidden; color: var(--text-muted); background: var(--surface-raised); border-radius: 5px; font-size: 12px; font-weight: 700; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.character-library-card-meta i.encountered { color: var(--success); background: rgb(120 213 156 / 10%); }
+.character-library-card-meta i.encountered { color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
 .character-library-card-author { display: inline-flex; max-width: 100%; padding: 3px 7px; align-self: flex-start; overflow: hidden; color: var(--primary); background: rgb(var(--ci-primary-rgb) / 10%); border: 1px solid rgb(var(--ci-primary-rgb) / 24%); border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .character-library-card.disabled .character-library-card-copy :is(strong, small, i, .character-library-card-author) { color: var(--text-muted); }
 .character-library-card.disabled .character-library-card-copy strong { font-weight: 600; }
 .character-library-card.disabled .character-library-card-author { background: var(--surface-soft); border-color: transparent; }
-.character-entry-toggle { display: inline-flex; width: 46px; height: 28px; padding: 4px; align-items: center; flex: 0 0 auto; background: #646b74; border: 0; border-radius: 999px; }
+.character-entry-toggle { display: inline-flex; width: 46px; height: 28px; padding: 4px; align-items: center; flex: 0 0 auto; background: var(--ci-toggle-off); border: 0; border-radius: 999px; }
 .character-entry-toggle span { display: block; width: 20px; height: 20px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgb(0 0 0 / 22%); }
-.character-entry-toggle[aria-checked='true'] { background: #65c784; }
+.character-entry-toggle[aria-checked='true'] { background: var(--ci-toggle-on); }
 .character-entry-toggle[aria-checked='true'] span { transform: translateX(18px); }
 .character-entry-toggle:hover:not(:disabled) { filter: brightness(1.1); }
 .character-entry-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
@@ -1276,7 +1280,7 @@ select { margin: 0; color: var(--text); background: var(--ci-input); border: 1px
 .character-detail-profile-meta div { display: grid; min-width: 0; gap: 6px; }
 .character-detail-profile-meta dt { color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .character-detail-profile-meta dd { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
-.character-detail-status { display: inline-flex; padding: 4px 8px; color: var(--success); background: rgb(120 213 156 / 10%); border: 1px solid rgb(120 213 156 / 25%); border-radius: 999px; font-size: 12px; font-weight: 800; }
+.character-detail-status { display: inline-flex; padding: 4px 8px; color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); border: 1px solid color-mix(in srgb, var(--success) 25%, transparent); border-radius: 999px; font-size: 12px; font-weight: 800; }
 .character-detail-status.disabled { color: var(--text-muted); background: var(--surface-soft); border-color: var(--border); }
 .character-detail-body { display: grid; min-height: 0; padding: 24px; align-items: start; overflow-y: auto; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: 'gallery metadata' 'content metadata'; gap: 24px; scrollbar-gutter: stable; }
 .character-detail-gallery, .character-detail-content, .character-detail-metadata { min-width: 0; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
@@ -1519,7 +1523,7 @@ select { margin: 0; color: var(--text); background: var(--ci-input); border: 1px
 .list-view .character-entry-toggle { position: relative; width: 40px; height: 24px; padding: 4px; align-self: start; }
 .list-view .character-entry-toggle::before { position: absolute; inset: -10px -2px; content: ''; }
 .list-view .character-entry-toggle span { width: 16px; height: 16px; }
-.list-view .character-entry-toggle[aria-checked='false'] span { background: #c5cbd0; }
+.list-view .character-entry-toggle[aria-checked='false'] span { background: white; }
 .list-view .character-entry-toggle[aria-checked='true'] span { transform: translateX(16px); }
 
 @container character-list (max-width: 780px) {

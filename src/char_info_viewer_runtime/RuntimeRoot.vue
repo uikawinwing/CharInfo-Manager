@@ -1,8 +1,9 @@
 <template>
   <template v-for="message in state.messages" :key="message.messageId">
-    <Teleport v-for="card in message.cards" :key="card.key" :to="card.host">
+    <Teleport v-for="card in message.cards" :key="card.key" :to="isolatedSurface(card.host)">
       <div
         class="char-info-runtime-message"
+        :class="managerThemeClass(state.settings.themeMode)"
         :data-char-info-message-id="message.messageId"
         :data-char-info-render-key="card.renderKey"
       >
@@ -10,6 +11,8 @@
           :key="`${card.renderKey}:${state.visualRevision}`"
           :yaml-text="card.yamlText"
           :message-id="message.messageId"
+          :normal-card-style="state.settings.normalCardStyle"
+          :light="lightAppearance"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
           :font-size-adjustment="state.settings.fontSizeAdjustment"
@@ -47,9 +50,27 @@
     </Teleport>
   </template>
 
-  <Teleport v-if="state.library" :to="state.library.host">
+  <Teleport v-if="state.library?.activityTarget" :to="state.library.activityTarget">
+    <div ref="feedHost" class="ci-feed-host" data-char-info-runtime-owned=""></div>
+    <Teleport v-if="feedHost" :to="isolatedSurface(feedHost)">
+      <LibraryActivity
+        :key="state.library.messageId"
+        :library="state.library"
+        :collapse="activityCollapse"
+        :class="managerThemeClass(state.settings.themeMode)"
+        data-char-info-runtime-owned=""
+        @read="readActivity"
+        @open="openActivityCharacter"
+      />
+    </Teleport>
+  </Teleport>
+
+  <Teleport v-if="state.library" :to="isolatedSurface(state.library.host)">
     <button
       v-if="!characterLibraryOpen"
+      ref="libraryEntry"
+      :title="floatingButtonAriaLabel"
+      aria-haspopup="dialog"
       class="char-info-library-floating-button"
       :class="managerThemeClass(state.settings.themeMode)"
       type="button"
@@ -67,7 +88,7 @@
         />
       </svg>
       <span
-        v-if="state.library.unreadCharacterNames.length"
+        v-if="state.library.unreadCharacterNames.length || unreadThoughtCount"
         class="char-info-library-notification-dot"
         aria-hidden="true"
       ></span>
@@ -76,6 +97,9 @@
     <div v-if="characterLibraryOpen" class="char-info-character-library-backdrop">
       <section
         ref="viewerWindowRef"
+        v-dialog-focus="dismissLibraryLayer"
+        tabindex="-1"
+        :inert="!!state.settingsView"
         class="char-info-library-overlay char-info-character-library"
         :class="[
           managerThemeClass(state.settings.themeMode),
@@ -97,6 +121,7 @@
           @pointercancel="cancelViewerWindowDrag"
         >
           <div class="char-info-character-library-title">
+            <button v-if="state.library.viewerOpen" class="ci-folio-back" type="button" @click="showLibraryListFromViewer">‹ 角色列表</button>
             <h2>角色资料库</h2>
             <div v-if="state.library.worldbookOpen" class="char-info-character-library-summary">
               <span>世界书角色</span>
@@ -105,6 +130,7 @@
                 <span>{{ worldbookLibrarySummary.filtered === worldbookLibrarySummary.total ? '个角色' : `/ ${worldbookLibrarySummary.total} 个角色` }}</span>
               </span>
             </div>
+            <p v-else-if="showActivity">第 {{ state.library.messageId }} 楼</p>
             <p v-else>
               当前聊天角色 · 筛选：{{ activeFilterLabel }} · {{ filteredCharacters.length }}/{{ libraryCharacterCount }} 位角色
             </p>
@@ -112,12 +138,19 @@
 
           <div class="char-info-library-source-switch char-info-character-library-switch" role="group" aria-label="角色资料来源">
             <button
+              v-if="popupActivity"
               type="button"
-              :class="{ active: !state.library.worldbookOpen }"
-              :aria-pressed="!state.library.worldbookOpen"
-              @click="props.onOpenCurrentChatLibrary"
+              :class="{ active: showActivity }"
+              :aria-pressed="showActivity"
+              @click="openActivityPage"
+            >动态</button>
+            <button
+              type="button"
+              :class="{ active: !showActivity && !state.library.worldbookOpen }"
+              :aria-pressed="!showActivity && !state.library.worldbookOpen"
+              @click="openRosterPage"
             >
-              当前聊天角色
+              角色图鉴
             </button>
             <button
               type="button"
@@ -125,11 +158,25 @@
               :aria-pressed="state.library.worldbookOpen"
               @click="props.onOpenWorldbookLibrary"
             >
-              世界书角色
+              世界书
             </button>
           </div>
 
           <div class="char-info-character-library-actions">
+          <button
+            v-if="!state.library.worldbookOpen"
+            class="char-info-library-icon-action"
+            title="刷新角色资料"
+            type="button"
+            :disabled="state.library.loading"
+            :aria-label="state.library.loading ? '正在刷新角色资料' : '刷新角色资料'"
+            @click="onRefreshLibrary"
+          >
+            <svg :class="{ spinning: state.library.loading }" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+              <path d="M20 5v6h-6" />
+            </svg>
+          </button>
             <button
               class="char-info-character-library-edit-action"
               type="button"
@@ -144,11 +191,10 @@
             </button>
             <button class="char-info-character-library-settings-action" type="button" aria-label="查看器设置" title="设置" @click="onOpenSettings">
               <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-                <path
-                  d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.08A1.7 1.7 0 0 0 12.34 18a1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.38 15a1.7 1.7 0 0 0-1.56-1.03H7v-2h.82a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.88L8.98 9l1.42-1.42.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 13.37 6.4V6h2v.4a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06L19.76 9l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 12H21v2h-.08A1.7 1.7 0 0 0 19.4 15Z"
-                />
+                <circle cx="12" cy="12" r="3.2" />
+                <path d="M10 2h4l.6 2.6 1.9.8 2.3-1.4 2.8 2.8-1.4 2.3.8 1.9 2 .5v3l-2 .5-.8 1.9 1.4 2.3-2.8 2.8-2.3-1.4-1.9.8L14 24h-4l-.6-2.6-1.9-.8L5.2 22l-2.8-2.8 1.4-2.3L3 15l-2-.5v-3l2-.5.8-1.9-1.4-2.3L5.2 4l2.3 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)" />
               </svg>
+              <span>设置</span>
             </button>
             <button type="button" aria-label="关闭角色资料库" @click="closeCharacterLibrary">×</button>
           </div>
@@ -161,12 +207,21 @@
             :force-mobile-layout="state.settings.forceMobileLayout"
             :theme-mode="state.settings.themeMode"
             @close="closeCharacterLibrary"
-            @open-current-chat="onOpenCurrentChatLibrary"
+            @open-current-chat="openRosterPage"
             @selection-changed="worldbookName => (activeWorldbookEditorTarget = worldbookName)"
             @summary-changed="summary => (worldbookLibrarySummary = summary)"
             @edit="onEditWorldbookCharacter"
           />
 
+          <LibraryActivity
+            v-else-if="showActivity"
+            :key="state.library.messageId"
+            :library="state.library"
+            :collapse="activityCollapse"
+            popup
+            @read="readActivity"
+            @open="openActivityCharacter"
+          />
           <template v-else>
             <div class="char-info-library-current-layout" :class="{ 'viewer-open': state.library.viewerOpen }">
               <div class="char-info-library-list-backdrop">
@@ -199,7 +254,7 @@
         </div>
 
         <p v-if="state.library.error" class="char-info-library-error">{{ state.library.error }}</p>
-        <p v-else-if="!state.library.loading && filteredCharacters.length === 0" class="char-info-library-empty">
+        <p v-else-if="!state.library.loading && filteredCharacters.length === 0" class="char-info-library-empty" role="status">
           没有符合筛选条件的角色。
         </p>
 
@@ -209,9 +264,10 @@
             :key="character.name"
             type="button"
             :class="{
-              active: selectedCharacterName === character.name,
+              active: selectedCharacter?.name === character.name,
               unread: state.library.unreadCharacterNames.includes(character.name),
             }"
+            :aria-current="selectedCharacter?.name === character.name ? 'true' : undefined"
             @click="openCharacter(character.name)"
           >
             <span class="char-info-library-avatar">
@@ -226,8 +282,17 @@
               <span v-else aria-hidden="true">{{ character.name.slice(0, 1) }}</span>
             </span>
             <span class="char-info-library-list-copy">
+              <small>{{ [character.race, character.identity.split(' · ')[0]].filter(Boolean).join(' · ') || '资料待补全' }}</small>
               <strong>{{ character.name }}</strong>
-              <small>{{ [character.race, character.identity].filter(Boolean).join(' · ') || '资料待补全' }}</small>
+              <span class="ci-roster-events">
+                <template v-if="character.events.length">
+                  <span
+                    v-for="(event, index) in character.events.slice(0, 2)" :key="index"
+                    :class="{ loss: event.rank >= 5 || (event.delta ?? 0) < 0, gain: (event.delta ?? 0) > 0 }">{{ event.text }}</span>
+                  <span v-if="character.events.length > 2">+{{ character.events.length - 2 }}</span>
+                </template>
+                <span v-else class="ci-roster-quiet">{{ character.notice }}</span>
+              </span>
             </span>
             <span class="char-info-library-list-meta">
               <span class="char-info-library-affinity">♡ {{ character.affinity ?? '—' }}</span>
@@ -312,8 +377,8 @@
           </button>
           <button type="button" aria-label="打开查看器设置" @click="onOpenSettings">
             <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.08A1.7 1.7 0 0 0 12.34 18a1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.38 15a1.7 1.7 0 0 0-1.56-1.03H7v-2h.82a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.88L8.98 9l1.42-1.42.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 13.37 6.4V6h2v.4a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06L19.76 9l-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 12H21v2h-.08A1.7 1.7 0 0 0 19.4 15Z" />
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M10 2h4l.6 2.6 1.9.8 2.3-1.4 2.8 2.8-1.4 2.3.8 1.9 2 .5v3l-2 .5-.8 1.9 1.4 2.3-2.8 2.8-2.3-1.4-1.9.8L14 24h-4l-.6-2.6-1.9-.8L5.2 22l-2.8-2.8 1.4-2.3L3 15l-2-.5v-3l2-.5.8-1.9-1.4-2.3L5.2 4l2.3 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)" />
             </svg>
             <span>设置</span>
           </button>
@@ -322,61 +387,14 @@
     </div>
 
               <section class="char-info-library-current-viewer" aria-label="当前聊天角色资料">
-                <header class="char-info-library-header">
-        <h2>{{ selectedCharacter?.name || '角色资料' }}</h2>
-        <div class="char-info-library-header-actions">
-          <button class="char-info-library-list-action" type="button" @click="onOpenLibraryList">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M5 6h14M5 12h14M5 18h14" />
-              <circle cx="3" cy="6" r="0.75" />
-              <circle cx="3" cy="12" r="0.75" />
-              <circle cx="3" cy="18" r="0.75" />
-            </svg>
-            <span>角色列表</span>
-          </button>
-          <button
-            v-if="selectedCharacter"
-            class="char-info-library-list-action char-info-library-profile-action"
-            type="button"
-            @click="props.onEditCurrentChatCharacterProfile(selectedCharacter.name)"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M4 19.5V15l10.8-10.8a2.1 2.1 0 0 1 3 0l2 2a2.1 2.1 0 0 1 0 3L9 20H4Z" />
-              <path d="m13.5 5.5 5 5" />
-            </svg>
-            <span>{{ selectedCharacter.hasProfileRecord ? '编辑档案' : '添加档案' }}</span>
-          </button>
-          <button
-            class="char-info-library-icon-action"
-            type="button"
-            :disabled="state.library.loading"
-            :aria-label="state.library.loading ? '正在刷新角色资料' : '刷新角色资料'"
-            @click="onRefreshLibrary"
-          >
-            <svg :class="{ spinning: state.library.loading }" aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M20 11a8 8 0 1 0-2.34 5.66" />
-              <path d="M20 5v6h-6" />
-            </svg>
-          </button>
-          <button
-            class="char-info-library-icon-action char-info-library-close-action"
-            type="button"
-            aria-label="关闭角色资料"
-            @click="closeCharacterLibrary"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m7 7 10 10M17 7 7 17" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
       <main class="char-info-library-viewer">
         <ViewerApp
           v-if="!state.library.viewerLoading && selectedCharacter && selectedCharacterYaml"
           :key="`${state.library.messageId}:${state.library.revision}:${selectedCharacter.name}`"
           :yaml-text="selectedCharacterYaml"
           :message-id="state.library.messageId"
+          :normal-card-style="state.settings.normalCardStyle"
+          :light="lightAppearance"
           :effects-enabled="state.settings.effectsEnabled"
           :force-mobile-layout="state.settings.forceMobileLayout"
           :font-size-adjustment="state.settings.fontSizeAdjustment"
@@ -388,6 +406,9 @@
           embedded
           read-only
         >
+          <template #activity>
+            <CharacterStatusPanel v-if="selectedCharacter && state.library" :character="selectedCharacter" :message-id="state.library.messageId" />
+          </template>
           <template #portrait-actions="{ authored }">
             <PortraitControls
               v-if="portraitControlsEnabled && !authored && selectedPortrait"
@@ -412,7 +433,7 @@
                 ? '正在准备最新角色资料…'
                 : state.library.loading
                   ? '正在读取角色资料…'
-                  : '暂时无法找到该角色的资料。'
+                  : '没有符合条件的角色，请调整搜索词或筛选条件。'
             }}
           </p>
         </div>
@@ -457,14 +478,16 @@
     </div>
   </Teleport>
 
-  <Teleport v-if="state.settingsView" :to="state.settingsView.host">
+  <Teleport v-if="state.settingsView" :to="isolatedSurface(state.settingsView.host)">
     <div
       class="char-info-settings-backdrop"
       :class="managerThemeClass(state.settings.themeMode)"
       @click.self="onCloseSettings"
     >
       <section
+        v-dialog-focus="onCloseSettings"
         class="char-info-settings-dialog"
+        tabindex="-1"
         role="dialog"
         aria-modal="true"
         aria-labelledby="char-info-settings-title"
@@ -505,8 +528,30 @@
                     <strong>界面主题</strong>
                   </span>
                   <select v-model="themeModeDraft" @change="applySettings">
-                    <option value="dark">深色</option>
                     <option value="light">浅色</option>
+                    <option value="parchment">羊皮纸</option>
+                    <option value="gray">深灰</option>
+                    <option value="dark">深蓝</option>
+                  </select>
+                </label>
+                <label>
+                  <span>
+                    <strong>角色动态</strong>
+                    <small>聊天内嵌显示在最新回复下方。选择浮窗后，点悬浮按钮查看动态。</small>
+                  </span>
+                  <select v-model="activityDisplayDraft" aria-label="角色动态" @change="applySettings">
+                    <option value="inline">聊天内嵌</option>
+                    <option value="popup">浮窗显示</option>
+                  </select>
+                </label>
+                <label>
+                  <span>
+                    <strong>普通角色卡样式</strong>
+                    <small>用于聊天和角色资料库中的无图角色，不影响立绘角色卡。</small>
+                  </span>
+                  <select v-model="normalCardStyleDraft" aria-label="普通角色卡样式" @change="applySettings">
+                    <option value="legacy">经典</option>
+                    <option value="folio-02">新版</option>
                   </select>
                 </label>
               </div>
@@ -978,6 +1023,7 @@
 </template>
 
 <script setup lang="ts">
+import { vDialogFocus } from '../char_info_shared/dialogFocus';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue';
 import { dump } from 'js-yaml';
 
@@ -990,6 +1036,10 @@ import PortraitControls from './PortraitControls.vue';
 import UpdateSettings from './UpdateSettings.vue';
 import type { UpdateController } from './selfUpdate';
 import { normalizeImageSourcePriorityEntries } from '../char_info_viewer/services/imageSourcePriority';
+import { isolatedSurface } from './isolatedSurface';
+import LibraryActivity from './LibraryActivity.vue';
+import CharacterStatusPanel from './CharacterStatusPanel.vue';
+import { summarizeActivity } from './characterStatus';
 import { buildCurrentCharacterViewerData } from './currentCharacterLibrary';
 import { runCharInfoDiagnostics, type CharInfoDiagnosticReport, type DiagnosticStatus } from './diagnostics';
 import type { PortraitTarget } from './portraitData';
@@ -1037,6 +1087,7 @@ const props = defineProps<{
   saveFeedbackHandler: (cardKey: string, feedback: ViewerSaveFeedback) => void;
 }>();
 
+const feedHost = ref<HTMLElement | null>(null);
 const searchText = ref('');
 const activeFilter = ref<LibraryFilter>('all');
 const innerThoughtInboxOpen = ref(false);
@@ -1052,6 +1103,9 @@ const floorLimitDraft = ref(props.state.settings.activeFloorLimit);
 const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
+const activityDisplayDraft = ref(props.state.settings.activityDisplay);
+const normalCardStyleDraft = ref(props.state.settings.normalCardStyle);
+const lightAppearance = computed(() => ['light', 'parchment'].includes(props.state.settings.themeMode));
 const themeModeDraft = ref(props.state.settings.themeMode);
 const fontSizeAdjustmentDraft = ref(props.state.settings.fontSizeAdjustment);
 const debugEnabledDraft = ref(props.state.settings.debugEnabled);
@@ -1170,6 +1224,26 @@ function readPlayerLevel(messageId: number): number | null {
   }
 }
 
+const activityCollapse = computed(() => {
+  const { settings, library } = props.state;
+  return {
+    enabled: settings.collapseModeEnabled,
+    alwaysExpandRules: settings.alwaysExpandRules,
+    autoCollapseRules: settings.autoCollapseRules,
+    levelGapEnabled: settings.levelGapCollapseEnabled,
+    levelGap: settings.levelGapCollapseThreshold,
+    playerLevel: library && settings.levelGapCollapseEnabled ? readPlayerLevel(library.messageId) : null,
+  };
+});
+
+function readActivity(name: string): void {
+  const library = props.state.library;
+  if (!library) return;
+  const thought = library.innerThoughtInbox.find(entry => entry.name === name);
+  if (thought) thought.unread = false;
+  library.unreadCharacterNames = library.unreadCharacterNames.filter(n => n !== name);
+}
+
 const filterOptions: Array<{ value: LibraryFilter; label: string }> = [
   { value: 'all', label: '全部' },
   { value: 'present', label: '在场' },
@@ -1199,13 +1273,43 @@ function onAvatarError(url: string): void {
   failedAvatarUrls.value = new Set([...failedAvatarUrls.value, url]);
 }
 
+const popupActivity = computed(() => props.state.settings.activityDisplay === 'popup');
+const activityOpen = ref(false);
+const showActivity = computed(() => popupActivity.value && activityOpen.value &&
+  !props.state.library?.worldbookOpen && !props.state.library?.viewerOpen);
+
+function openActivityPage(): void {
+  props.onCloseLibraryViewer();
+  activityOpen.value = true;
+  props.onOpenCurrentChatLibrary();
+}
+
+function openRosterPage(): void {
+  activityOpen.value = false;
+  props.onOpenCurrentChatLibrary();
+}
+
+function openActivityCharacter(name: string): void {
+  activityOpen.value = false;
+  searchText.value = '';
+  activeFilter.value = 'all';
+  openCharacter(name);
+}
+
 function openCharacter(name: string): void {
   selectedCharacterName.value = name;
   props.onOpenLibraryCharacter(name);
 }
 
+const libraryEntry = ref<HTMLButtonElement | null>(null);
+function dismissLibraryLayer() {
+  if (innerThoughtInboxOpen.value) innerThoughtInboxOpen.value = false;
+  else closeCharacterLibrary();
+}
+
 function closeCharacterLibrary(): void {
   props.onCloseLibrary();
+  void nextTick(() => libraryEntry.value?.focus({ preventScroll: true }));
 }
 
 function openProfileEditorFromWizard(characterName: string): void {
@@ -1265,8 +1369,8 @@ const floatingButtonStyle = computed<CSSProperties>(() => {
 });
 
 const floatingButtonAriaLabel = computed(() => {
-  const unreadCount = props.state.library?.unreadCharacterNames.length ?? 0;
-  return unreadCount > 0 ? `打开当前角色列表，${unreadCount} 名角色的好感度有更新` : '打开当前角色列表';
+  const changes = props.state.library?.unreadCharacterNames.length ?? 0;
+  return [popupActivity.value ? '打开角色资料库 · 角色动态' : '打开角色资料库', changes && `${changes} 名角色的好感度有更新`, unreadThoughtCount.value && `${unreadThoughtCount.value} 条新心声`].filter(Boolean).join('，');
 });
 
 function openLibraryFromFloatingButton(): void {
@@ -1275,6 +1379,9 @@ function openLibraryFromFloatingButton(): void {
     return;
   }
 
+  searchText.value = '';
+  activeFilter.value = 'all';
+  activityOpen.value = popupActivity.value;
   props.onOpenLibraryList();
 }
 
@@ -1402,6 +1509,8 @@ function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   maxCardsPerMessageDraft.value = settings.maxCardsPerMessage;
   effectsEnabledDraft.value = settings.effectsEnabled;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
+  activityDisplayDraft.value = settings.activityDisplay;
+  normalCardStyleDraft.value = settings.normalCardStyle;
   themeModeDraft.value = settings.themeMode;
   fontSizeAdjustmentDraft.value = settings.fontSizeAdjustment;
   debugEnabledDraft.value = settings.debugEnabled;
@@ -1434,6 +1543,8 @@ function applySettings(): void {
     unlimitedCardsPerMessage: Number(maxCardsPerMessageDraft.value) === 0,
     effectsEnabled: effectsEnabledDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,
+    activityDisplay: activityDisplayDraft.value,
+    normalCardStyle: normalCardStyleDraft.value,
     themeMode: themeModeDraft.value,
     fontSizeAdjustment: Number(fontSizeAdjustmentDraft.value),
     debugEnabled: debugEnabledDraft.value,
@@ -1559,6 +1670,7 @@ const filteredCharacters = computed(() => {
   if (!library) return [];
 
   const query = searchText.value.toLocaleLowerCase('zh-Hans-CN');
+  const unread = new Set(library.innerThoughtInbox.filter(entry => entry.unread).map(entry => entry.name));
   return library.characters.filter(character => {
     if (activeFilter.value === 'present' && !character.inScene) return false;
     if (activeFilter.value === 'away' && character.inScene) return false;
@@ -1566,7 +1678,11 @@ const filteredCharacters = computed(() => {
     return [character.name, character.race, character.identity].some(value =>
       value.toLocaleLowerCase('zh-Hans-CN').includes(query),
     );
-  });
+  }).map(character => ({
+    ...character,
+    events: summarizeActivity(character).items,
+    notice: unread.has(character.name) ? '未读心里话' : '本楼暂无变化',
+  }));
 });
 
 const activeFilterLabel = computed(
@@ -1578,7 +1694,7 @@ const selectedCharacter = computed(() => {
   const library = props.state.library;
   if (!library) return null;
   return (
-    library.characters.find(character => character.name === selectedCharacterName.value) ??
+    filteredCharacters.value.find(character => character.name === selectedCharacterName.value) ??
     filteredCharacters.value[0] ??
     null
   );
@@ -1638,12 +1754,6 @@ watch(
   },
 );
 
-watch(activeFilter, () => {
-  if (!filteredCharacters.value.some(character => character.name === selectedCharacterName.value)) {
-    selectedCharacterName.value = filteredCharacters.value[0]?.name ?? '';
-  }
-});
-
 onMounted(() => {
   const hostWindow = window.parent;
   hostWindow.addEventListener('resize', keepFloatingUiInViewport);
@@ -1660,32 +1770,84 @@ onBeforeUnmount(() => {
 
 <style>
 .char-info-theme-dark {
-  --ci-bg: #121417;
-  --ci-surface: #1b1e22;
-  --ci-surface-raised: #23272c;
-  --ci-surface-soft: #2c3137;
-  --ci-input: #0f1114;
-  --ci-border: #494236;
-  --ci-border-strong: #6a5b43;
-  --ci-text: #f7f2e9;
-  --ci-text-secondary: #d9cfbf;
-  --ci-text-muted: #aea290;
-  --ci-primary: #d2ac6d;
-  --ci-primary-strong: #b88a46;
-  --ci-primary-soft: rgb(210 172 109 / 18%);
-  --ci-primary-rgb: 210 172 109;
-  --ci-on-primary: #1d1811;
-  --ci-overlay: rgb(5 6 7 / 80%);
-  --ci-header: rgb(22 24 27 / 98%);
-  --ci-success: #88a18e;
-  --ci-danger: #d4878c;
-  --ci-affinity: #f1b4c1;
-  --ci-warning: #d2ad71;
-  --ci-shadow: rgb(0 0 0 / 58%);
+  --ci-bg: #101725;
+  --ci-header: #151f31;
+  --ci-surface: #192438;
+  --ci-surface-raised: #202e45;
+  --ci-surface-soft: #283954;
+  --ci-input: #101a2c;
+  --ci-border: #30415b;
+  --ci-border-strong: #485e7e;
+  --ci-text: #f2f6ff;
+  --ci-text-secondary: #cfdbef;
+  --ci-text-muted: #a6b8d1;
+  --ci-primary-strong: #d6e5ff;
+  --ci-on-primary: #0b1a31;
+  --ci-success-rgb: 120 223 190;
+  --ci-danger: #ff9eac;
+  --ci-affinity: #f4adca;
+  --ci-warning: #f3cd88;
+  --ci-toggle-off: #596c87;
+  --ci-toggle-on: #228365;
+  --ci-primary-rgb: 158 194 255;
+  --ci-overlay: rgb(9 15 26 / 72%);
+  --ci-shadow: rgb(5 10 20 / 50%);
+  color-scheme: dark;
+}
+
+.char-info-theme-gray {
+  --ci-bg: #17181b;
+  --ci-header: #1d1f23;
+  --ci-surface: #222429;
+  --ci-surface-raised: #2a2d32;
+  --ci-surface-soft: #35383e;
+  --ci-input: #16171a;
+  --ci-border: #3a3e45;
+  --ci-border-strong: #595e68;
+  --ci-text: #f5f5f6;
+  --ci-text-secondary: #d9dadd;
+  --ci-text-muted: #b4b8c0;
+  --ci-primary-strong: #f5e6c8;
+  --ci-on-primary: #231d14;
+  --ci-success-rgb: 141 215 189;
+  --ci-danger: #ff9f9f;
+  --ci-affinity: #efb0c5;
+  --ci-warning: #f4cd8b;
+  --ci-toggle-off: #676c75;
+  --ci-toggle-on: #287e65;
+  --ci-primary-rgb: 232 207 161;
+  --ci-overlay: rgb(9 15 26 / 72%);
+  --ci-shadow: rgb(5 10 20 / 50%);
   color-scheme: dark;
 }
 
 .char-info-theme-light {
+  --ci-bg: #edf1f7;
+  --ci-header: #f8faff;
+  --ci-surface: #ffffff;
+  --ci-surface-raised: #f3f6fc;
+  --ci-surface-soft: #e4ebf6;
+  --ci-input: #ffffff;
+  --ci-border: #d0daea;
+  --ci-border-strong: #96a8c1;
+  --ci-text: #18243a;
+  --ci-text-secondary: #354861;
+  --ci-text-muted: #51637c;
+  --ci-primary-strong: #1c4285;
+  --ci-on-primary: #ffffff;
+  --ci-success-rgb: 17 102 77;
+  --ci-danger: #9e2942;
+  --ci-affinity: #9e3459;
+  --ci-warning: #815512;
+  --ci-toggle-off: #73849c;
+  --ci-toggle-on: #16765c;
+  --ci-primary-rgb: 47 85 155;
+  --ci-overlay: rgb(9 15 26 / 32%);
+  --ci-shadow: rgb(5 10 20 / 20%);
+  color-scheme: light;
+}
+
+.char-info-theme-parchment {
   --ci-bg: #e3ded6;
   --ci-surface: #f0ece6;
   --ci-surface-raised: #f6f2ec;
@@ -1696,20 +1858,36 @@ onBeforeUnmount(() => {
   --ci-text: #1f1d1a;
   --ci-text-secondary: #403a34;
   --ci-text-muted: #5d544a;
-  --ci-primary: #6b4a22;
   --ci-primary-strong: #513615;
   --ci-primary-soft: rgb(107 74 34 / 12%);
   --ci-primary-rgb: 107 74 34;
   --ci-on-primary: #fff8ee;
   --ci-overlay: rgb(31 27 23 / 28%);
   --ci-header: rgb(216 208 197 / 98%);
-  --ci-success: #365844;
+  --ci-success-rgb: 54 88 68;
+  --ci-toggle-off: #847767;
+  --ci-toggle-on: #426d53;
   --ci-danger: #873941;
   --ci-affinity: #9a3552;
   --ci-warning: #68451f;
   --ci-shadow: rgb(58 47 36 / 24%);
   color-scheme: light;
 }
+
+:where(.char-info-theme-dark, .char-info-theme-gray, .char-info-theme-light, .char-info-theme-parchment) {
+  --ci-success: rgb(var(--ci-success-rgb));
+  --ci-primary: rgb(var(--ci-primary-rgb));
+  --ci-primary-soft: rgb(var(--ci-primary-rgb) / 13%);
+  --ci-danger-soft: color-mix(in srgb, var(--ci-danger) 12%, transparent);
+  color: var(--ci-text);
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
+  accent-color: var(--ci-primary);
+  scrollbar-color: var(--ci-border-strong) transparent;
+}
+
+.ci-feed-host { display: contents; }
+.mes_block:has(#curEditTextarea) > .ci-feed-host { display: none; }
 
 .char-info-runtime-root {
   display: contents;
@@ -1809,9 +1987,9 @@ onBeforeUnmount(() => {
   padding: 7px 14px;
   font: inherit;
   font-size: 0.92rem;
-  border: 1px solid rgba(232, 210, 171, 0.24);
+  border: 1px solid var(--ci-border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--ci-surface-soft);
   color: inherit;
   cursor: pointer;
 }
@@ -1824,13 +2002,14 @@ onBeforeUnmount(() => {
 
 .char-info-settings-dialog button.primary {
   border-color: var(--ci-primary);
-  background: rgba(217, 184, 122, 0.16);
+  background: var(--ci-primary);
+  color: var(--ci-on-primary);
 }
 
 .char-info-settings-dialog button.char-info-settings-danger-active {
-  border-color: rgba(255, 123, 123, 0.62);
-  background: rgba(255, 85, 85, 0.14);
-  color: #ffb1b1;
+  border-color: var(--ci-danger);
+  background: var(--ci-danger-soft);
+  color: var(--ci-danger);
 }
 
 .char-info-settings-body {
@@ -2177,7 +2356,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid rgba(232, 210, 171, 0.13);
+  border-top: 1px solid var(--ci-border);
 }
 
 .char-info-diagnostic-report-title {
@@ -2349,9 +2528,9 @@ onBeforeUnmount(() => {
   height: 26px;
   flex: 0 0 auto;
   appearance: none;
-  border: 1px solid rgba(232, 210, 171, 0.3);
+  border: 1px solid var(--ci-border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--ci-toggle-off);
   cursor: pointer;
   transition:
     background 140ms ease,
@@ -2365,7 +2544,7 @@ onBeforeUnmount(() => {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #aaa5af;
+  background: white;
   content: '';
   transition:
     transform 140ms ease,
@@ -2374,11 +2553,11 @@ onBeforeUnmount(() => {
 
 .char-info-settings-switch input.char-info-settings-priority-toggle:checked {
   border-color: var(--ci-primary);
-  background: rgba(217, 184, 122, 0.3);
+  background: var(--ci-toggle-on);
 }
 
 .char-info-settings-switch input.char-info-settings-priority-toggle:checked::after {
-  background: #f1d69f;
+  background: white;
   transform: translateX(20px);
 }
 
@@ -2386,7 +2565,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(232, 210, 171, 0.13);
+  border-top: 1px solid var(--ci-border);
 }
 
 .char-info-settings-priority-editor > p {
@@ -2413,7 +2592,7 @@ onBeforeUnmount(() => {
   width: 28px;
   height: 28px;
   place-items: center;
-  border: 1px solid rgba(217, 184, 122, 0.26);
+  border: 1px solid rgb(var(--ci-primary-rgb) / 0.26);
   border-radius: 50%;
   color: var(--ci-primary);
   font-size: 0.75rem;
@@ -2435,7 +2614,7 @@ onBeforeUnmount(() => {
 
 .char-info-settings-priority-row input[type='text']:focus {
   border-color: var(--ci-primary);
-  outline: 2px solid rgba(217, 184, 122, 0.14);
+  outline: 2px solid rgb(var(--ci-primary-rgb) / 0.14);
 }
 
 .char-info-settings-priority-actions,
@@ -2462,8 +2641,8 @@ onBeforeUnmount(() => {
 }
 
 .char-info-settings-priority-footer button:last-child {
-  border-color: rgba(217, 184, 122, 0.48);
-  color: #f0d49d;
+  border-color: rgb(var(--ci-primary-rgb) / 0.48);
+  color: var(--ci-primary);
 }
 
 .char-info-settings-switch input {
@@ -2535,7 +2714,7 @@ onBeforeUnmount(() => {
 }
 
 .char-info-library-floating-button:focus-visible {
-  outline: 2px solid #f0cf8e;
+  outline: 2px solid var(--ci-primary);
   outline-offset: 3px;
 }
 
@@ -2550,7 +2729,7 @@ onBeforeUnmount(() => {
   display: block;
   width: 11px;
   height: 11px;
-  border: 2px solid #17171f;
+  border: 2px solid var(--ci-bg);
   border-radius: 50%;
   background: #ff435f;
   box-shadow: 0 0 0 2px rgba(255, 67, 95, 0.16);
@@ -2606,7 +2785,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 15px 16px 12px;
-  border-bottom: 1px solid rgba(232, 210, 171, 0.14);
+  border-bottom: 1px solid var(--ci-border);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -2680,9 +2859,9 @@ onBeforeUnmount(() => {
   height: 38px;
   padding: 0;
   place-items: center;
-  border: 1px solid rgba(232, 210, 171, 0.24);
+  border: 1px solid var(--ci-border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--ci-surface-soft);
   color: inherit;
   cursor: pointer;
   font-size: 1.15rem;
@@ -2773,7 +2952,7 @@ onBeforeUnmount(() => {
   height: 22px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--ci-primary), var(--ci-primary-strong));
-  box-shadow: 0 0 12px rgba(217, 184, 122, 0.3);
+  box-shadow: 0 0 12px rgb(var(--ci-primary-rgb) / 0.3);
   content: '';
   transform: translateY(-50%);
 }
@@ -2920,20 +3099,20 @@ onBeforeUnmount(() => {
 .char-info-library-list-action {
   gap: 8px;
   padding: 0 13px;
-  background: rgba(217, 184, 122, 0.12);
+  background: rgb(var(--ci-primary-rgb) / 0.12);
   font-weight: 650;
 }
 
 .char-info-library-icon-action {
   width: 40px;
   padding: 0;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--ci-surface-soft);
 }
 
 .char-info-library-close-action:hover:not(:disabled) {
-  border-color: rgba(255, 126, 144, 0.42) !important;
-  background: rgba(255, 92, 117, 0.12) !important;
-  color: #ffbac5 !important;
+  border-color: var(--ci-danger) !important;
+  background: var(--ci-danger-soft) !important;
+  color: var(--ci-danger) !important;
 }
 
 .char-info-library-header-actions svg {
@@ -3090,12 +3269,12 @@ onBeforeUnmount(() => {
 .char-info-library-error,
 .char-info-library-empty {
   padding: 18px 16px;
-  color: #aaa5b2;
+  color: var(--ci-text-muted);
   font-size: 0.82rem;
 }
 
 .char-info-library-error {
-  color: #ffadad;
+  color: var(--ci-danger);
 }
 
 .char-info-library-viewer {
@@ -3127,7 +3306,7 @@ onBeforeUnmount(() => {
   display: grid;
   min-height: 100%;
   place-content: center;
-  color: #9893a0;
+  color: var(--ci-text-muted);
   text-align: center;
 }
 
@@ -3186,7 +3365,7 @@ onBeforeUnmount(() => {
 }
 
 .char-info-library-viewer-mobile-dock button:focus-visible {
-  outline: 2px solid #f0cf8e;
+  outline: 2px solid var(--ci-primary);
   outline-offset: -2px;
 }
 
@@ -3371,7 +3550,7 @@ onBeforeUnmount(() => {
   .char-info-library-mobile-heading p {
     margin: 4px 0 0;
     overflow: hidden;
-    color: #aaa7b1;
+    color: var(--ci-text-muted);
     font-size: 0.72rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3471,7 +3650,7 @@ onBeforeUnmount(() => {
   }
 
   .char-info-library-mobile-dock button:focus-visible {
-    outline: 2px solid #f0cf8e;
+    outline: 2px solid var(--ci-primary);
     outline-offset: -2px;
   }
 
@@ -3630,7 +3809,7 @@ onBeforeUnmount(() => {
 .char-info-library-list-dialog.force-mobile-layout .char-info-library-mobile-heading p {
   margin: 4px 0 0;
   overflow: hidden;
-  color: #aaa7b1;
+  color: var(--ci-text-muted);
   font-size: 0.72rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3730,7 +3909,7 @@ onBeforeUnmount(() => {
 }
 
 .char-info-library-list-dialog.force-mobile-layout .char-info-library-mobile-dock button:focus-visible {
-  outline: 2px solid #f0cf8e;
+  outline: 2px solid var(--ci-primary);
   outline-offset: -2px;
 }
 
@@ -3959,6 +4138,23 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.char-info-character-library-actions .char-info-character-library-settings-action {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ci-text);
+  border-color: color-mix(in srgb, var(--ci-primary) 52%, transparent);
+  background: color-mix(in srgb, var(--ci-primary) 12%, var(--ci-surface-soft));
+}
+
+.char-info-character-library-actions .char-info-character-library-settings-action:is(:hover, :focus-visible) {
+  border-color: var(--ci-primary);
+}
+
 .char-info-character-library-actions svg {
   width: 19px;
   height: 19px;
@@ -4087,9 +4283,7 @@ onBeforeUnmount(() => {
     grid-row: 1;
   }
 
-  .char-info-character-library-actions .char-info-character-library-settings-action {
-    display: none;
-  }
+
 
   .char-info-character-library-body {
     flex: 1 1 auto;
@@ -4143,9 +4337,7 @@ onBeforeUnmount(() => {
   grid-row: 1;
 }
 
-.char-info-character-library.force-mobile-layout .char-info-character-library-actions .char-info-character-library-settings-action {
-  display: none;
-}
+
 
 .char-info-character-library.force-mobile-layout .char-info-library-current-layout {
   display: block;
@@ -4174,3 +4366,6 @@ onBeforeUnmount(() => {
   border-right: 0;
 }
 </style>
+
+<style lang="scss" src="./libraryCard.scss"></style>
+<style lang="scss" src="./libraryShell.scss"></style>

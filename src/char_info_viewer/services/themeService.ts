@@ -1,3 +1,5 @@
+import { normalizeFlagStyle } from '../../char_info_shared/flagStyles.ts';
+import { normalizeEmblem } from '../../char_info_shared/emblems.ts';
 import type { CharacterData, ThemeResolved } from '../types';
 import { matchCharacterProfile, type CharacterProfileMatch } from '../../char_info_shared/characterName.ts';
 import {
@@ -267,6 +269,9 @@ function hasUntrustedImageSyntax(data: CharacterData): boolean {
 
 function stripUntrustedImageData(data: CharacterData): CharacterData {
   const resolved = { ...data };
+  delete resolved.custom_inkcolor;
+  delete resolved.emblem;
+  delete resolved.flagStyle;
   delete resolved.角色图片;
   delete resolved.立绘;
   delete resolved.特殊立绘;
@@ -337,12 +342,18 @@ function applyVisualAppearance(data: CharacterData, visualConfig: unknown): Char
 
   const raceColor = normalizeCustomHexColor(config.custom_racecolor);
   const tierColor = normalizeCustomHexColor(config.custom_tiercolor);
+  const inkColor = normalizeCustomHexColor(config.custom_inkcolor);
   const entranceQuote = typeof config.登场台词 === 'string' ? config.登场台词.trim() : '';
-  if (!raceColor && !tierColor && !entranceQuote) return data;
+  const emblem = normalizeEmblem(config.emblem);
+  const flagStyle = normalizeFlagStyle(config.flagStyle);
+  if (!raceColor && !tierColor && !inkColor && !entranceQuote && !emblem && !flagStyle) return data;
 
   const resolved = { ...data };
+  if (emblem) resolved.emblem = emblem;
+  if (flagStyle) resolved.flagStyle = flagStyle;
   if (raceColor) resolved.custom_racecolor = raceColor;
   if (tierColor) resolved.custom_tiercolor = tierColor;
+  if (inkColor) resolved.custom_inkcolor = inkColor;
   if (entranceQuote) resolved.登场台词 = entranceQuote;
   return resolved;
 }

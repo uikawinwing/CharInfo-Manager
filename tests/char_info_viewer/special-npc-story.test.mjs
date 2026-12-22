@@ -3,11 +3,15 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const sheetSource = await readFile(
-  new URL('../../src/char_info_viewer/components/illustrated/IllustratedCharacterSheet.vue', import.meta.url),
+  new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedDefaultSheet.vue', import.meta.url),
   'utf8',
 );
 const profileSource = await readFile(
-  new URL('../../src/char_info_viewer/components/illustrated/IllustratedProfilePanel.vue', import.meta.url),
+  new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedProfilePanel.vue', import.meta.url),
+  'utf8',
+);
+const controllerSource = await readFile(
+  new URL('../../src/char_info_viewer/components/illustrated/core/useIllustratedSheetController.ts', import.meta.url),
   'utf8',
 );
 
@@ -19,14 +23,10 @@ function sectionBetween(source, start, end) {
   return source.slice(startIndex, endIndex);
 }
 
-test('立绘角色卡 档案只在有自定义故事时显示资料/故事二级切换，并保持六项主导航', () => {
-  assert.match(
-    sheetSource,
-    /const tabs = computed<IllustratedTab\[\]>\(\(\) => \[[\s\S]*?\{ key: 'overview', label: '首页' \},[\s\S]*?\{ key: 'characterPanel', label: '面板' \},[\s\S]*?\{ key: 'profile', label: '档案' \},[\s\S]*?\{ key: 'skills', label: '技能' \},[\s\S]*?\{ key: 'holdings', label: '持有' \},[\s\S]*?\{ key: 'divinity', label: '登神' \},[\s\S]*?\]\);/u,
-  );
-  assert.match(sheetSource, /v-if="specialNpc && hasCustomStorySections"[\s\S]*?资料[\s\S]*?故事/u);
-  assert.match(sheetSource, /const activeProfileSubview = ref<'info' \| 'story'>\('info'\)/u);
-  assert.match(sheetSource, /if \(tab === 'profile'\) activeProfileSubview\.value = 'info';/u);
+test('立绘角色卡 档案直接接续自定义故事，不另设二级切换', () => {
+  assert.match(sheetSource, /<IllustratedProfilePanel[\s\S]*?<article v-if="hasCustomStorySections" class="illustrated-profile-story-view">/u);
+  assert.doesNotMatch(sheetSource, /selectProfileSubview|class="illustrated-profile-subnav"/u);
+  assert.doesNotMatch(controllerSource, /activeProfileSubview/u);
 });
 
 test('自定义故事严格使用 metadata story sections 和作者署名，不在故事视图重复原始 backstory', () => {
@@ -35,7 +35,7 @@ test('自定义故事严格使用 metadata story sections 和作者署名，不�
     '<template v-else-if="activeSpecialTab === \'profile\'">',
     '<template v-else-if="activeSpecialTab === \'skills\'">',
   );
-  const storyView = sectionBetween(profileTemplate, '<article v-else class="illustrated-profile-story-view">', '</article>');
+  const storyView = sectionBetween(profileTemplate, '<article v-if="hasCustomStorySections" class="illustrated-profile-story-view">', '</article>');
 
   assert.match(storyView, /vm\.storyAuthorText/u);
   assert.match(storyView, /v-for="\(section, index\) in vm\.storySections"/u);
@@ -57,9 +57,15 @@ test('作者、版本和作者说明在资料页使用独立作者信息块，�
 
 test('没有自定义故事时不显示二级切换，并把原始背景故事作为档案 fallback', () => {
   assert.match(
-    sheetSource,
-    /const profileFallbackBackstoryText = computed\(\(\) =>[\s\S]*?props\.specialNpc && !hasCustomStorySections\.value \? props\.vm\.backstoryText : ''/u,
+    controllerSource,
+    /const profileFallbackBackstoryText = computed\(\(\) =>[\s\S]*?readSpecialNpc\(\) && !hasCustomStorySections\.value \? readVm\(\)\.backstoryText : ''/u,
   );
+  assert.match(
+    controllerSource,
+    /hasCustomStorySections = computed\(\(\) => readSpecialNpc\(\) && readVm\(\)\.storySections\.length > 0\)/u,
+  );
+  assert.match(sheetSource, /^\s+profileFallbackBackstoryText,$/mu);
+  assert.match(sheetSource, /^\s+hasCustomStorySections,$/mu);
   assert.match(sheetSource, /:backstory-text="profileFallbackBackstoryText"/u);
   assert.match(profileSource, /backstoryText\?: string/u);
   assert.match(profileSource, /\{ title: '背景故事', text: props\.backstoryText \}/u);
@@ -73,7 +79,7 @@ test('立绘角色卡 故事页复用 detail panels 整页滚动，并提供 mob
   );
   assert.match(
     sheetSource,
-    /@mixin illustrated-mobile-content[\s\S]*?\.illustrated-profile-story-section p\s*\{[\s\S]*?font-size:\s*calc\(12px \+ var\(--ci-font-size-adjust, 0px\)\);[\s\S]*?line-height:\s*1\.78;/u,
+    /@mixin illustrated-mobile-content[\s\S]*?\.illustrated-profile-story-section p\s*\{[\s\S]*?font-size:\s*calc\(13\.5px \+ var\(--ci-font-size-adjust, 0px\)\);[\s\S]*?line-height:\s*1\.72;/u,
   );
   assert.doesNotMatch(sheetSource, /\.illustrated-profile-story-section\s*\{[^}]*overflow-y:\s*(auto|scroll)/u);
 });

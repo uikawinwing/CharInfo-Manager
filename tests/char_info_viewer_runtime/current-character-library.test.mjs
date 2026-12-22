@@ -5,6 +5,8 @@ import test from 'node:test';
 import {
   buildCurrentCharacterViewerData,
   collectChangedAffinityNames,
+  collectStatusEffects,
+  trackAffinityChanges,
   collectCurrentCharacterSnapshots,
   updateInnerThoughtInbox,
 } from '../../src/char_info_viewer_runtime/currentCharacterLibrary.ts';
@@ -199,7 +201,7 @@ test('角色档案编辑器的步骤阻挡提示渲染在编辑器 iframe 内，
   assert.match(source, /v-if="editorNotice" class="editor-notice" role="alert" aria-live="assertive"/u);
   assert.match(source, /function showEditorNotice\(message: string\)/u);
   assert.match(source, /!profile\.characterName\.trim\(\)\) showEditorNotice\('请先填写角色全名。'\)/u);
-  assert.match(source, /step === 5\) showEditorNotice\('请先添加图片直链，或在 ImgBed 上传并取得图库 URL/u);
+  assert.match(source, /step === 5\) \{\s*activeStep\.value = 4;\s*galleryStep\.value\?\.reportMissingMedia\(\)/u);
   assert.doesNotMatch(source, /toastr\.warning/u);
 });
 
@@ -265,4 +267,27 @@ test('世界书角色库与当前聊天角色库共用角色档案编辑器入�
   assert.match(overlaySource, /onReturnToLibrary: options\.onReturnToLibrary/u);
   assert.match(appSource, /v-if="modeSelection && props\.onReturnToLibrary"/u);
   assert.match(appSource, /← 返回角色资料库/u);
+});
+
+test('动态以首次快照为基准，刷新保留最近一次真实变化，缺值和换聊天不产生差值', () => {
+  const snapshot = affinity => collectCurrentCharacterSnapshots({ stat_data: { 关系列表: { 洛汐: { 好感度: affinity } } } });
+  const initial = snapshot(0);
+  trackAffinityChanges(initial, [], 1);
+  assert.equal(initial[0].affinityChange, undefined);
+  const next = snapshot(3);
+  trackAffinityChanges(next, initial, 2);
+  const refresh = snapshot(3);
+  trackAffinityChanges(refresh, next, 3);
+  assert.deepEqual(refresh[0].affinityChange, { from: 0, messageId: 2 });
+  const lower = snapshot(-1);
+  trackAffinityChanges(lower, refresh, 4);
+  assert.deepEqual(lower[0].affinityChange, { from: 3, messageId: 4 });
+  const unknown = snapshot(null);
+  trackAffinityChanges(unknown, lower, 5);
+  assert.equal(unknown[0].affinityChange, undefined);
+});
+
+test('动态保留增减益、层数、持续时间和来源', () => {
+  assert.deepEqual(collectStatusEffects({ 状态效果: { 潮息: { 类型: '增益', 层数: 2, 剩余时间: '3 回合', 来源: '屏障', 效果: '减伤' }, 无效: null } }),
+    [{ name: '潮息', type: '增益', stacks: 2, duration: '3 回合', source: '屏障', description: '减伤' }]);
 });

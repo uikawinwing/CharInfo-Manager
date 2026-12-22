@@ -73,7 +73,7 @@ test('完整编辑 Step 1 可从当前聊天选角色或让系统自动建立保
   assert.match(profileEditorSource, /profile\.gallery\.some\(image => image\.sources\.some\(source => isSupportedRemoteMediaUrl\(source\)\)\)/u);
   assert.match(profileEditorSource, /profile\.remoteGalleryUrl\?\.trim\(\) && isHttpsUrl\(profile\.remoteGalleryUrl\)/u);
   assert.match(profileEditorSource, /请先填写角色全名/u);
-  assert.match(profileEditorSource, /请先添加图片直链，或在 ImgBed 上传并取得图库 URL/u);
+  assert.match(profileEditorSource, /galleryStep\.value\?\.reportMissingMedia\(\)/u);
 });
 
 test('入口和快速建立保持移动安全区，并用双色票券卡区分两种模式', () => {
@@ -81,8 +81,8 @@ test('入口和快速建立保持移动安全区，并用双色票券卡区分�
   assert.match(profileEditorSource, /--ci-mobile-safe-bottom: max\(env\(safe-area-inset-bottom, 0px\), 18px\);/u);
   assert.match(profileEditorSource, /class="mode-choice-ticket-label">FLASH<\/span>/u);
   assert.match(profileEditorSource, /class="mode-choice-ticket-label">PRO<\/span>/u);
-  assert.match(profileEditorSource, /\.mode-choice-card\.flash\s*\{[\s\S]*?--mode-accent-rgb: 225 173 93;/u);
-  assert.match(profileEditorSource, /\.mode-choice-card\.pro\s*\{[\s\S]*?--mode-accent-rgb: 143 169 237;/u);
+  assert.match(profileEditorSource, /\.mode-choice-card\.flash\s*\{[\s\S]*?--mode-accent-rgb: var\(--ci-success-rgb\);/u);
+  assert.match(profileEditorSource, /\.mode-choice-card\s*\{[\s\S]*?--mode-accent-rgb: var\(--ci-primary-rgb\);/u);
   assert.match(profileEditorSource, /@media \(max-width: 900px\)[\s\S]*?\.flash-source-grid,[\s\S]*?grid-template-columns: 1fr;/u);
   assert.match(profileEditorSource, /function scheduleFlashReturn\(\)[\s\S]*?props\.onReturnToLibrary\(\)[\s\S]*?700\);/u);
 });

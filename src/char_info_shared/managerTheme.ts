@@ -1,4 +1,4 @@
-export const CHAR_INFO_THEME_MODES = ['dark', 'light'] as const;
+export const CHAR_INFO_THEME_MODES = ['dark', 'gray', 'light', 'parchment'] as const;
 
 export type CharInfoThemeMode = (typeof CHAR_INFO_THEME_MODES)[number];
 

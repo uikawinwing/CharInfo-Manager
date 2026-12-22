@@ -1,6 +1,6 @@
 import JSON5 from 'json5';
 
-import { managedFields, variableError, type CustomVariables } from './customVariables.ts';
+import { managedFields, promotedFields, variableError, type CustomVariables } from './customVariables.ts';
 
 // Only inspect the generated call after the profile JSON. Never evaluate worldbook code.
 const profileWrite = /\bsetLocalVar\s*\(\s*`char_info\.profiles\[\$\{JSON\.stringify\(npcName\)\}\]`\s*,\s*\{/;
@@ -53,6 +53,7 @@ export function readExtraOutputFields(code: string, profile: Record<string, unkn
   for (const field of outputFields(code.slice(call.index + call[0].length))) {
     if (/^(?:schema_version|gallery|metadata|custom_variable_keys)\s*:/.test(field)) continue;
     if (/^aliases\s*:\s*profile\.aliases$/.test(field) && Array.isArray(profile.aliases)) continue;
+    if (field === 'custom_inkcolor: profile.inkColor' || field === 'flagStyle: profile.flagStyle' || field === 'emblem: profile.emblem') continue;
     if (field === '...Object.fromEntries(external)' || field === '...profile.customVariables') continue;
     if (/^\.\.\.\(profile\.(?:remoteGalleryUrl|galleryPackUrl|coverUrl|raceColor|tierColor|entranceQuote)\s*\?/.test(field)) continue;
     let item: CustomVariables;
@@ -64,8 +65,8 @@ export function readExtraOutputFields(code: string, profile: Record<string, unkn
       throw new Error(migrationError);
     }
     for (const [key, value] of Object.entries(item)) {
-      if (key === 'aliases') {
-        if (Object.hasOwn(extra, key)) throw new Error('手写角色别名重复，已停止自动编辑。');
+      if (Object.hasOwn(promotedFields, key)) {
+        if (Object.hasOwn(extra, key)) throw new Error(`手写字段“${key}”重复，已停止自动编辑。`);
         extra[key] = value;
         continue;
       }

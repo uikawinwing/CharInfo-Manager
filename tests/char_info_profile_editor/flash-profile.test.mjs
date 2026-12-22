@@ -236,3 +236,14 @@ test('旧聊天中无法迁移的同名变量会阻止覆盖，不静默过滤',
   assert.equal(value.customVariables.aliases, '旧数据');
   assert.throws(() => buildFlashWorldbookEntry(value), /保留字段/);
 });
+
+test('按别名重开带有 pre040 样式变量的 v3 聊天，不会与内置设置重复写入', () => {
+  const stored = { schema_version: 3, aliases: ['小雪'], flagStyle: 'arch', emblem: 'tree', custom_inkcolor: '#6242AC',
+    role_color: '#abc', custom_variable_keys: ['flagStyle', 'custom_inkcolor', 'emblem', 'role_color'] };
+  const read = readFlashProfileFromChatVariables('小雪', { char_info: { profiles: { 傲雪: stored } } });
+  assert.equal(read.characterName, '傲雪');
+  assert.equal(read.flagStyle, 'arch');
+  assert.equal(read.emblem, 'tree');
+  assert.equal(read.inkColor, '#6242AC');
+  assert.deepEqual(read.customVariables, { role_color: '#abc' });
+});
