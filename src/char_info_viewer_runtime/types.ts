@@ -8,6 +8,7 @@ import type { UpdateView } from './selfUpdate';
 
 export type RuntimeCardView = {
   key: string;
+  saveKey: string;
   renderKey: string;
   yamlText: string;
   host: HTMLElement;

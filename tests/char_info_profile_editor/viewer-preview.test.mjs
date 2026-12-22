@@ -58,6 +58,13 @@ test('角色卡预览 默认示例资料覆盖 立绘角色卡 每个分页所�
   assert.ok(Array.isArray(parsed.登神长阶?.法则) && parsed.登神长阶.法则.length > 0);
 });
 
+test('预览保留仅相册的可见性与封面字段', () => {
+  const image = { ...profile.gallery[0], viewerVisible: false, thumbnail: 'https://example.com/poster.png' };
+  const preview = buildProfileEditorViewerVisualOverride({ ...profile, gallery: [image] });
+  assert.equal(preview.config.gallery[0].viewer_visible, false);
+  assert.equal(preview.config.gallery[0].thumbnail, image.thumbnail);
+});
+
 test('角色卡预览 预览直接使用未保存 draft 的颜色、台词和完整 fallback sources', () => {
   const override = buildProfileEditorViewerVisualOverride(profile);
 
@@ -160,4 +167,12 @@ test('聊天预览使用当前角色的真实等级、属性及装备，兼容�
   assert.equal(data.属性.力量, 4);
   assert.equal(chatPreviewData('找不到', records), undefined);
   assert.equal(chatPreviewData('伊莉丝・德维尔', [...records, {name:'伊莉丝 德维尔',data:{}}]), undefined);
+});
+
+test('从别名打开聊天预览时使用选中关系的资料，保留原档案姓名', () => {
+  const records = [{ name: '小雪', data: { 等级: 10 } }, { name: '另一位', data: { 等级: 3 } }];
+  const preview = chatPreviewData('傲雪', records, '小雪', ['小雪']);
+  assert.equal(preview.姓名, '傲雪');
+  assert.equal(preview.等级, 10);
+  assert.equal(chatPreviewData('傲雪', records, '另一位', ['小雪']), undefined);
 });

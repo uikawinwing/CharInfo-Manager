@@ -2,6 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchCharacterProfile, normalizeCharacterNameForMatch } from '../../src/char_info_shared/characterName.ts';
 import { hasStatusPortrait } from '../../src/char_info_shared/characterProfile.ts';
+
+test('显式别名匹配完整档案，不猜后缀；完整姓名优先，别名冲突不任选', async () => {
+  const profile = { aliases: ['本名', '本 名'], gallery: [{ sources: ['https://img.example/main.webp'] }] };
+  const profiles = { '称号·本名': profile };
+  assert.deepEqual(matchCharacterProfile('本名', profiles), { kind: 'matched', mode: 'alias', key: '称号·本名', profile });
+  assert.equal(matchCharacterProfile('本名', { '称号·本名': {} }).kind, 'missing');
+  const visual = await resolveCharacterVisualConfigWithExtensions({ 姓名: '本名' }, { char_info: { profiles } });
+  assert.equal(visual.角色图片, profile.gallery[0].sources[0]);
+  assert.equal(visual.姓名, '本名');
+  assert.equal(matchCharacterProfile('本名', { ...profiles, 本名: {} }).mode, 'exact');
+  assert.equal(matchCharacterProfile('本名', { ...profiles, '本・名': {} }).mode, 'normalized');
+  assert.deepEqual(matchCharacterProfile('本名', { ...profiles, 乙: { aliases: ['本名'] } }), {
+    kind: 'ambiguous', keys: ['称号·本名', '乙'],
+  });
+});
 import {
   isSpecialNpcVisualData,
   resolveCharacterVisualConfigWithExtensions,

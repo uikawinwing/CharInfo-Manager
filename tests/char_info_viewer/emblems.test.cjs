@@ -55,7 +55,7 @@ test('自动、指定和关闭在预览、世界书、聊天读取和快速编�
     assert.equal(resolveEmblem(resolveCharacterVisualPreview(data, data.姓名, config))?.id, expected);
     assert.equal(resolveCharacterVisualPreview(data, data.姓名, config).flagStyle, profile.flagStyle);
     const saved = {};
-    new Function('setLocalVar', block.slice(block.indexOf('<%_') + 3, block.indexOf('_%>')))((path, value) => {
+    new Function('getLocalVar', 'setLocalVar', block.slice(block.indexOf('<%_') + 3, block.indexOf('_%>')))(() => undefined, (path, value) => {
       if (path.startsWith('char_info.profiles')) saved[data.姓名] = value;
     });
     const chat = { char_info: { profiles: saved } };

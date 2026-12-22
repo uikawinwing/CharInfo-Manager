@@ -17,8 +17,12 @@ export type ProfileEditorViewerVisualOverride = {
 
 export type ProfileEditorViewerPreviewSource = 'chat' | 'sample' | 'pasted';
 
-export function chatPreviewData(name: string, characters: EncounteredCharacterRecord[]): CharacterData | undefined {
-  const match = matchCharacterProfile(name, Object.fromEntries(characters.map(c => [c.name, c])));
+export function chatPreviewData(
+  name: string, characters: EncounteredCharacterRecord[], selectedName = '', aliases: string[] = [],
+): CharacterData | undefined {
+  // Use the selected relationship for an alias, but keep the canonical name for the unsaved visual override.
+  const selected = matchCharacterProfile(selectedName, { [name]: { aliases } });
+  const match = matchCharacterProfile(selected.kind === 'matched' ? selectedName : name, Object.fromEntries(characters.map(c => [c.name, c])));
   if (match.kind !== 'matched') return;
   const character = characters.find(c => c.name === match.key)!;
   return buildCurrentCharacterViewerData({ name: name.trim(), data: character.data });
@@ -161,6 +165,7 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
     characterName: normalized.characterName,
     config: {
       schema_version: CHAR_INFO_PROFILE_SCHEMA_VERSION,
+      ...(normalized.aliases?.length ? { aliases: normalized.aliases } : {}),
       __char_info_remote_gallery_scope: PROFILE_EDITOR_VIEWER_REMOTE_GALLERY_SCOPE,
       ...(normalized.raceColor ? { custom_racecolor: normalized.raceColor } : {}),
       ...(normalized.flagStyle ? { flagStyle: normalized.flagStyle } : {}),
@@ -172,6 +177,8 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
       gallery: normalized.gallery.map(image => ({
         title: image.title,
         sources: [...image.sources],
+        ...(image.thumbnail ? { thumbnail: image.thumbnail } : {}),
+        ...(image.viewerVisible === false ? { viewer_visible: false } : {}),
       })),
       ...(normalized.metadata ? { metadata: normalized.metadata } : {}),
     },

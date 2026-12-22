@@ -1,4 +1,5 @@
 import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage';
+import { CHAR_INFO_PROFILE_SCHEMA_VERSION } from '../char_info_shared/characterProfile.ts';
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
 import { normalizePortraitMediaUrlForBrowser } from '../char_info_viewer/services/imageUrl';
 import { resolveRemoteGalleryPresentation } from '../char_info_viewer/services/remoteGalleryService';
@@ -347,7 +348,7 @@ async function diagnoseCharacter(
     checks.push({
       status: 'fail',
       code: 'PROFILE_NAME_AMBIGUOUS',
-      title: '姓名归一化后对应多个角色档案',
+      title: '该姓名对应多个角色档案',
       detail: `候选档案为 ${profileMatch.keys.map(key => JSON.stringify(key)).join('、')}。请将消息中的姓名改为目标档案的完整姓名。`,
     });
     return { name, checks, media };
@@ -369,7 +370,7 @@ async function diagnoseCharacter(
       checks.push({
         status: 'warn',
         title: '检测到旧版视觉变量',
-        detail: `发现 ${legacyRoot}[${JSON.stringify(name)}]；请在角色档案编辑器重新保存为 char_info.profiles v2。`,
+        detail: `发现 ${legacyRoot}[${JSON.stringify(name)}]；请在角色档案编辑器重新保存为 char_info.profiles v${CHAR_INFO_PROFILE_SCHEMA_VERSION}。`,
       });
     }
     if (
@@ -387,7 +388,7 @@ async function diagnoseCharacter(
   } else {
     checks.push({
       status: 'pass',
-      title: profileMatch.mode === 'normalized' ? '通过姓名归一化找到角色档案' : '找到当前聊天角色档案',
+      title: profileMatch.mode === 'alias' ? '通过别名找到角色档案' : profileMatch.mode === 'normalized' ? '通过姓名归一化找到角色档案' : '找到当前聊天角色档案',
       detail: `char_info.profiles[${JSON.stringify(profileMatch.key)}] 对应消息姓名 ${JSON.stringify(name)}。`,
     });
   }

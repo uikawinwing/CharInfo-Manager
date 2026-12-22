@@ -30,6 +30,7 @@ export type ProfileEditorOverlayOptions = {
   worldbookName?: string;
   entryUid?: number;
   initialCharacterName?: string;
+  onCheckUpdate?: () => Promise<string>;
   onForceRefresh?: () => void | Promise<void>;
   onReturnToLibrary?: () => void;
 };
@@ -163,6 +164,7 @@ export function createProfileEditorOverlay(
           themeMode: options.themeMode ?? DEFAULT_CHAR_INFO_THEME_MODE,
           fontSizeAdjustment: options.fontSizeAdjustment ?? DEFAULT_VIEWER_FONT_SIZE_ADJUSTMENT,
           debugEnabled: options.debugEnabled ?? DEFAULT_VIEWER_DEBUG_ENABLED,
+          onCheckUpdate: options.onCheckUpdate,
           onForceRefresh: options.onForceRefresh,
           onReturnToLibrary: options.onReturnToLibrary,
           onClose: () => {

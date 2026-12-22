@@ -21,6 +21,10 @@
         <dd>{{ state.currentVersion ?? '开发版' }}</dd>
       </div>
       <div>
+        <dt>支持的档案格式</dt>
+        <dd>{{ PROFILE_FORMAT_RANGE }}</dd>
+      </div>
+      <div>
         <dt>最新正式版</dt>
         <dd>{{ state.latestVersion ?? '尚未检查到' }}</dd>
       </div>
@@ -57,7 +61,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { compareVersions, isStableVersion, type UpdateView } from './selfUpdate';
+import { PROFILE_FORMAT_RANGE } from '../char_info_shared/characterProfile';
+import { describeUpdate, type UpdateView } from './selfUpdate';
 
 const props = defineProps<{
   state: UpdateView;
@@ -73,18 +78,7 @@ const lastCheckedLabel = computed(() =>
   props.state.lastCheckedAt === null ? '尚未检查' : new Date(props.state.lastCheckedAt).toLocaleString('zh-CN'),
 );
 
-const resultLabel = computed(() => {
-  const { checking, error, currentVersion, latestVersion, lastCheckedAt } = props.state;
-  if (checking) return '正在检查最新正式版…';
-  if (error) return error;
-  if (lastCheckedAt === null) return '可手动检查，无需等到每日自动检查；受限时请稍后重试。';
-  if (!latestVersion) return '没有查询到可用的正式版本。';
-  if (!isStableVersion(currentVersion)) return '已完成检查。开发版不会自动切换到正式版。';
-  if (compareVersions(latestVersion, currentVersion) > 0) {
-    return props.autoUpdateEnabled ? '发现新版本，将在下次启动时尝试更新。' : '发现新版本，自动更新已关闭。';
-  }
-  return '已完成检查，目前没有更新的正式版。';
-});
+const resultLabel = computed(() => describeUpdate(props.state, props.autoUpdateEnabled));
 </script>
 
 <style scoped>

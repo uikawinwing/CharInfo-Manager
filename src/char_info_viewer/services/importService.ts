@@ -1,4 +1,5 @@
 import type { CharacterData } from '../types';
+import { currentChatId } from '../../char_info_shared/currentChatId.ts';
 import {
   asDivinityAbilityArray,
   asNamedObjectArray,
@@ -527,11 +528,12 @@ export function mergeCharacterIntoMvuData(data: CharacterData, currentVars: Mvu.
 
 async function waitForCondition(
   predicate: () => boolean | Promise<boolean>,
+  finished: () => boolean,
   timeoutMs = 2500,
   intervalMs = 50,
 ): Promise<boolean> {
   const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
+  while (!finished() && Date.now() - startedAt < timeoutMs) {
     if (await predicate()) return true;
     await new Promise(resolve => setTimeout(resolve, intervalMs));
   }
@@ -539,9 +541,22 @@ async function waitForCondition(
 }
 
 export async function importToMvuVariables(data: CharacterData, targetScope: MessageVariableScope): Promise<void> {
+  const chat = currentChatId();
+  const floor = targetScope.message_id;
+  const currentSwipe = () => getChatMessages(floor, { include_swipes: true })[0]?.swipe_id;
+  const swipe = currentSwipe();
+  const ensureTarget = () => {
+    if (!chat || chat !== currentChatId() || floor !== getLastMessageId() || swipe === undefined || swipe !== currentSwipe()) {
+      throw new Error('聊天、最新楼层或消息页已变化，请在当前角色卡重新导入。');
+    }
+  };
   await waitGlobalInitialized('Mvu');
-  const currentVars = Mvu.getMvuData(targetScope);
+  ensureTarget();
+  const original = Mvu.getMvuData(targetScope);
+  const currentVars = _.cloneDeep(original);
   const characterName = mergeCharacterIntoMvuData(data, currentVars);
+  const expected = currentVars.stat_data.关系列表[characterName];
+  if (_.isEqual(original.stat_data?.关系列表?.[characterName], expected)) return;
 
   const writeResult = Promise.resolve(Mvu.replaceMvuData(currentVars, targetScope));
   const writeSettled = writeResult.then(
@@ -550,14 +565,16 @@ export async function importToMvuVariables(data: CharacterData, targetScope: Mes
       throw error;
     },
   );
-  const readBackVerified = waitForCondition(() =>
-    _.has(Mvu.getMvuData(targetScope), `stat_data.关系列表.${characterName}`),
-  );
+  let finished = false;
+  const readBackVerified = waitForCondition(() => {
+    ensureTarget();
+    return _.isEqual(Mvu.getMvuData(targetScope).stat_data?.关系列表?.[characterName], expected);
+  }, () => finished);
 
   const result = await Promise.race([
     writeSettled.then(() => 'settled' as const),
     readBackVerified.then(verified => (verified ? ('verified' as const) : ('timeout' as const))),
-  ]);
+  ]).finally(() => { finished = true; });
 
   if (result === 'verified') {
     void writeResult.catch(error => console.error('[CharInfo Viewer] MVU write rejected after read-back success:', error));
@@ -585,6 +602,11 @@ export async function saveToChatWorldbook(
   originalYaml: string,
 ): Promise<Record<string, unknown>> {
   const api = getApi();
+  const chat = currentChatId();
+  const ensureChat = () => {
+    if (!chat || chat !== currentChatId()) throw new Error('当前聊天已变化，请重新保存。');
+  };
+  ensureChat();
   if (typeof api.getOrCreateChatWorldbook !== 'function' || typeof api.createWorldbookEntries !== 'function') {
     throw new Error('未检测到 Worldbook API。');
   }
@@ -607,6 +629,7 @@ export async function saveToChatWorldbook(
   }
 
   if (!bookName) {
+    ensureChat();
     const now = new Date();
     const timeStr = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, '0')}_${String(now.getDate()).padStart(2, '0')}_${now.getHours()}h_${now.getMinutes()}m_${now.getSeconds()}s`;
     const desiredName = `命定之诗-charinfo-Chat_Book_${timeStr}`;
@@ -623,6 +646,10 @@ export async function saveToChatWorldbook(
   };
 
   console.info('[CharInfo Viewer] Creating chat worldbook entry', { bookName, entry: newEntry });
+  const countMatches = (entries: Array<Record<string, any>>) =>
+    entries.filter(entry => entry?.name === characterName && entry?.content === content).length;
+  const previousCount = api.getWorldbook ? countMatches(await api.getWorldbook(bookName)) : 0;
+  ensureChat();
   const writeResult = Promise.resolve(api.createWorldbookEntries(bookName, [newEntry]));
   const writeSettled = writeResult.then(
     apiResult => ({ kind: 'settled' as const, apiResult }),
@@ -631,15 +658,16 @@ export async function saveToChatWorldbook(
     },
   );
 
+  let finished = false;
   const readBackVerified =
     typeof api.getWorldbook === 'function'
       ? waitForCondition(async () => {
           const entries = await api.getWorldbook!(bookName!);
-          return entries.some(entry => entry?.name === characterName && entry?.content === content);
-        }).then(verified => ({ kind: verified ? ('verified' as const) : ('timeout' as const) }))
+          return countMatches(entries) > previousCount;
+        }, () => finished).then(verified => ({ kind: verified ? ('verified' as const) : ('timeout' as const) }))
       : new Promise<{ kind: 'unavailable' }>(() => undefined);
 
-  const result = await Promise.race([writeSettled, readBackVerified]);
+  const result = await Promise.race([writeSettled, readBackVerified]).finally(() => { finished = true; });
   if (result.kind === 'settled') {
     console.info('[CharInfo Viewer] Chat worldbook entry created', { bookName, apiResult: result.apiResult });
     return { bookName, entry: newEntry, apiResult: result.apiResult };

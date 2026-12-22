@@ -2,7 +2,7 @@ import { createPinia } from 'pinia';
 import { createApp, markRaw, reactive, type App } from 'vue';
 
 import { createScriptIdDiv, teleportStyle } from '@util/script';
-import { hasStatusPortrait } from '../char_info_shared/characterProfile';
+import { hasStatusPortrait, newerProfileVersion, PROFILE_FORMAT_RANGE } from '../char_info_shared/characterProfile';
 import { closeProfileEditor as destroyProfileEditor, openProfileEditor } from '../char_info_profile_editor/controller';
 import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage';
 import { selectRecentMessageIds } from '../char_info_viewer/runtime/recentMessages';
@@ -18,7 +18,7 @@ import {
   type NativeMessageMountDiagnostic,
 } from './nativeMessageMount';
 import { createPortraitRuntime, readStoryPortraits } from './portraitRuntime';
-import { createUpdateController, type UpdateController } from './selfUpdate';
+import { createUpdateController, describeUpdate, type UpdateController } from './selfUpdate';
 import {
   defaultRuntimeSettings,
   mergeRuntimeFloatingButtonPosition,
@@ -93,12 +93,21 @@ function readMessage(messageId: number): { message: ChatMessage; swipeId: number
 }
 
 export function createCharInfoRuntime(updates: UpdateController = createUpdateController({ storage: window.parent.localStorage })): CharInfoRuntime {
+  const scriptVariables = getVariables({ type: 'script' });
+  const settings = readRuntimeSettings(scriptVariables);
+  if (settings.portraitOptions.apiKey) {
+    // Older versions persisted the key. Keep it for this session only.
+    updateVariablesWith(variables => {
+      variables.char_info_runtime.settings.portraitOptions.apiKey = '';
+      return variables;
+    }, { type: 'script' });
+  }
   const state = reactive<RuntimeViewState>({
     update: { ...updates.state },
     messages: [],
     visualRevision: 0,
     library: null,
-    settings: readRuntimeSettings(getVariables({ type: 'script' })),
+    settings,
     settingsView: null,
     saveStateByCard: {},
     mountDiagnostics: [],
@@ -157,6 +166,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   const pendingAffinityNames = new Set<string>();
   let previousInnerThoughts: ReadonlyMap<string, string> | null = null;
   let lifecycleRevision = 0;
+  let chatRevision = 0;
   let started = false;
 
   const setSaveState = (cardKey: string, phase: ViewerSaveFeedback['phase']) => {
@@ -164,6 +174,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   };
 
   const handleViewerSaveFeedback = (cardKey: string, feedback: ViewerSaveFeedback) => {
+    if (feedback.phase !== 'pending' && state.saveStateByCard[cardKey]?.phase !== 'pending') return;
     setSaveState(cardKey, feedback.phase);
   };
 
@@ -217,11 +228,21 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     library.error = '';
   };
 
+  const notifiedFormats = new Set<number>();
   const applyLibrarySnapshot = (mvuData: unknown, changedAffinityNames: readonly string[] = []) => {
     const library = state.library;
     if (!library) return;
 
     const chatVariables = getVariables({ type: 'chat' });
+    const profiles = isRecord(chatVariables.char_info) ? chatVariables.char_info.profiles : undefined;
+    if (isRecord(profiles)) {
+      for (const profile of Object.values(profiles)) {
+        const version = newerProfileVersion(profile);
+        if (!version || notifiedFormats.has(version)) continue;
+        notifiedFormats.add(version);
+        toastr.warning(`检测到角色档案 v${version}，当前支持 ${PROFILE_FORMAT_RANGE}。请在「查看器设置 → 更新」检查更新。`);
+      }
+    }
     const baseCharacters = collectCurrentCharacterSnapshots(mvuData, chatVariables).map(character => {
       if (character.avatarUrl || hasStatusPortrait(chatVariables, character.name) ||
         resolveCharacterVisualPreloadUrls(character.name, chatVariables).length > 0 ||
@@ -453,6 +474,11 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     openLibraryList();
   };
 
+  const checkProfileUpdate = async () => {
+    await updates.check(true);
+    return describeUpdate(updates.state, state.settings.autoUpdateEnabled);
+  };
+
   const editWorldbookCharacter = (worldbookName: string, entryUid?: number) => {
     try {
       openProfileEditor({
@@ -462,6 +488,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,
         debugEnabled: state.settings.debugEnabled,
+        onCheckUpdate: checkProfileUpdate,
         onForceRefresh: forceRefreshCharInfo,
         onReturnToLibrary: () => {
           closeProfileEditor();
@@ -484,6 +511,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,
         debugEnabled: state.settings.debugEnabled,
+        onCheckUpdate: checkProfileUpdate,
         onForceRefresh: forceRefreshCharInfo,
         onReturnToLibrary: () => {
           closeProfileEditor();
@@ -699,6 +727,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       renderKey: projection.cards.map(card => card.renderKey).join('|'),
       cards: projection.cards.map((card, index) => ({
         key: card.id,
+        saveKey: `${chatRevision}:${card.renderKey}`,
         renderKey: card.renderKey,
         yamlText: card.content,
         host: markRaw(cardMounts[index].host),
@@ -903,6 +932,8 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       scheduleRecentScan();
     });
     listen(tavern_events.CHAT_CHANGED, () => {
+      chatRevision += 1;
+      state.saveStateByCard = {};
       portraits.reset();
       closeProfileEditor();
       resetLibraryForChat();

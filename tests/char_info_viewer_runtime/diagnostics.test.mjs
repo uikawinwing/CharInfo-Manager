@@ -185,3 +185,10 @@ test('移动端上一步保持单行且角色姓名必填标记紧贴标签', ()
   assert.match(galleryStep, /class="secondary-button wizard-back-button"/u);
   assert.match(galleryStep, /\.step-actions \.wizard-back-button \{[\s\S]*white-space: nowrap;[\s\S]*word-break: keep-all;/u);
 });
+
+test('旧视觉资料的迁移提示与当前档案版本一致', async () => {
+  const { CHAR_INFO_PROFILE_SCHEMA_VERSION } = require('../../src/char_info_shared/characterProfile.ts');
+  const report = await diagnose(card, { chatVariables: { char_info_visuals: { 洛汐: { url: 'old' } } } });
+  const legacy = report.characters[0].checks.find(check => check.title === '检测到旧版视觉变量');
+  assert.ok(legacy.detail.includes(`v${CHAR_INFO_PROFILE_SCHEMA_VERSION}`));
+});

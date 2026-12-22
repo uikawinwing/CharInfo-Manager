@@ -293,3 +293,12 @@ test('界面四套主题独立保存，旧版深色保持深蓝', () => {
   }
   assert.equal(normalizeRuntimeSettings({ themeMode: 'invalid' }).themeMode, 'dark');
 });
+
+test('自定义连接地址可保存，运行中的密钥不会进入可导出的脚本设置', () => {
+  const live = defaultRuntimeSettings();
+  live.portraitOptions = { ...live.portraitOptions, apiKey: 'fixture-only', apiUrl: 'https://example.test/v1' };
+  const stored = mergeRuntimeSettings({}, live);
+  assert.equal(JSON.stringify(stored).includes('fixture-only'), false);
+  assert.equal(live.portraitOptions.apiKey, 'fixture-only');
+  assert.equal(readRuntimeSettings(stored).portraitOptions.apiUrl, live.portraitOptions.apiUrl);
+});

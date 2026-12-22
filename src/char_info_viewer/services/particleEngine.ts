@@ -50,7 +50,7 @@ export function createParticleEngine(options: CreateParticleEngineOptions): Part
     b = parseInt(hexColor.substring(4, 6), 16);
   }
 
-  let raf = 0;
+  let raf: number | null = null;
   let isRunning = false;
   let isVisible = true;
 
@@ -139,32 +139,38 @@ export function createParticleEngine(options: CreateParticleEngineOptions): Part
     entries => {
       entries.forEach(entry => {
         isVisible = entry.isIntersecting;
-        if (isVisible && isRunning) loop();
+        scheduleFrame();
       });
     },
     { rootMargin: '50px' },
   );
   visibilityObserver.observe(host);
 
-  const loop = () => {
+  function scheduleFrame() {
+    if (isVisible && isRunning && raf === null) raf = requestAnimationFrame(loop);
+  }
+
+  function loop() {
+    raf = null;
     if (!isRunning || !isVisible) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
     particles.forEach(p => {
       p.update();
       p.draw();
     });
-    raf = requestAnimationFrame(loop);
-  };
+    scheduleFrame();
+  }
 
   return {
     start() {
       if (isRunning) return;
       isRunning = true;
-      loop();
+      scheduleFrame();
     },
     stop() {
       isRunning = false;
-      if (raf) cancelAnimationFrame(raf);
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
     },
     destroy() {
       this.stop();
