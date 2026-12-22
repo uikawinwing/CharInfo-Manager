@@ -1,0 +1,590 @@
+// The creator's dyes are mixed into a player-controlled page, never used as body ink.
+.portrait-folio {
+  --serif: var(--ci-normal-title);
+  --pf-base: var(--ci-surface, #182235);
+  --pf-ink: var(--ci-text, #f4f3ee);
+  --paper: color-mix(in srgb, var(--pf-dye) 10%, var(--pf-base));
+  --ink: var(--pf-ink);
+  --muted: color-mix(in srgb, var(--pf-ink) 84%, var(--paper));
+  --section: color-mix(in srgb, var(--pf-thread) 17%, var(--pf-ink));
+  --print: var(--section);
+  --line: color-mix(in srgb, var(--section) 33%, transparent);
+  --gutter: clamp(18px, 6cqw, 54px);
+  --illustrated-fg: var(--ink);
+  --illustrated-race-accent: var(--section);
+  --illustrated-tier-accent: var(--section);
+  --illustrated-tier-accent-rgb: var(--tier-color-rgb);
+  --illustrated-race-accent-rgb: var(--race-color-rgb);
+  --illustrated-surface-subtle: transparent;
+  --illustrated-fg-soft: var(--ink);
+  --illustrated-fg-muted: var(--muted);
+  --illustrated-border-faint: var(--line);
+  --illustrated-surface-card: transparent;
+  --illustrated-tag-border-color: var(--line);
+  --illustrated-surface-tag: transparent;
+  --illustrated-compact-divider-color: var(--line);
+  &.pf-light {
+    --pf-base: var(--ci-surface, #f6f1e7);
+    --pf-ink: var(--ci-text, #201e1a);
+  }
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 calc(16px + var(--ci-font-size-adjust, 0px))/1.75 var(--ci-normal-text);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1350px;
+  min-width: 0;
+  margin: auto;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  :where(button) {
+    font: inherit;
+    cursor: pointer;
+    color: inherit;
+    border: 0;
+    background: none;
+  }
+  button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+  .pf-nav {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: var(--ci-header, var(--paper));
+    border-bottom: 1px solid var(--line);
+  }
+  .pf-nav .tab-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    gap: 8px;
+    padding: 12px clamp(12px, 2.4cqw, 32px);
+    min-height: 50px;
+    color: var(--muted);
+    font-size: calc(15px + var(--ci-font-size-adjust, 0px));
+    svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.65;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    &.active {
+      color: var(--section);
+      box-shadow: inset 0 -2px currentColor;
+      font-weight: 700;
+    }
+  }
+  .pf-save {
+    position: absolute;
+    right: 10px;
+    top: 54px;
+    z-index: 5;
+    display: grid;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px #0003;
+    button {
+      padding: 10px 16px;
+      text-align: left;
+    }
+    button:hover {
+      background: var(--line);
+    }
+  }
+  .pf-spread {
+    display: grid;
+    grid-template-columns: 46% minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+  }
+  .pf-leaf {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    min-height: 0;
+    container: pf-leaf / inline-size;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    overscroll-behavior: contain;
+    background:
+      radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--pf-dye) 4%, transparent), transparent 75%),
+      repeating-linear-gradient(27deg, #80808008 0 1px, transparent 1px 4px);
+    .pf-ornament::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      inset: 12px;
+      border: 1px solid var(--line);
+      border-left: none;
+      mask-image: linear-gradient(90deg, transparent, #000 18%);
+    }
+  }
+  .pf-ornament {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .pf-watermark {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    width: min(72%, 480px);
+    right: -3%;
+    bottom: -5%;
+    opacity: 0.085;
+  }
+  .pf-front.folio.night {
+    --ink: var(--pf-ink);
+    --paper: color-mix(in srgb, var(--pf-dye) 10%, var(--pf-base));
+    --tint: color-mix(in srgb, var(--pf-thread) 57%, var(--pf-ink));
+    --title: var(--pf-ink);
+    --highlight: var(--section);
+    --print: var(--section);
+    --muted: color-mix(in srgb, var(--pf-ink) 84%, var(--paper));
+    --line: color-mix(in srgb, var(--section) 33%, transparent);
+    --section: color-mix(in srgb, var(--pf-thread) 17%, var(--pf-ink));
+    --gutter: 0px;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    min-height: 100%;
+    width: 100%;
+    max-width: 660px;
+    padding: 30px clamp(23px, 7cqw, 54px);
+    background: transparent;
+    border: 0;
+    overflow: visible;
+    color: var(--ink);
+    text-align: center;
+    .night-head {
+      padding: 0 0 22px;
+      strong {
+        font-size: calc(clamp(22px, 5.5cqw, 36px) + var(--ci-font-size-adjust, 0px));
+        font-family: var(--serif) !important;
+      }
+    }
+    .night-head .nameplate {
+      width: 95%;
+      max-width: 440px;
+    }
+    .night-head .calling,
+    .night-head .lineage,
+    .night-head .standing {
+      font-size: calc(clamp(14px, 2.6cqw, 16px) + var(--ci-font-size-adjust, 0px));
+    }
+    .vitals {
+      padding: 18px 0;
+      dd {
+        color: var(--ink);
+        font-size: calc(clamp(18px, 4cqw, 26px) + var(--ci-font-size-adjust, 0px));
+      }
+    }
+  }
+  &.pf-light .pf-front.folio.night .vitals {
+    .HP dt {
+      color: #832b29;
+    }
+    .SP dt {
+      color: #20513d;
+    }
+    .MP dt {
+      color: #254879;
+    }
+  }
+  &.pf-light .pf-page .entry-book {
+    --heading: var(--ink);
+    --brass: #714407;
+    .quality {
+      color: var(--section);
+    }
+    .reference {
+      color: #204772;
+    }
+  }
+
+  .pf-flags {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 5% 0 auto;
+      height: 3px;
+      background: linear-gradient(#efdaa7, #98733e);
+      z-index: -1;
+    }
+  }
+  .pf-flag {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 22%;
+    // Reserve the embroidered hem even at the largest player font setting.
+    min-height: calc(7em + 10px);
+    aspect-ratio: 112/154;
+    background: var(--pennant) center/100% 100% no-repeat;
+    color: #fff6da;
+    font: 700 calc(clamp(12px, 2.9cqw, 17px) + var(--ci-font-size-adjust, 0px))/1.3 var(--serif);
+    b {
+      font: 600 calc(clamp(20px, 5.2cqw, 34px) + var(--ci-font-size-adjust, 0px))/1.1 var(--ci-normal-number);
+    }
+    .warning {
+      color: #ffb6b1;
+    }
+  }
+  .pf-radar-toggle {
+    min-height: 36px;
+    align-self: center;
+    font-size: 13px;
+    padding: 6px 16px;
+    color: var(--muted);
+  }
+  .pf-radar {
+    margin: 12px auto;
+    width: 100%;
+    .illustrated-radar-card {
+      border: none;
+      padding: 0;
+    }
+    .illustrated-panel-resources,
+    .illustrated-mobile-character-summary {
+      display: none;
+    }
+    .warning {
+      color: var(--ci-danger);
+    }
+  }
+  .pf-quote {
+    margin-top: 10px;
+    p {
+      font: 500 calc(17px + var(--ci-font-size-adjust, 0px))/1.9 var(--serif);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      margin: 12px 0 0;
+      text-wrap: pretty;
+    }
+    .pf-clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    button {
+      color: var(--section);
+      font-size: 14px;
+      min-height: 44px;
+    }
+    h3::before {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--line));
+    }
+  }
+  .pf-effects {
+    margin-top: 20px;
+    text-align: left;
+  }
+  .pf-front .pf-effects .illustrated-list-item {
+    --item-color: var(--section);
+  }
+  .pf-radar .illustrated-radar-value {
+    stroke: var(--section);
+    fill: color-mix(in srgb, var(--section) 20%, transparent);
+  }
+  .pf-radar .illustrated-radar-grid,
+  .pf-radar .illustrated-radar-axis {
+    stroke: var(--line);
+  }
+  .pf-page {
+    padding: clamp(26px, 6cqw, 56px);
+    overflow-wrap: anywhere;
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 22px;
+      color: var(--muted);
+      text-align: center;
+    }
+    h2 {
+      font: 700 calc(26px + var(--ci-font-size-adjust, 0px))/1.6 var(--serif);
+      color: var(--ink);
+      letter-spacing: 0.12em;
+    }
+    p {
+      white-space: pre-line;
+      line-height: 1.9;
+    }
+    .dossier p {
+      font-size: inherit;
+    }
+    .dossier .likes {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+    .dossier .likes h3::after {
+      display: block;
+    }
+    > h3,
+    > section,
+    footer {
+      margin-top: 24px;
+    }
+    footer {
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .ci-status {
+      color: var(--ink);
+    }
+    .entry-book .entry-line h4 {
+      font-size: calc(21px + var(--ci-font-size-adjust, 0px));
+    }
+  }
+  .pf-front h3,
+  .pf-page > h3,
+  .pf-page > section > h3,
+  .pf-page .subsection-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    color: var(--section);
+    font: 700 calc(17px + var(--ci-font-size-adjust, 0px))/1.45 var(--serif);
+    letter-spacing: 0.12em;
+    &::after {
+      content: '';
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, var(--line), transparent);
+    }
+  }
+  .pf-page .subsection-title::before {
+    content: '✧';
+  }
+}
+.char-info-library-viewer .portrait-folio {
+  height: 100%;
+}
+.char-info-library-viewer .portrait-folio .ci-card-tabs.pf-nav .tab-button {
+  flex-basis: 124px;
+}
+.char-info-library-viewer .portrait-folio .ci-card-tabs.pf-nav .tab-button.active {
+  color: var(--ci-primary);
+  box-shadow: none;
+}
+.char-info-library-viewer .portrait-folio .ci-card-tabs.pf-nav {
+  background: var(--ci-header);
+}
+.char-info-library-viewer .portrait-folio .pf-nav {
+  z-index: 2;
+}
+.portrait-folio {
+  height: clamp(650px, 72cqw, 880px);
+}
+@container pf-leaf (max-width:550px) {
+  .portrait-folio .pf-page .dossier .details {
+    flex-direction: column;
+    gap: 18px;
+  }
+}
+@mixin portrait-mobile {
+  .pf-spread {
+    display: block;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pf-leaf {
+    overflow: visible;
+    min-height: 0;
+  }
+  .pf-leaf .pf-ornament::after {
+    inset: 8px;
+    border-left: 1px solid var(--line);
+    mask-image: none;
+  }
+  .pf-art {
+    height: clamp(252px, 94cqw, 480px);
+    &::after {
+      background: linear-gradient(transparent 82%, var(--paper));
+    }
+  }
+  .pf-reading .pf-art {
+    display: none;
+  }
+  .pf-front.folio.night {
+    min-height: 0;
+    padding: 16px 20px 24px;
+    .night-head {
+      padding-bottom: 14px;
+    }
+    .night-head .nameplate {
+      max-width: 320px;
+    }
+    .night-head .calling,
+    .night-head .standing,
+    .night-head .lineage {
+      font-size: calc(14px + var(--ci-font-size-adjust, 0px));
+    }
+  }
+  .pf-page {
+    padding: 24px 20px;
+  }
+  .pf-quote p {
+    font-size: calc(16px + var(--ci-font-size-adjust, 0px));
+  }
+  .pf-nav {
+    order: 2;
+    gap: 0;
+    padding: 0 3px;
+    border-block: 1px solid var(--line);
+  }
+  .pf-nav .tab-button {
+    flex: 1 0 auto;
+    padding: 6px 5px 9px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: calc(13px + var(--ci-font-size-adjust, 0px));
+    min-height: 54px;
+  }
+  .pf-save {
+    top: auto;
+    bottom: 62px;
+  }
+}
+@container char-info-viewer (max-width:780px) {
+  .portrait-folio {
+    @include portrait-mobile;
+  }
+}
+.portrait-folio.pf-mobile {
+  @include portrait-mobile;
+}
+.char-info-character-library .ci-folio-back {
+  display: none;
+}
+@mixin single-dock {
+  &:has(.viewer-open .portrait-folio) {
+    .char-info-character-library-title > :not(.ci-folio-back),
+    .char-info-character-library-switch,
+    .char-info-library-viewer-mobile-dock {
+      display: none;
+    }
+    .char-info-character-library-title .ci-folio-back {
+      display: block;
+      padding: 6px 0;
+      background: none;
+      border: 0;
+      color: var(--ci-primary);
+      font-size: 15px;
+      font-weight: 700;
+      min-height: 44px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .char-info-library-viewer {
+      padding: 0 0 env(safe-area-inset-bottom, 0px);
+    }
+    .char-info-library-viewer .portrait-folio {
+      border: 0;
+      border-radius: 0;
+    }
+    .char-info-library-viewer .portrait-folio .pf-nav.ci-card-tabs {
+      padding: 0 2px;
+      gap: 0;
+    }
+    .char-info-library-viewer .portrait-folio .pf-nav.ci-card-tabs .tab-button {
+      flex: 1 0 auto;
+      min-width: 44px;
+      padding-inline: 4px;
+    }
+  }
+}
+.char-info-library-overlay.char-info-character-library.force-mobile-layout {
+  @include single-dock;
+}
+@media (max-width: 720px) {
+  .char-info-library-overlay.char-info-character-library {
+    @include single-dock;
+  }
+}
+
+// The navigation keeps the player's theme. Explicit creator colours are scoped
+// to the reading surface, including entry text, controls and status changes.
+.portrait-folio .pf-leaf.pf-custom {
+  background: var(--pf-background);
+  color: var(--pf-ink);
+  --ci-text: var(--pf-ink);
+  --ci-text-secondary: var(--pf-ink);
+  --ci-text-muted: var(--pf-secondary);
+  --ci-primary: var(--pf-accent);
+  --ci-primary-strong: var(--pf-accent);
+  --ci-success: var(--pf-green);
+  --ci-danger: var(--pf-red);
+  --ci-affinity: var(--pf-red);
+  --ci-primary-soft: transparent;
+  &, .pf-front.folio.night, .pf-page .ci-status {
+    --paper: var(--pf-background);
+    --ink: var(--pf-ink);
+    --muted: var(--pf-secondary);
+    --section: var(--pf-accent);
+    --tint: var(--pf-accent);
+    --print: var(--pf-accent);
+    --title: var(--pf-ink);
+    --highlight: var(--pf-accent);
+    --line: color-mix(in srgb, var(--pf-ink) 28%, transparent);
+    --illustrated-fg: var(--pf-ink);
+    --illustrated-fg-soft: var(--pf-ink);
+    --illustrated-fg-muted: var(--pf-secondary);
+    --illustrated-race-accent: var(--pf-accent);
+    --illustrated-tier-accent: var(--pf-accent);
+    --ci-text: var(--pf-ink);
+    --ci-text-secondary: var(--pf-ink);
+    --ci-text-muted: var(--pf-secondary);
+    --ci-primary-soft: transparent;
+  }
+  .pf-front.folio.night .vitals {
+    .HP dt {color:var(--pf-red);}
+    .MP dt {color:var(--pf-blue);}
+    .SP dt {color:var(--pf-green);}
+  }
+  .pf-page .entry-book {
+    --heading:var(--pf-ink);
+    --brass:var(--pf-accent);
+    .quality, .reference {color:var(--pf-accent);background:transparent;}
+    .cost :is(.HP,.MP,.SP) {color:var(--pf-accent);}
+  }
+  .pf-ornament::after {border-color:var(--line);}
+  .pf-watermark {color:var(--pf-ink);}
+}

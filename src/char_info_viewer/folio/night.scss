@@ -15,8 +15,8 @@
   --reading: color-mix(in srgb, var(--cloth) 26%, #0b1019);
   --rail: color-mix(in srgb, var(--cloth) 16%, #060a10);
   --section: color-mix(in srgb, var(--tint) 70%, #ffe1ad);
-  --flag-alert: #842634;
-  --ink-on-silk: #102237;
+  --flag-alert: #ffb6b1;
+  --ink-on-silk: #fff6da;
   // The tier panel keeps its identifying colors across both reading modes.
   &.day {
     --reading: color-mix(in srgb, var(--cloth) 4%, #fff);
@@ -116,6 +116,47 @@
   .dossier {
     text-shadow: none;
   }
+  .tab-content {
+    --folio-heading-size: calc(17px + var(--ci-font-size-adjust, 0px));
+    --folio-icon-width: 25px;
+    --folio-heading-gap: 7px;
+
+    :is(.dossier h3, .subsection-title) {
+      display: flex;
+      align-items: center;
+      gap: var(--folio-heading-gap);
+      font: 700 var(--folio-heading-size)/1.45 var(--ci-normal-title);
+      color: var(--section);
+      letter-spacing: 0.12em;
+      margin-bottom: 7px;
+      &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, var(--line), transparent);
+      }
+      svg, &::before {
+        flex: none;
+        width: var(--folio-icon-width);
+      }
+      &:not(:has(svg))::before {
+        content: '✧';
+        opacity: 0.78;
+        text-align: center;
+        letter-spacing: normal;
+      }
+    }
+    .temperament summary b {
+      font-size: var(--folio-heading-size);
+    }
+    .dossier p, .biography {
+      font: 400 calc(16px + var(--ci-font-size-adjust, 0px))/1.88 var(--ci-normal-text);
+      letter-spacing: 0.012em;
+      text-shadow: none;
+      text-align: left;
+      text-indent: 0;
+    }
+  }
   .dossier {
     gap: 22px;
     --print: var(--highlight);
@@ -126,15 +167,6 @@
     h3 svg,
     .temperament summary svg {
       opacity: 0.78;
-    }
-    p {
-      font: 400 calc(16px + var(--ci-font-size-adjust, 0px))/1.88 var(--ci-normal-text);
-      letter-spacing: 0.012em;
-      text-shadow: none;
-    }
-    h3 {
-      font-size: 17px;
-      margin-bottom: 7px;
     }
     .likes {
       display: block;
@@ -209,28 +241,16 @@
         text-wrap: balance;
       }
     }
-    .standing,
-    .notches {
+    .standing {
       display: flex;
       align-items: center;
-      gap: 10px;
-    }
-    .standing {
       margin-top: 13px;
       color: var(--highlight);
       font: 600 clamp(13px, 3.55cqw, 17px)/1.4 var(--ci-normal-text);
       flex-wrap: wrap;
       gap: 5px 11px;
     }
-    .notches {
-      gap: 3px;
-      i {
-        width: 7px;
-        height: 10px;
-        clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
-        background: currentColor;
-      }
-    }
+
   }
   .card-wrapper,
   .sheet-content-wrapper,
@@ -377,7 +397,7 @@
         position: absolute;
         inset: clamp(3px, 1cqw, 7px) 0 auto;
         height: 3px;
-        background: color-mix(in srgb, var(--print) 65%, #585347);
+        background: linear-gradient(#efdaa7, #98733e);
         box-shadow: 0 1px 2px #0006;
         z-index: -1;
         border-radius: 3px;
@@ -468,22 +488,6 @@
         right: 10px;
       }
     }
-    .seal-watermark {
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      overflow: hidden;
-      color: var(--tint);
-      opacity: 0.14;
-      mask-image: linear-gradient(black 32px, transparent 76px);
-      svg {
-        position: absolute;
-        width: 148px;
-        top: -36px;
-        right: -22px;
-        transform: rotate(-14deg);
-      }
-    }
     .quick-stats {
       min-width: 0;
     }
@@ -571,14 +575,6 @@
         top: calc(50% - 8px);
         right: 8px;
       }
-      .seal-watermark {
-        right: 52.38%;
-        mask-image: linear-gradient(90deg, black 83%, transparent);
-        svg {
-          right: -12px;
-          top: -32px;
-        }
-      }
       .quick-stats {
         padding: 9px 28px 9px 12px;
         background: #050b191f;
@@ -632,13 +628,6 @@
       font-size: 13px;
     }
 
-    .notches {
-      gap: 2px;
-      i {
-        width: 5px;
-        height: 8px;
-      }
-    }
     .fold-arrow {
       right: 8px;
       top: 8px;
@@ -657,7 +646,7 @@
     font-family: var(--ci-normal-text) !important;
   }
   .night-head strong,
-  .entry-book .book-heading,
+  .tab-content .subsection-title,
   .entry-book .entry-line h4,
   .dossier h3,
   .attributes-grid .attribute-name,
@@ -671,5 +660,28 @@
   .vitals small,
   .vitals dd {
     font-family: var(--ci-normal-number) !important;
+  }
+}
+.ci-normal-fonts.folio.night > .folio-insignia {
+  position: absolute;
+  pointer-events: none;
+  width: min(70%, 390px);
+  top: 16px;
+  right: -4%;
+  opacity: .08;
+  z-index: -1;
+}
+.ci-normal-fonts.folio.night.folded > .folio-insignia {
+  top: -36px;
+  right: -15px;
+  width: 140px;
+  mask-image: linear-gradient(black 40%, transparent 88%);
+}
+@container library-pane (min-width: 900px) {
+  .char-info-library-viewer .viewer-root:not(.force-mobile-layout) .folio.night > .folio-insignia {
+    width: calc(var(--summary-width) * .85);
+    left: 0;
+    bottom: -4%;
+    top: auto;
   }
 }

@@ -3,6 +3,7 @@ import { createProfileEditorOverlay, type ProfileEditorOverlay, type ProfileEdit
 let overlay: ProfileEditorOverlay | null = null;
 
 export function openProfileEditor(options: ProfileEditorOverlayOptions = {}): void {
+  if (overlay && !overlay.confirmDiscard()) return;
   closeProfileEditor();
   overlay = createProfileEditorOverlay(options);
   overlay.open();

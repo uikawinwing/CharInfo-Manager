@@ -7,8 +7,12 @@ const require = createRequire(import.meta.url);
 const { parse, compileScript } = createRequire(require.resolve('vue'))('@vue/compiler-sfc');
 const ts = require('typescript');
 const { createRenderer, h, nextTick, reactive } = require('vue');
-require.extensions['.vue'] = module => {
-  module.exports = { render: () => null };
+require.extensions['.vue'] = (module, filename) => {
+  const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
+  const script = compileScript(descriptor, { id: 'upload-test', inlineTemplate: true });
+  module._compile(ts.transpileModule(script.content, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText, filename);
 };
 const filename = new URL(
   '../../src/char_info_profile_editor/components/GalleryStep.vue',
@@ -91,7 +95,7 @@ const payload = name => ({
   characterName: name,
   avatarThumbnail: null,
   libraryThumbnail: null,
-  gallery: [],
+  gallery: [{title: '主图', sources: ['https://example.com/main.png'] }],
 });
 const deferred = () => {
   let resolve;
@@ -109,7 +113,7 @@ const flush = async () => {
   }
 };
 
-function mount(select, initialUrl = '') {
+function mount(select, initialUrl = '', imgbedUploadBridge) {
   const events = [];
   let cancellations = 0;
   const props = reactive({
@@ -119,6 +123,7 @@ function mount(select, initialUrl = '') {
     remoteGalleryUrl: initialUrl,
     characterName: '角色',
     debugEnabled: false,
+    imgbedUploadBridge,
     imgbedBridge: {
       select,
       cancel() {
@@ -128,10 +133,12 @@ function mount(select, initialUrl = '') {
     },
   });
   const root = node('root');
+  let step;
   const app = renderer.createApp({
     render: () =>
       h(GalleryStep, {
         ...props,
+        ref: value => { step = value; },
         'onUpdate:remoteGalleryUrl': value => {
           events.push(['url', value]);
           props.remoteGalleryUrl = value;
@@ -149,7 +156,7 @@ function mount(select, initialUrl = '') {
   });
   app.mount(root);
   function find(label, current = root) {
-    if (current.tag === 'button' && current.text.trim() === label) return current;
+    if (current.tag === 'button' && (current.text.trim() === label || current['aria-label'] === label)) return current;
     for (const child of current.children ?? []) {
       const found = find(label, child);
       if (found) return found;
@@ -175,6 +182,7 @@ function mount(select, initialUrl = '') {
   return {
     app,
     props,
+    get step() { return step; },
     events,
     root,
     choose(label, value) {
@@ -401,6 +409,93 @@ test('等待时告知十二分钟时限，主动取消调用桥接清理且旧�
     assert.equal(JSON.stringify(view.props.gallery), fallback);
     assert.equal(view.find('取消操作'), null);
   } finally {
+    view.app.unmount();
+  }
+});
+
+const findNode = (root, test) => test(root) ? root : root.children?.map(child => findNode(child, test)).find(Boolean);
+
+test('取消待上传、移除已保存图片、切换来源及撤销均保留已发布图库，核验后才更新用途', async t => {
+  clearRemoteGalleryCache();
+  const base = 'https://imgbed.uika.cc.cd/thumb/users/qa/';
+  let saved = ['one', 'two'].map(key => ({ id: key, title: key, kind: 'image', url: `${base}${key}.png` }));
+  const calls = [];
+  const oldFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = oldFetch; clearRemoteGalleryCache(); });
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    ...payload('角色'), avatarThumbnail: saved[0].url + '?variant=avatar', libraryThumbnail: saved[0].url + '?variant=library',
+    gallery: saved.map(item => ({ title: item.title, sources: [item.url], thumbnail: item.url })),
+  }));
+  const view = mount(null, url, {
+    subscribe(fn) { fn({ status: 'connected', accountId: 'fake' }); return () => {}; },
+    cancel() {}, status: async () => {}, readGallery: async () => ({ items: saved }),
+    save: async input => {
+      calls.push(input);
+      saved = input.order.map(({ itemId }) => saved.find(item => item.id === itemId));
+      return { items: saved, albumId: id, remoteGalleryUrl: url, characterName: '角色' };
+    },
+  });
+  t.after(() => view.app.unmount());
+  await flush();
+  const main = () => findNode(view.root, item => item.class === 'imgbed-main-portrait')?.text;
+  const source = index => findNode(view.root, item => item.class === 'source-choice-grid').children.filter(item => item.tag === 'button')[index].onClick();
+  assert.equal(main(), 'one');
+  const fileInput = findNode(view.root, item => item.type === 'file');
+  fileInput.onChange({target:{files:[new File(['mock'], 'new.png', { type:'image/png' })], value:''}});
+  await flush();
+  assert.ok(view.step.galleryBlock);
+  view.click('取消待上传');
+  await flush();
+  assert.equal(view.step.galleryBlock, '');
+  view.click('从图库移除');
+  await flush();
+  assert.equal(main(), undefined);
+  source(0);
+  await flush();
+  assert.ok(view.step.galleryBlock);
+  assert.equal(findNode(view.root, item => item.placeholder === 'https://…/avatar.webp'), undefined);
+  assert.equal(view.props.remoteGalleryUrl, url);
+  assert.equal(view.props.avatarUrl, base + 'one.png?variant=avatar');
+  source(1);
+  await flush();
+  view.click('从图库移除');
+  await flush();
+  assert.match(view.step.galleryBlock, /尚未同步/u);
+  await assert.rejects(view.step.saveUploads(), /至少保留/u);
+  assert.equal(calls.length, 0);
+  view.click('撤销图库更改');
+  await flush();
+  assert.equal(main(), 'one');
+  view.click('从图库移除');
+  await flush();
+  await view.step.saveUploads();
+  await flush();
+  assert.deepEqual(calls[0].order, [{itemId:'two'}]);
+  assert.equal(view.step.galleryBlock, '');
+  assert.equal(main(), 'two');
+  assert.equal(view.props.avatarUrl, base + 'two.png?variant=avatar');
+  assert.equal(view.props.coverUrl, base + 'two.png?variant=library');
+  view.props.avatarUrl = 'https://example.com/custom.png';
+  await flush();
+  view.click('解除图库绑定');
+  await flush();
+  assert.equal(view.props.avatarUrl, 'https://example.com/custom.png');
+  assert.equal(view.props.coverUrl, '');
+  assert.equal(view.props.remoteGalleryUrl, '');
+  assert.equal(calls.length, 1);
+});
+
+test('已失效和空图库不能充当已同步图片，保留 URL 便于恢复', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; clearRemoteGalleryCache(); });
+  for (const status of [404, 200]) {
+    clearRemoteGalleryCache();
+    globalThis.fetch = async () => new Response(JSON.stringify({ ...payload('角色'), gallery: [] }), {status});
+    const view = mount(null, url);
+    await flush();
+    assert.match(view.step.galleryBlock, /尚未核实/u);
+    assert.equal(view.props.remoteGalleryUrl, url);
+    assert.deepEqual(view.events, []);
     view.app.unmount();
   }
 });

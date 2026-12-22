@@ -1,3 +1,5 @@
+import { normalizeFlagStyle, type FlagStyle } from './flagStyles.ts';
+import { normalizeEmblem } from './emblems.ts';
 import { isSupportedRemoteImageUrl, isSupportedRemoteMediaUrl } from './remoteMediaUrl.ts';
 import { matchCharacterProfile } from './characterName.ts';
 
@@ -32,6 +34,9 @@ export interface CharacterProfile {
   coverUrl: string;
   raceColor: string;
   tierColor: string;
+  inkColor?: string;
+  emblem?: string;
+  flagStyle?: FlagStyle;
   entranceQuote: string;
   gallery: GalleryImage[];
   remoteGalleryUrl?: string;
@@ -254,6 +259,9 @@ export function validateProfile(profile: CharacterProfile, options: { pendingRem
   if (profile.raceColor.trim() && !HEX_PATTERN.test(normalizeHex(profile.raceColor))) {
     errors.push('种族颜色必须使用 #RRGGBB 格式。');
   }
+  if (profile.inkColor?.trim() && !HEX_PATTERN.test(normalizeHex(profile.inkColor))) {
+    errors.push('文字色调必须使用 #RRGGBB 格式。');
+  }
   if (profile.tierColor.trim() && !HEX_PATTERN.test(normalizeHex(profile.tierColor))) {
     errors.push('阶层颜色必须使用 #RRGGBB 格式。');
   }
@@ -308,11 +316,16 @@ export function normalizeProfile(
   const remoteGalleryUrl =
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
   const metadata = normalizeProfileMetadata(profile.metadata);
+  const emblem = normalizeEmblem(profile.emblem);
+  const flagStyle = normalizeFlagStyle(profile.flagStyle);
   return {
+    ...(emblem ? { emblem } : {}),
+    ...(flagStyle ? { flagStyle } : {}),
     characterName: profile.characterName.trim(),
     avatarUrl: profile.avatarUrl.trim(),
     coverUrl: typeof profile.coverUrl === 'string' ? profile.coverUrl.trim() : '',
     raceColor: profile.raceColor.trim() ? normalizeHex(profile.raceColor) : '',
+    ...(typeof profile.inkColor === 'string' && profile.inkColor.trim() ? { inkColor: normalizeHex(profile.inkColor) } : {}),
     tierColor: profile.tierColor.trim() ? normalizeHex(profile.tierColor) : '',
     entranceQuote: profile.entranceQuote.trim(),
     gallery: profile.gallery.map((image, index) => ({
@@ -530,6 +543,9 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
   lines.push('    ...(profile.raceColor ? { custom_racecolor: profile.raceColor } : {}),');
+  if (profile.inkColor) lines.push('    custom_inkcolor: profile.inkColor,');
+  if (profile.flagStyle) lines.push('    flagStyle: profile.flagStyle,');
+  if (profile.emblem) lines.push('    emblem: profile.emblem,');
   lines.push('    ...(profile.tierColor ? { custom_tiercolor: profile.tierColor } : {}),');
   lines.push("    ...(profile.entranceQuote ? { '登场台词': profile.entranceQuote } : {}),");
   lines.push(

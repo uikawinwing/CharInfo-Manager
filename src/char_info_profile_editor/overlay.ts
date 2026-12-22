@@ -16,6 +16,7 @@ const MANAGER_IFRAME_SRCDOC =
 
 export type ProfileEditorOverlay = {
   open(): void;
+  confirmDiscard(): boolean;
   close(): void;
   setForceMobileLayout(value: boolean): void;
   destroy(): void;
@@ -34,7 +35,7 @@ export type ProfileEditorOverlayOptions = {
 };
 
 type ProfileEditorController = {
-  resetToInitialView(): void;
+  confirmDiscard(): boolean;
 };
 
 export function createProfileEditorOverlay(
@@ -105,7 +106,6 @@ export function createProfileEditorOverlay(
 
   const open = () => {
     if ($managerOverlay) {
-      managerController?.resetToInitialView();
       $managerOverlay.show();
       startManagerViewportSync();
       return;
@@ -165,7 +165,12 @@ export function createProfileEditorOverlay(
           debugEnabled: options.debugEnabled ?? DEFAULT_VIEWER_DEBUG_ENABLED,
           onForceRefresh: options.onForceRefresh,
           onReturnToLibrary: options.onReturnToLibrary,
-          onClose: close,
+          onClose: () => {
+            close();
+            // The original edit button was unmounted when the library closed.
+            hostDocument.querySelector('[data-char-info-library]')?.shadowRoot
+              ?.querySelector<HTMLElement>('.char-info-library-floating-button')?.focus({ preventScroll: true });
+          },
         });
         managerController = mountedApp.mount(mountPoint) as ProfileEditorController;
         managerRootElement = mountPoint.querySelector<HTMLElement>('.manager-root');
@@ -183,5 +188,5 @@ export function createProfileEditorOverlay(
     managerRootElement?.classList.toggle('force-mobile-layout', value);
   };
 
-  return { open, close, setForceMobileLayout, destroy };
+  return { open, close, setForceMobileLayout, destroy, confirmDiscard: () => managerController?.confirmDiscard() ?? true };
 }

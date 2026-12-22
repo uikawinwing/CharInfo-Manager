@@ -1,3 +1,4 @@
+import { flagStyles, type FlagStyle } from '../../char_info_shared/flagStyles';
 import standard from './standard.svg?raw';
 import pennant from './pennant.svg?raw';
 
@@ -33,11 +34,10 @@ const hems = {
   ],
   laurel: ['Q56 164 8 112', 'M27 111H85L56 120Z'],
 };
-const fabrics = ['#adb9c7', '#9ecfc0', '#a5c9e3', '#c4b8df', '#e6ce99', '#e8b6b8', '#c6eff5'];
-export function flagFor(rank: number, race: keyof typeof hems, nightRaceColor?: string) {
-  const [hem, device] = hems[race];
+export function flagFor(rank: number, race: keyof typeof hems, nightRaceColor?: string, style?: FlagStyle) {
+  const { hem, device } = style ? flagStyles[style] : { hem: hems[race][0], device: hems[race][1] };
   const [dye, shade, thread, light] = nightRaceColor
-    ? [fabrics[rank - 1], '', `color-mix(in srgb, ${nightRaceColor} 42%, #101f35)`, '']
+    ? [finishes[rank - 1][1], '', `color-mix(in srgb, ${nightRaceColor} 25%, #f4d59a)`, '']
     : rank === 7
       ? ['#fffdf5', '#e6ddc8', '#947539', '#876c39']
       : finishes[rank - 1];

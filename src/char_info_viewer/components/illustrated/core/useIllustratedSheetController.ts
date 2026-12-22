@@ -5,15 +5,13 @@ import { itemType } from '../../../services/characterViewModel';
 import type { IllustratedTab, IllustratedTabKey } from '../types';
 
 /**
- * 角色卡共享行为核心：tab、档案子视图、分组折叠、登场台词弹窗。
+ * 角色卡共享行为核心：tab、档案故事、分组折叠、登场台词弹窗。
  *
  * 本模块只决定「发生什么」，不决定「怎么画」：不关心 tab 在底栏还是侧栏、
  * 不关心 Header 高度、立绘在左还是在右，也不含任何 px / 断点 / 圆角。
  * 默认 renderer 与 DX renderer 消费同一个 controller。
  */
 export type IllustratedSheetController = ReturnType<typeof useIllustratedSheetController>;
-
-export type IllustratedProfileSubview = 'info' | 'story';
 
 type SkillGroupKey = 'active' | 'passive' | 'other';
 export type IllustratedSkillGroup = { key: SkillGroupKey; title: string; icon: string; items: ItemObject[] };
@@ -28,6 +26,7 @@ function skillGroupKey(item: ItemObject): SkillGroupKey {
 export function useIllustratedSheetController(options: {
   vm: () => CharacterViewModel;
   specialNpc: () => boolean;
+  hasActivity?: boolean;
   /** 离开首页时由 renderer 提供的钩子，用于抓取静态快照等纯表现行为。 */
   onLeaveOverview?: () => void;
 }) {
@@ -36,14 +35,11 @@ export function useIllustratedSheetController(options: {
   const tabs = computed<IllustratedTab[]>(() => [
     { key: 'overview', label: '首页' },
     { key: 'characterPanel', label: '面板' },
-    { key: 'profile', label: '档案' },
-    { key: 'skills', label: '技能' },
-    { key: 'holdings', label: '持有' },
-    { key: 'divinity', label: '登神' },
+    ...(options.hasActivity ? [{ key: 'activity' as const, label: '动态' }] : []),
+    ...readVm().visibleTabs.map(tab => tab.key === 'divinity' ? { ...tab, label: '登神' } : tab),
   ]);
 
   const activeSpecialTab = ref<IllustratedTabKey>('overview');
-  const activeProfileSubview = ref<IllustratedProfileSubview>('info');
 
   const isOverviewTab = computed(() => activeSpecialTab.value === 'overview');
   const isDivinityTab = computed(() => activeSpecialTab.value === 'divinity');
@@ -58,12 +54,7 @@ export function useIllustratedSheetController(options: {
   function selectTab(tab: IllustratedTabKey): void {
     if (tab === activeSpecialTab.value) return;
     if (activeSpecialTab.value === 'overview' && tab !== 'overview') onLeaveOverview?.();
-    if (tab === 'profile') activeProfileSubview.value = 'info';
     activeSpecialTab.value = tab;
-  }
-
-  function selectProfileSubview(subview: IllustratedProfileSubview): void {
-    activeProfileSubview.value = subview;
   }
 
   // 分组折叠是纯 UI 状态：技能与持有共用同一套 owner，不在 renderer 之间复制。
@@ -140,19 +131,13 @@ export function useIllustratedSheetController(options: {
     quoteDialogCloseButton.value?.focus();
   }
 
-  // 切换角色时重置会话级 UI 状态，避免上一位的折叠 / 子视图泄漏到下一位。
+  // 切换角色时重置会话级 UI 状态，避免上一位的折叠状态泄漏到下一位。
   watch(
     () => readVm().nameText,
     () => {
       collapsedGroupKeys.value = [];
-      activeProfileSubview.value = 'info';
     },
   );
-
-  // 没有自定义故事章节时不存在 story 子视图，必须回到资料页。
-  watch(hasCustomStorySections, hasCustomStory => {
-    if (!hasCustomStory) activeProfileSubview.value = 'info';
-  });
 
   // tab 列表变化后当前 tab 可能失效，回落到首页。
   watchEffect(() => {
@@ -164,7 +149,6 @@ export function useIllustratedSheetController(options: {
   return {
     tabs,
     activeSpecialTab,
-    activeProfileSubview,
     isOverviewTab,
     isDivinityTab,
     activeSpecialTabTitle,
@@ -172,7 +156,6 @@ export function useIllustratedSheetController(options: {
     hasCustomStorySections,
     profileFallbackBackstoryText,
     selectTab,
-    selectProfileSubview,
     groupedSkills,
     isGroupCollapsed,
     toggleGroup,

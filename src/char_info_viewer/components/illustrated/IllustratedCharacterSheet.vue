@@ -18,12 +18,14 @@
  * 组件名不再用内部路由名 `special_npc` 命名——它是「默认稳定 renderer」，
  * 不是「special_npc 版式」。
  */
+import type { LibraryActivityPage } from '../../libraryActivity';
 import type { CharacterViewModel } from '../../services/characterViewModel';
 import type { ViewerSavePhase } from '../../../char_info_shared/viewerSaveUi';
 import type { AttributeView, IllustratedRendererOverrides } from './types';
 import IllustratedDefaultSheet from './default/IllustratedDefaultSheet.vue';
 
 defineProps<{
+  libraryActivity?: LibraryActivityPage;
   vm: CharacterViewModel;
   attributes: AttributeView[];
   savePhase: ViewerSavePhase;

@@ -187,7 +187,8 @@ test('立绘角色卡 手机详情沿用当前立绘静态快照，并把 Save �
     /@mixin illustrated-mobile-content[\s\S]*?\.illustrated-mobile-detail-wallpaper\s*\{[\s\S]*?display:\s*block/,
   );
   assert.match(sheet, /context\.drawImage\(source,/);
-  assert.match(navigation, /grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\) 44px/);
+  assert.match(navigation, /'--ci-tab-count': tabs.length/);
+  assert.match(navigation, /grid-template-columns:\s*repeat\(var\(--ci-tab-count\), minmax\(0, 1fr\)\) var\(--ci-save-width, 44px\)/);
   assert.match(
     navigation,
     /\.illustrated-tabs\.is-side-rail \.illustrated-nav-action\s*\{[\s\S]*?position:\s*static;[\s\S]*?border-left:/,
@@ -206,11 +207,10 @@ test('立绘角色卡 把装备与背包合并为持有，并把资源集中到�
     readFile(panelPath, 'utf8'),
     readFile(controllerPath, 'utf8'),
   ]);
-  assert.match(controller, /key: 'holdings', label: '持有'/);
-  assert.match(sheet, /activeSpecialTab === 'holdings'/);
+  assert.match(sheet, /activeSpecialTab === 'holdings'[\s\S]*?vm\.equipments[\s\S]*?vm\.inventorySections/);
   assert.match(
     controller,
-    /\{ key: 'overview', label: '首页' \},\s*\{ key: 'characterPanel', label: '面板' \},\s*\{ key: 'profile', label: '档案' \}/,
+    /\{ key: 'overview', label: '首页' \},\s*\{ key: 'characterPanel', label: '面板' \},\s*\.\.\.\(options\.hasActivity \? \[\{ key: 'activity' as const, label: '动态' \}\] : \[\]\),\s*\.\.\.readVm\(\)\.visibleTabs/,
   );
   assert.match(sheet, /:is="overviewModule"[\s\S]*?:resource-boxes="\[\]"/);
   assert.match(sheet, /activeSpecialTab === 'characterPanel'/);

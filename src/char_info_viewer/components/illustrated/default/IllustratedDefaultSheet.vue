@@ -70,28 +70,9 @@
             @open-entrance-quote="openQuote"
           />
 
+          <component :is="libraryActivity.panel" v-else-if="activeSpecialTab === 'activity' && libraryActivity" />
           <template v-else-if="activeSpecialTab === 'profile'">
-            <nav v-if="specialNpc && hasCustomStorySections" class="illustrated-profile-subnav" aria-label="档案内容">
-              <button
-                type="button"
-                :class="{ active: activeProfileSubview === 'info' }"
-                :aria-pressed="activeProfileSubview === 'info'"
-                @click="selectProfileSubview('info')"
-              >
-                资料
-              </button>
-              <button
-                type="button"
-                :class="{ active: activeProfileSubview === 'story' }"
-                :aria-pressed="activeProfileSubview === 'story'"
-                @click="selectProfileSubview('story')"
-              >
-                故事
-              </button>
-            </nav>
-
             <IllustratedProfilePanel
-              v-if="activeProfileSubview === 'info' || !hasCustomStorySections"
               :vm="vm"
               :attributes="attributes"
               :resource-boxes="vm.resourceBoxes"
@@ -101,7 +82,7 @@
               @toggle-attribute-formula="$emit('toggleAttributeFormula', $event)"
             />
 
-            <article v-else class="illustrated-profile-story-view">
+            <article v-if="hasCustomStorySections" class="illustrated-profile-story-view">
               <p v-if="vm.storyAuthorText" class="illustrated-profile-story-author">
                 故事作者 · {{ vm.storyAuthorText }}
               </p>
@@ -114,6 +95,7 @@
                 <p>{{ section.content }}</p>
               </section>
             </article>
+            <IllustratedStoryPanel v-else-if="!specialNpc && vm.backstoryText" :text="vm.backstoryText" />
           </template>
 
           <template v-else-if="activeSpecialTab === 'skills'">
@@ -145,27 +127,6 @@
                   show-cost
                 />
               </div>
-            </section>
-          </template>
-
-          <template v-else-if="activeSpecialTab === 'equipment'">
-            <component
-              :is="itemCardModule"
-              v-for="(item, index) in vm.equipments"
-              :key="`equipment-${index}`"
-              :item="item"
-            />
-          </template>
-
-          <template v-else-if="activeSpecialTab === 'inventory'">
-            <section v-for="section in vm.inventorySections" :key="section.key" class="illustrated-section">
-              <h3 class="illustrated-section-title">{{ section.title }}</h3>
-              <component
-                :is="itemCardModule"
-                v-for="(item, index) in section.items"
-                :key="`${section.key}-${index}`"
-                :item="item"
-              />
             </section>
           </template>
 
@@ -230,16 +191,6 @@
 
           <component :is="divinityModule" v-else-if="activeSpecialTab === 'divinity'" :vm="vm" :compact="specialNpc" />
 
-          <template v-else-if="activeSpecialTab === 'statusEffects'">
-            <component
-              :is="itemCardModule"
-              v-for="(item, index) in vm.statusEffects"
-              :key="`status-${index}`"
-              :item="item"
-              variant="status"
-            />
-          </template>
-
           <IllustratedCharacterPanel
             v-else-if="activeSpecialTab === 'characterPanel'"
             :vm="vm"
@@ -249,7 +200,6 @@
             :item-card-module="itemCardModule"
           />
 
-          <IllustratedStoryPanel v-else :text="vm.backstoryText" />
         </div>
 
         <component
@@ -298,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import type { LibraryActivityPage } from '../../../libraryActivity';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { CharacterViewModel } from '../../../services/characterViewModel';
@@ -322,6 +273,7 @@ import IllustratedStoryPanel from './IllustratedStoryPanel.vue';
 import IllustratedTabNav from './IllustratedTabNav.vue';
 
 const props = defineProps<{
+  libraryActivity?: LibraryActivityPage;
   vm: CharacterViewModel;
   attributes: AttributeView[];
   savePhase: ViewerSavePhase;
@@ -453,7 +405,6 @@ function captureDetailWallpaper(): void {
 const {
   tabs,
   activeSpecialTab,
-  activeProfileSubview,
   isOverviewTab,
   isDivinityTab,
   activeSpecialTabTitle,
@@ -461,7 +412,6 @@ const {
   hasCustomStorySections,
   profileFallbackBackstoryText,
   selectTab,
-  selectProfileSubview,
   groupedSkills,
   isGroupCollapsed,
   toggleGroup,
@@ -473,6 +423,7 @@ const {
 } = useIllustratedSheetController({
   vm: () => props.vm,
   specialNpc: () => props.specialNpc,
+  hasActivity: Boolean(props.libraryActivity),
   onLeaveOverview: captureDetailWallpaper,
 });
 
@@ -1130,48 +1081,10 @@ watch(
   white-space: nowrap;
 }
 
-.illustrated-profile-subnav {
-  display: grid;
-  width: min(100%, 420px);
-  margin: 0 auto 18px;
-  padding: 4px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  border: 1px solid rgba(var(--illustrated-race-accent-rgb), 0.22);
-  border-radius: 999px;
-  background: var(--illustrated-profile-subnav-background);
-  box-shadow: var(--illustrated-profile-subnav-shadow);
-}
-
-.illustrated-profile-subnav button {
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--illustrated-profile-subnav-fg);
-  font: inherit;
-  font-size: calc(14px + var(--ci-font-size-adjust, 0px));
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-}
-
-.illustrated-profile-subnav button.active {
-  background: var(--illustrated-profile-subnav-active-background);
-  color: var(--illustrated-profile-subnav-active-fg);
-  box-shadow: var(--illustrated-profile-subnav-active-shadow);
-}
-
-.illustrated-profile-subnav button:focus-visible {
-  outline: 2px solid var(--illustrated-tier-accent);
-  outline-offset: 2px;
-}
-
 .illustrated-profile-story-view {
   display: grid;
   width: min(100%, 760px);
-  margin: 0 auto;
+  margin: 18px auto 0;
   gap: 18px;
 }
 
@@ -1471,17 +1384,6 @@ watch(
 
   .illustrated-panels::-webkit-scrollbar {
     display: none;
-  }
-
-  .illustrated-profile-subnav {
-    width: 100%;
-    margin-bottom: 12px;
-  }
-
-  .illustrated-profile-subnav button {
-    min-height: 42px;
-    padding: 8px 12px;
-    font-size: calc(14px + var(--ci-font-size-adjust, 0px));
   }
 
   .illustrated-profile-story-view {

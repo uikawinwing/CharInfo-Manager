@@ -43,12 +43,9 @@ test('mobile illustrated character navigation exposes active state and reliable 
   );
 });
 
-test('立绘角色卡 navigation keeps the current six tabs without DX-only story tabs', () => {
-  // tab 列表已归 core controller 所有，renderer 只解构消费。
-  assert.match(
-    controllerSource,
-    /const tabs = computed<IllustratedTab\[\]>\(\(\) => \[[\s\S]*?\{ key: 'overview', label: '首页' \},[\s\S]*?\{ key: 'characterPanel', label: '面板' \},[\s\S]*?\{ key: 'profile', label: '档案' \},[\s\S]*?\{ key: 'skills', label: '技能' \},[\s\S]*?\{ key: 'holdings', label: '持有' \},[\s\S]*?\{ key: 'divinity', label: '登神' \},[\s\S]*?\]\);/,
-  );
+test('立绘角色卡沿用普通卡有内容的分页，故事只在档案中显示', () => {
+  assert.match(controllerSource, /readVm\(\)\.visibleTabs\.map/u);
+  assert.doesNotMatch(controllerSource, /key: 'backstory'/u);
   assert.match(sheetSource, /^\s+tabs,$/m);
   assert.doesNotMatch(sheetSource, /mergedTabs|characterStory|illustratedTabOrder|availableKeys|available:/);
   assert.doesNotMatch(navSource, /:disabled="!tab\.available"|暂无\$\{tab\.label\}资料/);

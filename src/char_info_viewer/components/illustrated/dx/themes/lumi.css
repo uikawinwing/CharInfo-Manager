@@ -9,7 +9,7 @@
 }
 @container char-info-viewer (max-width:900px) {
   .illustrated-v2-theme-lumi .illustrated-tabs.is-side-rail:not(:has(.illustrated-nav-action)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--ci-tab-count), minmax(0, 1fr));
   }
 }
 .illustrated-v2-theme-lumi .illustrated-wrapper {

@@ -16,10 +16,9 @@
       '--race-color-rgb': mark.theme.raceRgb,
     }"
   >
+    <EmblemWatermark v-if="night" class="folio-insignia" :data="data" />
     <NightHeading
       v-if="night"
-      :doc="doc"
-      :mark="mark"
       :vm="vm"
       :frame="frame"
       :folded="folded"
@@ -80,6 +79,7 @@ import { buildAttributeWarningList } from '../services/attributeWarning';
 import { buildCharacterViewModel } from '../services/characterViewModel';
 import type { CharacterData } from '../types';
 import { heraldry } from './heraldry';
+import EmblemWatermark from './EmblemWatermark.vue';
 import NightHeading from './NightHeading.vue';
 import Vitals from './Vitals.vue';
 import EntryBook from './EntryBook.vue';
@@ -130,7 +130,7 @@ function toggleFold() {
 const mark = computed(() => heraldry(props.data));
 const frame = computed(() => frameFor(mark.value.theme.tier));
 const pennant = computed(() =>
-  flagFor(frame.value.rank, mark.value.frame, props.night ? mark.value.theme.raceHex : undefined),
+  flagFor(frame.value.rank, mark.value.frame, props.night ? mark.value.theme.raceHex : undefined, props.data.flagStyle),
 );
 const vm = computed(() => {
   const view = buildCharacterViewModel(props.data);

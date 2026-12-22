@@ -1,29 +1,15 @@
 <template>
   <div class="entry-book" :class="tab">
     <section v-for="group in groups" :key="group.key" class="book-section">
-      <h3 v-if="group.title" class="book-heading">{{ group.title }}</h3>
+      <h3 v-if="group.title" class="subsection-title">{{ group.title }}</h3>
       <article v-for="(entry, index) in group.entries" :key="index" class="book-entry" :class="entry.grade">
         <div class="entry-head">
-          <template v-if="tab === 'skills'">
-            <div class="entry-line">
-              <svg v-if="entry.shape" class="skill-mark" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-                <path
-                  v-if="entry.shape === 'passive'"
-                  fill-rule="evenodd"
-                  d="M12 0 22 12 12 24 2 12Z M12 4 5.4 12 12 20 18.6 12Z M12 7 16 12 12 17 8 12Z"
-                />
-                <circle v-else cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="3.5" fill="none" />
-              </svg>
-              <h4>{{ entry.name }}</h4>
-            </div>
-            <span v-if="entry.legend" class="quality">{{ entry.legend }}</span>
-            <SkillCost v-if="entry.cost" class="cost" :text="entry.cost" />
-          </template>
-          <div v-else class="entry-line">
+          <div class="entry-line">
             <h4>{{ entry.name }}</h4>
             <span v-if="entry.quality" class="quality">{{ entry.quality }}</span>
             <b v-if="entry.quantity" class="count">× {{ entry.quantity }}</b>
           </div>
+          <SkillCost v-if="entry.cost" class="cost" :text="entry.cost" />
           <div v-if="entry.meta.length" class="metadata terms">
             <span v-for="(tag, i) in entry.meta" :key="i">{{ tag }}</span>
           </div>
@@ -70,13 +56,10 @@ function describe(item: ItemObject) {
   const cost = skill ? skillCostText(itemCost(item)) : '';
   // Keep arbitrary worldbook tags in source order, without inferring their meaning.
   const meta = skill ? tags : [type, props.tab === 'equipment' ? itemPosition(item) : '', ...tags].filter(Boolean);
-  const shape = /^(被[动動]|passive)$/i.test(type) ? 'passive' : /^(主[动動]|active)$/i.test(type) ? 'active' : '';
   return {
     name,
-    quality,
+    quality: skill ? [type, quality].filter(Boolean).join(' · ') : quality,
     grade,
-    shape,
-    legend: [type, quality].filter(Boolean).join('·'),
     meta,
     cost,
     quantity: props.tab === 'inventory' ? itemQuantity(item) : '',
@@ -105,23 +88,9 @@ const groups = computed(() => {
   --heading: #18253a;
   --brass: #845623;
 }
+.entry-book + .entry-book,
 .book-section + .book-section {
   margin-top: 26px;
-}
-.book-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font: 700 calc(18px + var(--font-adjust))/1.5 var(--serif);
-  margin: 0 0 12px;
-  color: var(--section);
-  letter-spacing: 0.13em;
-}
-.book-heading:after {
-  content: '';
-  height: 1px;
-  flex: 1;
-  background: linear-gradient(to right, var(--line), transparent);
 }
 .book-entry {
   --accent: var(--muted);
@@ -251,74 +220,12 @@ const groups = computed(() => {
     max-width: 100%;
   }
 }
-.skills {
-  .book-entry {
-    padding-block: 0 22px;
-  }
-  .book-entry + .book-entry {
-    border: 0;
-  }
-  .entry-head {
-    margin-inline: calc(-1 * var(--gutter));
-    padding: 12px var(--gutter);
-    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 95%);
-    border-top: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 4px 14px;
-  }
-  .entry-line {
-    grid-column: 1;
-    position: relative;
-    min-width: 0;
-    max-width: 55cqw;
-  }
-  .skill-mark {
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    top: calc(0.7 * (clamp(20px, 3.4cqw, 24px) + var(--font-adjust)) - 10px);
-    right: calc(100% + 8px);
-    color: var(--accent);
-  }
-  .quality,
-  .metadata {
-    grid-column: 2;
-    max-width: 100%;
-    text-align: right;
-    justify-content: flex-end;
-  }
-  .quality {
-    grid-row: 1;
-    font-weight: 600;
-  }
-  .metadata {
-    grid-row: 2;
-    margin: 0;
-    color: var(--muted);
-  }
-  .cost {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: calc(14px + var(--font-adjust));
-    color: var(--ink);
-    max-width: 48cqw;
-  }
-  .effects {
-    color: var(--heading);
-  }
-  .effect-line strong {
-    display: block;
-  }
-  .effect-line strong::after {
-    content: none;
-  }
-  .effects + .lore {
-    font-size: calc(13.5px + var(--font-adjust));
-    color: color-mix(in srgb, var(--muted) 88%, var(--reading));
-  }
+.cost {
+  margin-top: 7px;
+  font-size: calc(14px + var(--font-adjust));
+  color: var(--ink);
 }
+.skills,
 .equipment {
   .entry-line {
     padding-bottom: 7px;
@@ -326,6 +233,9 @@ const groups = computed(() => {
   }
   .metadata {
     margin-top: 7px;
+  }
+  .cost + .metadata {
+    margin-top: 3px;
   }
   .book-entry + .book-entry {
     border: 0;
@@ -372,38 +282,6 @@ const groups = computed(() => {
     color: var(--muted);
   }
 }
-@container char-info-viewer (width < 620px) {
-  .skills {
-    .entry-head {
-      grid-template-columns: minmax(0, 1fr) auto;
-      column-gap: 8px;
-    }
-    .entry-line {
-      max-width: none;
-      padding-left: 22px;
-    }
-    .skill-mark {
-      left: 0;
-      width: 17px;
-    }
-    .quality {
-      max-width: min(6em, 34cqw);
-      word-break: keep-all;
-      letter-spacing: 0;
-    }
-    .cost,
-    .metadata {
-      grid-column: 1/-1;
-      grid-row: auto;
-      max-width: 100%;
-      text-align: left;
-      justify-content: flex-start;
-    }
-    .cost {
-      line-height: 1.5;
-    }
-  }
-}
 @container char-info-viewer (width < 520px) {
   .entry-line {
     column-gap: 8px;
@@ -413,9 +291,6 @@ const groups = computed(() => {
   }
   .book-entry + .book-entry {
     padding-top: 18px;
-  }
-  .skills .book-entry + .book-entry {
-    padding-top: 0;
   }
 }
 </style>

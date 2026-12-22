@@ -128,7 +128,7 @@ test('story 与 quote 的 domain markup 已迁出默认 renderer，且不自行�
   ]);
 
   // story 模块只吃纯文本，不解析 VM / YAML / Worldbook。
-  assert.match(sheetSource, /<IllustratedStoryPanel v-else :text="vm\.backstoryText" \/>/);
+  assert.match(sheetSource, /<IllustratedStoryPanel v-else-if="!specialNpc && vm\.backstoryText" :text="vm\.backstoryText" \/>/);
   assert.doesNotMatch(sheetSource, /class="illustrated-story-block"/);
   assert.match(storySource, /text:\s*string;/);
   assert.match(storySource, /\{\{ text \|\| '暂无故事' \}\}/);

@@ -23,18 +23,10 @@ function sectionBetween(source, start, end) {
   return source.slice(startIndex, endIndex);
 }
 
-test('立绘角色卡 档案只在有自定义故事时显示资料/故事二级切换，并保持六项主导航', () => {
-  // tab 列表已归 core controller 所有，renderer 解构消费同一份六项主导航。
-  assert.match(
-    controllerSource,
-    /const tabs = computed<IllustratedTab\[\]>\(\(\) => \[[\s\S]*?\{ key: 'overview', label: '首页' \},[\s\S]*?\{ key: 'characterPanel', label: '面板' \},[\s\S]*?\{ key: 'profile', label: '档案' \},[\s\S]*?\{ key: 'skills', label: '技能' \},[\s\S]*?\{ key: 'holdings', label: '持有' \},[\s\S]*?\{ key: 'divinity', label: '登神' \},[\s\S]*?\]\);/u,
-  );
-  assert.match(sheetSource, /^\s+tabs,$/mu);
-  assert.match(sheetSource, /v-if="specialNpc && hasCustomStorySections"[\s\S]*?资料[\s\S]*?故事/u);
-  assert.match(sheetSource, /@click="selectProfileSubview\('info'\)"/u);
-  assert.match(sheetSource, /@click="selectProfileSubview\('story'\)"/u);
-  assert.match(controllerSource, /const activeProfileSubview = ref<IllustratedProfileSubview>\('info'\)/u);
-  assert.match(controllerSource, /if \(tab === 'profile'\) activeProfileSubview\.value = 'info';/u);
+test('立绘角色卡 档案直接接续自定义故事，不另设二级切换', () => {
+  assert.match(sheetSource, /<IllustratedProfilePanel[\s\S]*?<article v-if="hasCustomStorySections" class="illustrated-profile-story-view">/u);
+  assert.doesNotMatch(sheetSource, /selectProfileSubview|class="illustrated-profile-subnav"/u);
+  assert.doesNotMatch(controllerSource, /activeProfileSubview/u);
 });
 
 test('自定义故事严格使用 metadata story sections 和作者署名，不在故事视图重复原始 backstory', () => {
@@ -43,7 +35,7 @@ test('自定义故事严格使用 metadata story sections 和作者署名，不�
     '<template v-else-if="activeSpecialTab === \'profile\'">',
     '<template v-else-if="activeSpecialTab === \'skills\'">',
   );
-  const storyView = sectionBetween(profileTemplate, '<article v-else class="illustrated-profile-story-view">', '</article>');
+  const storyView = sectionBetween(profileTemplate, '<article v-if="hasCustomStorySections" class="illustrated-profile-story-view">', '</article>');
 
   assert.match(storyView, /vm\.storyAuthorText/u);
   assert.match(storyView, /v-for="\(section, index\) in vm\.storySections"/u);

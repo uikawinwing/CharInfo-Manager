@@ -29,8 +29,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
     unlimitedCardsPerMessage: true,
     effectsEnabled: true,
     forceMobileLayout: false,
+    activityDisplay: 'inline',
     normalCardStyle: 'legacy',
-    illustratedCardStyle: 'auto',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -58,8 +58,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: true,
       forceMobileLayout: false,
+      activityDisplay: 'inline',
       normalCardStyle: 'legacy',
-      illustratedCardStyle: 'auto',
       themeMode: 'dark',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -89,8 +89,8 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: false,
       forceMobileLayout: false,
+      activityDisplay: 'inline',
       normalCardStyle: 'legacy',
-      illustratedCardStyle: 'auto',
       themeMode: 'light',
       fontSizeAdjustment: 0,
       debugEnabled: false,
@@ -189,8 +189,8 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
     unlimitedCardsPerMessage: true,
     effectsEnabled: false,
     forceMobileLayout: false,
+    activityDisplay: 'inline',
     normalCardStyle: 'legacy',
-    illustratedCardStyle: 'auto',
     themeMode: 'dark',
     fontSizeAdjustment: 0,
     debugEnabled: false,
@@ -225,8 +225,8 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
           unlimitedCardsPerMessage: true,
           effectsEnabled: true,
           forceMobileLayout: false,
+          activityDisplay: 'inline',
           normalCardStyle: 'legacy',
-          illustratedCardStyle: 'auto',
           themeMode: 'dark',
           fontSizeAdjustment: 0,
           debugEnabled: false,
@@ -271,16 +271,25 @@ test('折叠设置会规范化、保存并限制借过一下的等级差', () =>
   assert.equal(readRuntimeSettings(merged).autoCollapseRules, '身份: 魔物');
 });
 
-test('立绘样式与普通样式独立保存，旧设置和未知值使用自动匹配', () => {
-  assert.equal(readRuntimeSettings({}).illustratedCardStyle, 'auto');
-  for (const illustratedCardStyle of ['auto', 'default']) {
-    const saved = mergeRuntimeSettings({}, { illustratedCardStyle, normalCardStyle: 'folio-02' });
-    assert.equal(readRuntimeSettings(saved).illustratedCardStyle, illustratedCardStyle);
-    assert.equal(readRuntimeSettings(saved).normalCardStyle, 'folio-02');
-  }
+test('旧版立绘选择不再生效，仍能读取普通角色卡样式', () => {
+  const saved = mergeRuntimeSettings({}, { normalCardStyle: 'folio-02' });
+  const settings = normalizeRuntimeSettings({ ...readRuntimeSettings(saved), illustratedCardStyle: 'default' });
+  assert.equal(settings.normalCardStyle, 'folio-02');
+  assert.equal('illustratedCardStyle' in settings, false);
   assert.equal(normalizeRuntimeSettings({ normalCardStyle: 'folio-01' }).normalCardStyle, 'legacy');
-  for (const illustratedCardStyle of ['astra-01', 'astra-01-auto']) {
-    assert.equal(normalizeRuntimeSettings({ illustratedCardStyle }).illustratedCardStyle, 'auto');
+});
+
+test('角色动态默认内嵌，浮窗选择可跨加载保存，未知值回退内嵌', () => {
+  assert.equal(readRuntimeSettings({}).activityDisplay, 'inline');
+  const saved = mergeRuntimeSettings({}, { activityDisplay: 'popup' });
+  assert.equal(readRuntimeSettings(saved).activityDisplay, 'popup');
+  assert.equal(normalizeRuntimeSettings({ activityDisplay: 'unknown' }).activityDisplay, 'inline');
+});
+
+
+test('界面四套主题独立保存，旧版深色保持深蓝', () => {
+  for (const themeMode of ['light', 'parchment', 'gray', 'dark']) {
+    assert.equal(readRuntimeSettings(mergeRuntimeSettings({}, { themeMode })).themeMode, themeMode);
   }
-  assert.equal(normalizeRuntimeSettings({ illustratedCardStyle: 'unknown' }).illustratedCardStyle, 'auto');
+  assert.equal(normalizeRuntimeSettings({ themeMode: 'invalid' }).themeMode, 'dark');
 });

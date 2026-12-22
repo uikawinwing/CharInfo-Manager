@@ -94,8 +94,9 @@
         :debug-enabled="props.debugEnabled"
         :force-mobile-layout="props.forceMobileLayout"
         :special-npc="shouldShowSpecialNpcLayout"
-        :style-id="props.illustratedCardStyle"
+        :light="props.light"
         :data="sheetData"
+        :library-activity="libraryActivity"
         :effects-enabled="props.effectsEnabled"
         @toggle-attribute-formula="toggleAttributeFormula"
         @toggle-import-menu="toggleImportMenu"
@@ -107,6 +108,7 @@
       <FolioCard
         v-else-if="vm && theme && props.normalCardStyle === 'folio-02'"
         :data="sheetData"
+        :library-activity="libraryActivity"
         night
         :effects-enabled="props.effectsEnabled"
         format="auto"
@@ -130,6 +132,7 @@
       <DefaultCharacterSheet
         v-else-if="vm && theme"
         :data="sheetData"
+        :library-activity="libraryActivity"
         :vm="vm"
         :theme="theme"
         :attributes="attributes"
@@ -156,14 +159,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';
+import type { LibraryActivityPage } from './libraryActivity';
 import { hasStatusPortrait } from '../char_info_shared/characterProfile';
 
 import {
   DEFAULT_NORMAL_CARD_STYLE,
-  DEFAULT_ILLUSTRATED_CARD_STYLE,
   type NormalCardStyle,
-  type IllustratedCardStyle,
   DEFAULT_VIEWER_ALWAYS_EXPAND_RULES,
   DEFAULT_VIEWER_AUTO_COLLAPSE_RULES,
   DEFAULT_VIEWER_COLLAPSE_MODE_ENABLED,
@@ -208,7 +210,6 @@ const props = withDefaults(
     embedded?: boolean;
     readOnly?: boolean;
     normalCardStyle?: NormalCardStyle;
-    illustratedCardStyle?: IllustratedCardStyle;
     light?: boolean;
     effectsEnabled?: boolean;
     forceMobileLayout?: boolean;
@@ -234,7 +235,6 @@ const props = withDefaults(
     embedded: false,
     readOnly: false,
     normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
-    illustratedCardStyle: DEFAULT_ILLUSTRATED_CARD_STYLE,
     light: false,
     effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
     forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
@@ -256,6 +256,12 @@ const props = withDefaults(
     saveFeedback: undefined,
     saveState: undefined,
   },
+);
+
+const slots = useSlots();
+const activityPanel = () => slots.activity?.();
+const libraryActivity = computed<LibraryActivityPage | undefined>(() =>
+  slots.activity ? { panel: activityPanel, thought: props.entranceQuoteOverride ?? '' } : undefined,
 );
 
 const viewerRootRef = ref<HTMLElement | null>(null);

@@ -1,6 +1,7 @@
 <template>
   <nav
     class="illustrated-tabs"
+    :style="{ '--ci-tab-count': tabs.length }"
     :class="{ 'is-side-rail': sideRail, 'force-mobile-layout': forceMobileLayout }"
     aria-label="角色资料分页"
   >
@@ -30,7 +31,8 @@
           @click="$emit('setTab', tab.key)"
         >
           <span v-if="sideRail" class="illustrated-tab-icon" aria-hidden="true">
-            <slot name="icon" :tab="tab" :active="activeTab === tab.key">{{ tabIcon(tab.key) }}</slot>
+            <svg v-if="tab.key === 'activity'" width="1.4em" height="1.4em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 12h5l4-9 4 18 4-9h5" /></svg>
+            <slot v-else name="icon" :tab="tab" :active="activeTab === tab.key">{{ tabIcon(tab.key) }}</slot>
           </span>
           <span class="illustrated-tab-label">{{ tab.label }}</span>
         </button>
@@ -358,7 +360,8 @@ function tabIcon(key: IllustratedTabKey): string {
 @mixin illustrated-mobile-side-rail($root: '.illustrated-tabs.is-side-rail') {
   #{$root} {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr)) 44px;
+    &:not(:has(.illustrated-nav-action)) { --ci-save-width: 0px; }
+    grid-template-columns: repeat(var(--ci-tab-count), minmax(0, 1fr)) var(--ci-save-width, 44px);
     align-self: stretch;
     flex: 0 0 auto;
     width: 100%;

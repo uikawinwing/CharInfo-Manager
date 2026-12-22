@@ -21,6 +21,7 @@ export type RuntimeMessageView = {
 };
 
 export type RuntimeLibraryView = {
+  activityTarget?: HTMLElement;
   host: HTMLElement;
   messageId: number;
   revision: number;

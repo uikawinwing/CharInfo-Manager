@@ -13,7 +13,7 @@ export type AttributeView = {
   showFormula: boolean;
 };
 
-export type IllustratedTabKey = 'overview' | 'holdings' | 'characterPanel' | TabKey;
+export type IllustratedTabKey = 'activity' | 'overview' | 'characterPanel' | TabKey;
 
 export type IllustratedTab = {
   key: IllustratedTabKey;

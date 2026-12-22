@@ -138,12 +138,13 @@ test('模板用 :is 绑定解析结果，不再直接写死六个默认组件标
 });
 
 test('ItemCard 仍是一个 renderer + variant，不按 tab 分裂', () => {
-  // 六个调用点全部指向同一个 itemCardModule，差异只经由 variant 表达。
+  // 技能、装备和背包全部指向同一个 itemCardModule，差异只经由 variant 表达。
   const sites = sheetSource.match(/:is="itemCardModule"/g) ?? [];
-  assert.equal(sites.length, 6, '六个 ItemCard 调用点都必须走同一个 override 槽位');
+  assert.equal(sites.length, 3, '技能、装备和背包都必须走同一个 override 槽位');
   assert.ok(sheetSource.includes(`:variant="specialNpc ? 'skill' : 'item'"`));
   assert.ok(sheetSource.includes(`:variant="specialNpc ? 'holding' : 'item'"`));
-  assert.ok(sheetSource.includes('variant="status"'));
+  assert.match(sheetSource, /:item-card-module="itemCardModule"/);
+  assert.match(characterPanelSource, /:is="itemCardModule"[\s\S]*?variant="status"/);
   assert.ok(!/SkillItemCard|EquipmentItemCard|InventoryItemCard|StatusItemCard/.test(sheetSource));
 });
 

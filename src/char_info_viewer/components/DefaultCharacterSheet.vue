@@ -87,7 +87,9 @@
           ⌃
         </button>
         <span class="level-badge">Lv.{{ levelText }}</span>
+        <NameFrame v-if="!$slots.profile" :rank="tierNumber" />
         <h1 class="char-name">{{ nameText }}</h1>
+        <NameFrame v-if="!$slots.profile" :rank="tierNumber" lower />
         <div class="char-meta-row">
           <span>{{ raceText }}</span>
           <span class="meta-separator">◆</span>
@@ -131,20 +133,30 @@
           </div>
         </div>
 
-        <div class="tab-nav">
+        <div v-if="libraryActivity?.thought" class="ci-card-thought">
+          <strong>心里话</strong>
+          <p>{{ libraryActivity.thought }}</p>
+        </div>
+        <div class="tab-nav" :class="{ 'ci-card-tabs': libraryActivity }" role="group" aria-label="角色资料分页">
           <button
             v-for="tab in visibleTabs"
             :key="tab.key"
+            type="button"
             class="tab-button"
             :class="{ active: activeTab === tab.key }"
+            :aria-pressed="activeTab === tab.key"
             @click="activeTab = tab.key"
           >
+            <svg v-if="libraryActivity" viewBox="0 0 24 24" aria-hidden="true">
+              <path :d="tabIcons[tab.key]" />
+            </svg>
             {{ tab.label }}
           </button>
         </div>
 
-        <section class="tab-content">
-          <template v-if="activeTab === 'profile'">
+        <section :key="activeTab" class="tab-content">
+          <component :is="libraryActivity.panel" v-if="activeTab === 'activity' && libraryActivity" />
+          <template v-else-if="activeTab === 'profile'">
             <slot v-if="$slots.profile" name="profile" />
             <div v-else class="profile-grid">
               <div class="profile-row">
@@ -179,13 +191,40 @@
                 </div>
               </div>
             </div>
+            <template v-if="!libraryActivity && statusEffects.length">
+              <h3 class="subsection-title">状态效果</h3>
+              <article
+                v-for="(item, index) in statusEffects"
+                :key="`status-effect-${index}-${itemName(item)}`"
+                class="card"
+              >
+                <div class="card-header">
+                  <h3 class="card-title">{{ itemName(item) }}</h3>
+                  <span v-if="statusEffectType(item)" class="card-subtitle">{{ statusEffectType(item) }}</span>
+                </div>
+                <div class="card-body">
+                  <p v-if="statusEffectDescription(item)">
+                    <span class="card-label">效果:</span>{{ statusEffectDescription(item) }}
+                  </p>
+                  <p v-if="statusEffectLayers(item)">
+                    <span class="card-label">层数:</span>{{ statusEffectLayers(item) }}
+                  </p>
+                  <p v-if="statusEffectDuration(item)">
+                    <span class="card-label">剩余时间:</span>{{ statusEffectDuration(item) }}
+                  </p>
+                  <p v-if="statusEffectSource(item)">
+                    <span class="card-label">来源:</span>{{ statusEffectSource(item) }}
+                  </p>
+                </div>
+              </article>
+            </template>
+            <template v-if="backstoryText">
+              <h3 class="subsection-title profile-story-heading">背景故事</h3>
+              <slot name="backstory"><div class="story">{{ backstoryText }}</div></slot>
+            </template>
           </template>
 
-          <slot
-            v-else-if="$slots.entries && (activeTab === 'skills' || activeTab === 'equipment' || activeTab === 'inventory')"
-            name="entries"
-            :tab="activeTab"
-          />
+          <slot v-else-if="$slots.entries && activeTab === 'skills'" name="entries" tab="skills" />
           <template v-else-if="activeTab === 'skills'">
             <article v-for="(item, index) in skills" :key="`skill-${index}-${itemName(item)}`" class="card">
               <div class="card-header">
@@ -221,49 +260,10 @@
             </article>
           </template>
 
-          <template v-else-if="activeTab === 'equipment'">
-            <article v-for="(item, index) in equipments" :key="`equip-${index}-${itemName(item)}`" class="card">
-              <div class="card-header">
-                <h3 class="card-title" :class="qualityClass(item)">{{ itemName(item) }}</h3>
-                <span v-if="itemQuality(item)" class="card-subtitle" :class="qualityClass(item)">{{
-                  itemQuality(item)
-                }}</span>
-              </div>
-              <div class="card-body">
-                <div v-if="itemTags(item).length > 0" class="card-tags">
-                  <span v-for="tag in itemTags(item)" :key="`equip-tag-${index}-${tag}`" class="card-tag">
-                    {{ tag }}
-                  </span>
-                </div>
-                <p v-if="itemType(item)"><span class="card-label">类型:</span>{{ itemType(item) }}</p>
-                <p v-if="itemPosition(item)"><span class="card-label">位置:</span>{{ itemPosition(item) }}</p>
-                <template v-if="itemEffectEntries(item).length > 0">
-                  <p><span class="card-label">效果:</span></p>
-                  <ul class="effect-list">
-                    <li
-                      v-for="(entry, effectIndex) in itemEffectEntries(item)"
-                      :key="`equip-effect-${index}-${effectIndex}-${entry.name}`"
-                      class="effect-item"
-                    >
-                      <span v-if="!entry.fallback" class="effect-name">{{ entry.name }}</span>
-                      <span class="effect-text">{{ entry.content }}</span>
-                    </li>
-                  </ul>
-                </template>
-                <p v-else><span class="card-label">效果:</span>无</p>
-                <p v-if="itemDescription(item)" class="card-description">{{ itemDescription(item) }}</p>
-              </div>
-            </article>
-          </template>
-
-          <template v-else-if="activeTab === 'inventory'">
-            <template v-for="section in inventorySections" :key="section.key">
-              <h3 class="subsection-title">{{ section.title }}</h3>
-              <article
-                v-for="(item, index) in section.items"
-                :key="`${section.key}-${index}-${itemName(item)}`"
-                class="card"
-              >
+          <template v-else-if="activeTab === 'holdings'">
+            <h3 v-if="equipments.length" class="subsection-title">装备</h3>
+            <slot v-if="equipments.length" name="entries" tab="equipment">
+              <article v-for="(item, index) in equipments" :key="`equip-${index}-${itemName(item)}`" class="card">
                 <div class="card-header">
                   <h3 class="card-title" :class="qualityClass(item)">{{ itemName(item) }}</h3>
                   <span v-if="itemQuality(item)" class="card-subtitle" :class="qualityClass(item)">{{
@@ -272,18 +272,18 @@
                 </div>
                 <div class="card-body">
                   <div v-if="itemTags(item).length > 0" class="card-tags">
-                    <span v-for="tag in itemTags(item)" :key="`${section.key}-${index}-${tag}`" class="card-tag">
+                    <span v-for="tag in itemTags(item)" :key="`equip-tag-${index}-${tag}`" class="card-tag">
                       {{ tag }}
                     </span>
                   </div>
                   <p v-if="itemType(item)"><span class="card-label">类型:</span>{{ itemType(item) }}</p>
-                  <p v-if="itemQuantity(item)"><span class="card-label">数量:</span>{{ itemQuantity(item) }}</p>
-                  <template v-if="itemEffectEntriesOrDescription(item).length > 0">
+                  <p v-if="itemPosition(item)"><span class="card-label">位置:</span>{{ itemPosition(item) }}</p>
+                  <template v-if="itemEffectEntries(item).length > 0">
                     <p><span class="card-label">效果:</span></p>
                     <ul class="effect-list">
                       <li
-                        v-for="(entry, effectIndex) in itemEffectEntriesOrDescription(item)"
-                        :key="`${section.key}-${index}-${effectIndex}-${entry.name}`"
+                        v-for="(entry, effectIndex) in itemEffectEntries(item)"
+                        :key="`equip-effect-${index}-${effectIndex}-${entry.name}`"
                         class="effect-item"
                       >
                         <span v-if="!entry.fallback" class="effect-name">{{ entry.name }}</span>
@@ -292,12 +292,53 @@
                     </ul>
                   </template>
                   <p v-else><span class="card-label">效果:</span>无</p>
-                  <p v-if="itemDescription(item) && itemEffectEntries(item).length > 0" class="card-description">
-                    {{ itemDescription(item) }}
-                  </p>
+                  <p v-if="itemDescription(item)" class="card-description">{{ itemDescription(item) }}</p>
                 </div>
               </article>
-            </template>
+            </slot>
+            <slot v-if="inventorySections.length" name="entries" tab="inventory">
+              <template v-for="section in inventorySections" :key="section.key">
+                <h3 class="subsection-title">{{ section.title }}</h3>
+                <article
+                  v-for="(item, index) in section.items"
+                  :key="`${section.key}-${index}-${itemName(item)}`"
+                  class="card"
+                >
+                  <div class="card-header">
+                    <h3 class="card-title" :class="qualityClass(item)">{{ itemName(item) }}</h3>
+                    <span v-if="itemQuality(item)" class="card-subtitle" :class="qualityClass(item)">{{
+                      itemQuality(item)
+                    }}</span>
+                  </div>
+                  <div class="card-body">
+                    <div v-if="itemTags(item).length > 0" class="card-tags">
+                      <span v-for="tag in itemTags(item)" :key="`${section.key}-${index}-${tag}`" class="card-tag">
+                        {{ tag }}
+                      </span>
+                    </div>
+                    <p v-if="itemType(item)"><span class="card-label">类型:</span>{{ itemType(item) }}</p>
+                    <p v-if="itemQuantity(item)"><span class="card-label">数量:</span>{{ itemQuantity(item) }}</p>
+                    <template v-if="itemEffectEntriesOrDescription(item).length > 0">
+                      <p><span class="card-label">效果:</span></p>
+                      <ul class="effect-list">
+                        <li
+                          v-for="(entry, effectIndex) in itemEffectEntriesOrDescription(item)"
+                          :key="`${section.key}-${index}-${effectIndex}-${entry.name}`"
+                          class="effect-item"
+                        >
+                          <span v-if="!entry.fallback" class="effect-name">{{ entry.name }}</span>
+                          <span class="effect-text">{{ entry.content }}</span>
+                        </li>
+                      </ul>
+                    </template>
+                    <p v-else><span class="card-label">效果:</span>无</p>
+                    <p v-if="itemDescription(item) && itemEffectEntries(item).length > 0" class="card-description">
+                      {{ itemDescription(item) }}
+                    </p>
+                  </div>
+                </article>
+              </template>
+            </slot>
           </template>
 
           <template v-else-if="activeTab === 'divinity'">
@@ -381,37 +422,6 @@
             </template>
           </template>
 
-          <template v-else-if="activeTab === 'statusEffects'">
-            <article
-              v-for="(item, index) in statusEffects"
-              :key="`status-effect-${index}-${itemName(item)}`"
-              class="card"
-            >
-              <div class="card-header">
-                <h3 class="card-title">{{ itemName(item) }}</h3>
-                <span v-if="statusEffectType(item)" class="card-subtitle">{{ statusEffectType(item) }}</span>
-              </div>
-              <div class="card-body">
-                <p v-if="statusEffectDescription(item)">
-                  <span class="card-label">效果:</span>{{ statusEffectDescription(item) }}
-                </p>
-                <p v-if="statusEffectLayers(item)">
-                  <span class="card-label">层数:</span>{{ statusEffectLayers(item) }}
-                </p>
-                <p v-if="statusEffectDuration(item)">
-                  <span class="card-label">剩余时间:</span>{{ statusEffectDuration(item) }}
-                </p>
-                <p v-if="statusEffectSource(item)">
-                  <span class="card-label">来源:</span>{{ statusEffectSource(item) }}
-                </p>
-              </div>
-            </article>
-          </template>
-
-          <slot v-else-if="activeTab === 'backstory' && $slots.backstory" name="backstory" />
-          <template v-else>
-            <div class="story">{{ backstoryText || '暂无故事' }}</div>
-          </template>
         </section>
       </div>
 
@@ -437,7 +447,10 @@ import {
   VIEWER_SAVE_COMPACT_LABELS,
   type ViewerSavePhase,
 } from '../../char_info_shared/viewerSaveUi';
+import type { LibraryActivityPage } from '../libraryActivity';
 import './normalFonts/typography.css';
+import NameFrame from '../folio/NameFrame.vue';
+import { tabIcons } from '../folio/tabIcons';
 import { evaluateCharacterCollapse, type CollapseRuleSource } from '../services/characterCollapse';
 import {
   itemCost,
@@ -477,6 +490,7 @@ type DefaultSheetAttribute = {
 };
 
 const props = defineProps<{
+  libraryActivity?: LibraryActivityPage;
   data: CharacterData;
   vm: CharacterViewModel;
   theme: ThemeResolved;
@@ -519,7 +533,7 @@ const compactAttributeIconPathMap: Record<string, string> = {
   精神: 'M12 3l1.2 3.2L16 7.5l-2.8 1.3L12 12l-1.2-3.2L8 7.5l2.8-1.3L12 3zM6 14l.8 2.2L9 17l-2.2.8L6 20l-.8-2.2L3 17l2.2-.8L6 14zM18 13l.7 1.8 1.8.7-1.8.7L18 18l-.7-1.8-1.8-.7 1.8-.7L18 13z',
 };
 
-const activeTab = ref<TabKey>('profile');
+const activeTab = ref<TabKey | 'activity'>('profile');
 const manualCollapseState = ref<boolean | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const bgLayerRef = ref<HTMLElement | null>(null);
@@ -567,7 +581,10 @@ const divinityKingdom = computed(() => props.vm.divinityKingdom || null);
 const divinityElements = computed(() => props.vm.divinityElements || []);
 const divinityPowers = computed(() => props.vm.divinityPowers || []);
 const divinityLaws = computed(() => props.vm.divinityLaws || []);
-const visibleTabs = computed(() => props.vm.visibleTabs || []);
+const visibleTabs = computed(() => {
+  const tabs = props.vm.visibleTabs || [];
+  return props.libraryActivity ? [{ key: 'activity' as const, label: '动态' }, ...tabs] : tabs;
+});
 
 const compactCardAriaLabel = computed(() => {
   const parts = [`展开 ${nameText.value} 完整资料`];
@@ -1175,8 +1192,12 @@ onBeforeUnmount(() => {
   text-shadow: 0 0 8px rgba(var(--tier-color-rgb), 0.6);
 }
 
+.sheet-header .name-frame {
+  max-width: 430px;
+  --tint: color-mix(in srgb, var(--tier-color) 35%, #f8e9c8);
+}
 .char-name {
-  margin: 0 0 10px;
+  margin: 5px 0;
   font-size: calc(3rem + var(--ci-font-size-adjust, 0px));
   color: #ffffff;
   font-family: var(--name-font-stack);
@@ -1395,6 +1416,11 @@ onBeforeUnmount(() => {
 
 .attribute-item.show-formula .attribute-formula {
   display: inline-flex;
+}
+
+.profile-story-heading,
+.tab-content > :not(:first-child).subsection-title {
+  margin-top: 24px;
 }
 
 .tab-nav {

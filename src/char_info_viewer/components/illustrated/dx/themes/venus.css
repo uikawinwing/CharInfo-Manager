@@ -87,7 +87,7 @@
   }
 
   .illustrated-v2-theme-venus .illustrated-tabs.is-side-rail:not(:has(.illustrated-nav-action)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--ci-tab-count), minmax(0, 1fr));
   }
 }
 

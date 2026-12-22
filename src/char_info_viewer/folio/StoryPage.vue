@@ -1,11 +1,5 @@
 <template>
-  <div
-    class="biography"
-    :class="{
-      brief: text.length < 40,
-      illuminated: paragraphs[0]?.length >= 40 && /^[\p{Script=Han}]/u.test(paragraphs[0]),
-    }"
-  >
+  <div class="biography">
     <div v-for="(paragraph, index) in paragraphs" :key="index" class="passage">{{ paragraph }}</div>
     <svg class="finis" viewBox="0 0 220 48" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
       <g v-for="side in [-1, 1]" :key="side" :transform="`translate(110 0) scale(${side} 1)`">
@@ -46,29 +40,11 @@ const paragraphs = computed(() => {
 </script>
 <style scoped lang="scss">
 .biography {
-  max-width: 38em;
-  margin: 0 auto;
-  padding-top: 6px;
-  color: var(--ink);
-  font-size: calc(16px + var(--ci-font-size-adjust, 0px));
-  line-height: 2;
-  letter-spacing: 0.035em;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-.brief {
-  text-align: center;
-  text-wrap: balance;
-}
 .passage + .passage {
   margin-top: 0.85em;
-  text-indent: 2em;
-}
-.illuminated .passage:first-child::first-letter {
-  float: left;
-  font: 700 2.95em/1.17 var(--ci-normal-title) !important;
-  color: var(--section);
-  margin: 0.06em 0.19em 0 0;
 }
 .finis {
   display: block;
@@ -76,16 +52,5 @@ const paragraphs = computed(() => {
   margin: 1.15em auto 0;
   color: var(--section);
   opacity: 0.8;
-}
-@container char-info-viewer (width < 520px) {
-  .biography {
-    font-size: calc(15px + var(--ci-font-size-adjust, 0px));
-    letter-spacing: 0.01em;
-    line-height: 1.9;
-    padding-top: 0;
-  }
-  .illuminated .passage:first-child::first-letter {
-    font-size: 2.8em !important;
-  }
 }
 </style>

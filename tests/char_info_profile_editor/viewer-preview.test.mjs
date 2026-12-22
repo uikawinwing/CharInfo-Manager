@@ -5,6 +5,7 @@ import { load } from 'js-yaml';
 
 import { createEmptyProfile } from '../../src/char_info_shared/characterProfile.ts';
 import {
+  chatPreviewData,
   buildProfileEditorViewerPreviewData,
   buildProfileEditorViewerPreviewYaml,
   buildProfileEditorViewerVisualOverride,
@@ -96,10 +97,8 @@ test('角色档案编辑器挂载真实 Viewer 作为只读草稿预览，并隔
 
   assert.match(profileEditorSource, /import ViewerApp from '\.\.\/char_info_viewer\/App\.vue'/);
   assert.match(profileEditorSource, /<ViewerApp[\s\S]*embedded[\s\S]*read-only[\s\S]*preview-mode/);
-  assert.match(
-    profileEditorSource,
-    /:preview-data="viewerPreviewSource === 'sample' \? viewerPreviewSampleData : undefined"/,
-  );
+  assert.match(profileEditorSource, /:preview-data="viewerPreviewData"/);
+  assert.match(profileEditorSource, /await refreshCurrentChatCharacters\(\)[\s\S]*?viewerPreviewSource\.value = viewerChatData\.value/);
   assert.match(profileEditorSource, /:visual-config-override="viewerPreviewVisualOverride"/);
   assert.match(profileEditorSource, /v-model="viewerPreviewPastedText"/);
   assert.match(profileEditorSource, /完整 &lt;char_info&gt; 或纯 YAML/);
@@ -146,4 +145,19 @@ test('角色档案编辑器挂载真实 Viewer 作为只读草稿预览，并隔
     profileEditorSource,
     /@media \(max-width: 900px\)[\s\S]*\.profile-editor-viewer-preview-stage\s*\{[\s\S]*overflow-x:\s*hidden;[\s\S]*overflow-y:\s*auto;[\s\S]*align-items:\s*flex-start;[\s\S]*justify-content:\s*flex-start;/,
   );
+});
+
+
+test('聊天预览使用当前角色的真实等级、属性及装备，兼容姓名标点且不改动原数据', () => {
+  const data = { 等级: 10, 生命层级: '第三层级', 外貌: '黑发', 着装: '披风', 属性: { 力量: 4 }, 装备: { 披风: { 品质: '稀有' } } };
+  const records = [{ name: '伊莉丝·德维尔', data }, {name:'另一位',data:{等级:3}}];
+  const preview = chatPreviewData('伊莉丝・德维尔', records);
+  assert.equal(preview.姓名, '伊莉丝・德维尔');
+  assert.equal(preview.等级,10);
+  assert.equal(preview.外貌特质, '黑发');
+  assert.equal(preview.衣物装饰, '披风');
+  preview.属性.力量=7;
+  assert.equal(data.属性.力量, 4);
+  assert.equal(chatPreviewData('找不到', records), undefined);
+  assert.equal(chatPreviewData('伊莉丝・德维尔', [...records, {name:'伊莉丝 德维尔',data:{}}]), undefined);
 });

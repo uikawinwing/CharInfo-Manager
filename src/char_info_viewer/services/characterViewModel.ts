@@ -15,7 +15,7 @@ import { prioritizeImageSourceGroups } from './imageSourcePriority';
 import { normalizePortraitMediaUrlForBrowser } from './imageUrl';
 import { isSpecialNpcVisualData, resolveCharacterProfileMetadata } from './themeService';
 
-export type TabKey = 'profile' | 'skills' | 'equipment' | 'inventory' | 'divinity' | 'backstory' | 'statusEffects';
+export type TabKey = 'profile' | 'skills' | 'holdings' | 'divinity';
 
 export type ViewTab = {
   key: TabKey;
@@ -90,11 +90,8 @@ export type CharacterViewModel = {
 export const tabOrder: ViewTab[] = [
   { key: 'profile', label: '档案' },
   { key: 'skills', label: '技能' },
-  { key: 'equipment', label: '装备' },
-  { key: 'inventory', label: '背包' },
+  { key: 'holdings', label: '持有' },
   { key: 'divinity', label: '登神长阶' },
-  { key: 'backstory', label: '背景故事' },
-  { key: 'statusEffects', label: '状态效果' },
 ];
 
 export function pickField(source: unknown, ...keys: string[]): unknown {
@@ -471,16 +468,12 @@ export function buildCharacterViewModel(
     hasArrayContent(divinityElements) ||
     hasArrayContent(divinityPowers) ||
     hasArrayContent(divinityLaws);
-  const hasStatusEffects = statusEffects.length > 0;
   const hasInventory = inventorySections.length > 0;
   const visibleTabs = tabOrder.filter(tab => {
     if (tab.key === 'profile') return true;
     if (tab.key === 'skills') return skills.length > 0;
-    if (tab.key === 'equipment') return equipments.length > 0;
-    if (tab.key === 'inventory') return hasInventory;
+    if (tab.key === 'holdings') return equipments.length > 0 || hasInventory;
     if (tab.key === 'divinity') return hasDivinity;
-    if (tab.key === 'backstory') return hasText(backstoryText);
-    if (tab.key === 'statusEffects') return hasStatusEffects;
     return false;
   });
 

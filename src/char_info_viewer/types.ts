@@ -21,6 +21,9 @@ export interface CharacterData {
   image?: string;
   custom_racecolor?: string;
   custom_tiercolor?: string;
+  custom_inkcolor?: string;
+  emblem?: string;
+  flagStyle?: import('../char_info_shared/flagStyles').FlagStyle;
   __char_info_image_urls?: string[];
   __char_info_image_source_groups?: string[][];
   __char_info_randomize_initial_image?: boolean;

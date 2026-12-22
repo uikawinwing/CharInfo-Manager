@@ -54,7 +54,7 @@ svg {
 }
 @container char-info-viewer (max-width: 900px) {
   .iris-tabs.is-side-rail:not(:has(.illustrated-nav-action)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--ci-tab-count), minmax(0, 1fr));
   }
 }
 </style>

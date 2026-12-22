@@ -1,3 +1,5 @@
+import { normalizeFlagStyle } from '../char_info_shared/flagStyles.ts';
+import { normalizeEmblem } from '../char_info_shared/emblems.ts';
 import {
   buildManagedEjsBlock,
   createEmptyProfile,
@@ -80,6 +82,9 @@ export function readFlashProfileFromChatVariables(
     coverUrl: readString(stored?.cover_url),
     raceColor: readString(stored?.custom_racecolor),
     tierColor: readString(stored?.custom_tiercolor),
+    inkColor: readString(stored?.custom_inkcolor),
+    emblem: normalizeEmblem(stored?.emblem),
+    flagStyle: normalizeFlagStyle(stored?.flagStyle),
     entranceQuote: readString(stored?.['登场台词']),
     ...(readString(stored?.gallery_pack_url) ? { remoteGalleryUrl: readString(stored?.gallery_pack_url) } : {}),
     gallery,
