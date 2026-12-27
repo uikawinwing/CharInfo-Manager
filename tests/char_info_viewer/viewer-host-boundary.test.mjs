@@ -104,7 +104,7 @@ test('runtime replaces an older loaded instance without refreshing native messag
   assert.match(bootstrapSource, /delete host\.CHAR_INFO_VIEWER_RUNTIME/);
 });
 
-test('runtime mutation observer skips all mutation traversal until a card is mounted', () => {
+test('runtime mutation observer skips all mutation traversal until a card or speech block is mounted', () => {
   const observerCallback = runtimeSource.match(
     /mutationObserver = new window\.parent\.MutationObserver\(mutations => \{([\s\S]*?)\n {4}\}\);/u,
   )?.[1];
