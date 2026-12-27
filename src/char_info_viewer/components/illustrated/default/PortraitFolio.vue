@@ -11,7 +11,7 @@ import type { CharacterViewModel } from '../../../services/characterViewModel';
 import type { LibraryActivityPage } from '../../../libraryActivity';
 import type { AttributeView } from '../types';
 import { useIllustratedSheetController } from '../core/useIllustratedSheetController';
-import { useNormalFonts } from '../../normalFonts/offline';
+import { useCardFonts } from '../../cardFonts';
 import { heraldry } from '../../../folio/heraldry';
 import { frameFor, flagFor } from '../../../folio/rankFrame';
 import { tabIcons } from '../../../folio/tabIcons';
@@ -52,7 +52,7 @@ defineEmits<{
 const root = ref<HTMLElement>();
 let release: (() => void) | undefined;
 onMounted(() => {
-  if (root.value) release = useNormalFonts(root.value.ownerDocument);
+  if (root.value) release = useCardFonts(root.value.ownerDocument, 'normal');
 });
 onBeforeUnmount(() => release?.());
 const mark = computed(() => heraldry(props.data));

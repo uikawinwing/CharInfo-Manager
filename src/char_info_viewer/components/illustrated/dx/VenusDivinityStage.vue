@@ -4,7 +4,16 @@
     :class="{ 'is-open': curtainOpen, 'show-skill-popup': skillPopupOpen, 'is-compact': compact }"
     :style="stageStyle"
   >
-    <img class="venus-divinity-background" :src="stageBackgroundUrl" alt="" aria-hidden="true" draggable="false" />
+    <img
+      v-if="stageBackgroundUrl && !backgroundFailed"
+      class="venus-divinity-background"
+      :src="stageBackgroundUrl"
+      alt=""
+      aria-hidden="true"
+      draggable="false"
+      referrerpolicy="no-referrer"
+      @error="backgroundFailed = true"
+    />
     <div class="venus-divinity-frame" aria-hidden="true"></div>
 
     <div class="venus-divinity-curtain" aria-hidden="true">
@@ -73,11 +82,11 @@ import { computed, nextTick, ref, useId, watch } from 'vue';
 
 import type { CharacterViewModel } from '../../../services/characterViewModel';
 import { buildDivinitySections } from '../default/divinitySections';
-import stageBackgroundUrl from '../../../../../assets/char_info_viewer/portraits/venus_divinity.png?url';
-import { venusNameFrameCssVars } from './venusAssets';
+import { venusDivinityBackgroundUrl as stageBackgroundUrl, venusNameFrameCssVars } from './venusAssets';
 
 const props = withDefaults(defineProps<{ vm: CharacterViewModel; compact?: boolean }>(), { compact: false });
 const contentId = useId();
+const backgroundFailed = ref(false);
 const curtainOpen = ref(false);
 const skillPopupOpen = ref(false);
 const sections = computed(() => buildDivinitySections(props.vm));

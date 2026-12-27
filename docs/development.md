@@ -23,3 +23,12 @@
 - 图库对接见 [ImgBed 上传协议](imgbed-upload-protocol.md)和[旧版弹窗协议](imgbed-bridge.md)。
 
 独立改动从 `origin/dev` 建分支，提交源码并通过 PR 合入 `dev`。正式版由 `dev → main` PR 发布，构建产物由发布流程生成。详见[正式版更新](self-updater.md)和[仓库约定](../AGENTS.md)。
+
+## 酒馆资源与缓存
+
+`npm run build`、`npm run build:dev` 和 `npm run watch` 只编译酒馆运行入口。正式发布只收录 `dist/char_info_viewer_runtime/` 目录，酒馆入口仍是其中的 `index.js`。DX Lab 使用独立命令 `npm run build:dx-lab`，继续内嵌本地字体和愚者牌图片。
+
+酒馆版用固定提交的 jsDelivr 地址加载 5 个 WOFF2 字体和露弥的愚者牌。普通角色卡、默认立绘和专属主题分别按需注册字体，同一页面的同组角色卡共用注册。最后一张相关卡卸载时解除注册，不清除浏览器缓存。切换主题不需要重启酒馆。清理缓存或开启开发工具的「停用缓存」后会重新下载。首次请求失败时尝试备用 CDN，字体全部不可用时沿用系统后备字体。
+
+- 修改字体或露弥图片时，先确认公开仓库的提交已经包含对应原文件，再修改 `scripts/runtime.webpack.config.mjs` 的 `assetRevision`。只更新脚本时保留该值。不要使用浮动分支地址。
+- 维纳丝登神背景在 `src/char_info_viewer/components/illustrated/dx/venusAssets.ts` 的 `venusDivinityBackgroundUrl` 填写 HTTPS 图片直链，然后重新构建。留空或加载失败时保留舞台渐变和装饰。

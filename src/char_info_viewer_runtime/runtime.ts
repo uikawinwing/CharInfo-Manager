@@ -10,7 +10,7 @@ import { preloadPortraitImages } from '../char_info_viewer/services/imagePreload
 import { resolveRemoteGalleryPresentation } from '../char_info_viewer/services/remoteGalleryService';
 import { resolveCharacterProfileMatch, resolveCharacterVisualPreloadUrls } from '../char_info_viewer/services/themeService';
 import RuntimeRoot from './RuntimeRoot.vue';
-import { characterStatus, type StatusBaseline } from './characterStatus';
+import { characterStatus, summarizeActivity, type StatusBaseline } from './characterStatus';
 import { collectChangedAffinityNames, collectCurrentCharacterSnapshots, trackAffinityChanges, updateInnerThoughtInbox } from './currentCharacterLibrary';
 import {
   mountCharInfoCardHosts,
@@ -251,12 +251,6 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       return generated ? { ...character, avatarUrl: generated } : character;
     });
     const characterNames = new Set(baseCharacters.map(character => character.name));
-    const sourcePriorities = state.settings.imageSourcePriorityEnabled ? state.settings.imageSourcePriority : [];
-    const preloadUrls = baseCharacters.slice(0, 8).flatMap(character => [
-      character.avatarUrl,
-      ...resolveCharacterVisualPreloadUrls(character.name, chatVariables, 1, sourcePriorities),
-    ]);
-    void preloadPortraitImages(preloadUrls);
     const nextUnread = new Set(library.unreadCharacterNames.filter(name => characterNames.has(name)));
     changedAffinityNames.forEach(name => {
       if (characterNames.has(name)) nextUnread.add(name);
@@ -293,6 +287,9 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       baseCharacters.map(async character => {
         const remoteUrl = resolveCharacterRemoteGalleryUrl(chatVariables, character.name);
         if (!remoteUrl) return;
+        // Opening the library triggers a fresh snapshot. While closed, only visible activity needs avatars.
+        if ((!library.listOpen || library.worldbookOpen) &&
+          (!library.activityTarget || summarizeActivity(character).priority <= 0)) return;
         const presentation = await resolveRemoteGalleryPresentation(remoteUrl).catch(() => null);
         if (!started || state.library !== library || library.revision !== snapshotRevision) return;
         const generated = !presentation?.gallery.length && !character.avatarUrl && !hasStatusPortrait(chatVariables, character.name)
@@ -304,7 +301,6 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
         library.characters = library.characters.map(current =>
           current.name === character.name ? { ...current, avatarUrl } : current,
         );
-        void preloadPortraitImages([avatarUrl]);
       }),
     );
   };

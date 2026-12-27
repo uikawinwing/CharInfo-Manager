@@ -73,7 +73,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import type { ViewerSavePhase } from '../../char_info_shared/viewerSaveUi';
 import { evaluateCharacterCollapse, type CharacterCollapseOptions } from '../services/characterCollapse';
-import { useNormalFonts } from '../components/normalFonts/offline';
+import { useCardFonts } from '../components/cardFonts';
 import DefaultCharacterSheet from '../components/DefaultCharacterSheet.vue';
 import { buildAttributeWarningList } from '../services/attributeWarning';
 import { buildCharacterViewModel } from '../services/characterViewModel';
@@ -92,7 +92,7 @@ defineOptions({ inheritAttrs: false });
 const article = ref<HTMLElement | null>(null);
 let releaseFonts: (() => void) | undefined;
 onMounted(() => {
-  if (article.value) releaseFonts = useNormalFonts(article.value.ownerDocument);
+  if (article.value) releaseFonts = useCardFonts(article.value.ownerDocument, 'normal');
 });
 onBeforeUnmount(() => releaseFonts?.());
 const props = defineProps<{

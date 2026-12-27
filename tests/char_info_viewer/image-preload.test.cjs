@@ -88,8 +88,9 @@ test('角色视觉预载沿用 source priority，并只选择每张图的首选�
 });
 
 test('当前角色库和立绘 Viewer 只做小窗口预热，不扫描完整图库', () => {
-  assert.match(runtimeSource, /baseCharacters\.slice\(0, 8\)/);
-  assert.match(runtimeSource, /resolveCharacterVisualPreloadUrls\(character\.name, chatVariables, 1, sourcePriorities\)/);
+  const snapshot = runtimeSource.slice(runtimeSource.indexOf('const applyLibrarySnapshot'), runtimeSource.indexOf('const runLibraryRefresh'));
+  assert.doesNotMatch(snapshot, /preloadPortraitImages/);
+  assert.match(snapshot, /library\.listOpen[\s\S]+summarizeActivity\(character\)[\s\S]+resolveRemoteGalleryPresentation/);
   assert.match(runtimeSource, /resolveCharacterVisualPreloadUrls\(name, chatVariables, 3, sourcePriorities\)/);
   assert.match(portraitCoreSource, /activePortraitIndex\.value - 1/);
   assert.match(portraitCoreSource, /activePortraitIndex\.value \+ 1/);

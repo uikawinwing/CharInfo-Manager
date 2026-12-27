@@ -8,7 +8,13 @@
       <span :key="Number(turned)" class="tarot" :class="{ turned }">
         <span class="number">✧ 0 ✧</span>
         <template v-if="!turned">
-          <img :src="portrait" alt="露弥扶着蓝玫瑰礼帽，正要踏上旅途" />
+          <img
+            v-if="sources[sourceIndex]"
+            :src="sources[sourceIndex]"
+            alt="露弥扶着蓝玫瑰礼帽，正要踏上旅途"
+            referrerpolicy="no-referrer"
+            @error="sourceIndex++"
+          />
           <strong>愚者</strong>
           <small>THE FOOL</small>
         </template>
@@ -26,8 +32,11 @@ import { ref } from 'vue';
 import type { CharacterViewModel } from '../../../services/characterViewModel';
 import IllustratedDefaultDivinityPanel from '../default/IllustratedDefaultDivinityPanel.vue';
 import { buildDivinitySections } from '../default/divinitySections';
+import { assetSources } from '../../assetSources';
 import portrait from './themes/lumi-fool.webp?url';
 defineProps<{ vm: CharacterViewModel; compact?: boolean }>();
+const sources = assetSources(portrait);
+const sourceIndex = ref(0);
 const turned = ref(false);
 </script>
 <style scoped>

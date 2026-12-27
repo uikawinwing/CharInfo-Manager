@@ -71,8 +71,6 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
-@import url('https://fontsapi.zeoseven.com/293/main/result.css');
-
 .illustrated-overview {
   display: flex;
   flex-direction: column;

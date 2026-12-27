@@ -115,7 +115,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist
+          git add -f -- dist/char_info_viewer_runtime/
           if git diff --cached --quiet; then
             echo "dist already matches the source commit; no release-only commit is needed."
           else

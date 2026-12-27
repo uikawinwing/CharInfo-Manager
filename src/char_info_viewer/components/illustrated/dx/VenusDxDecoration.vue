@@ -43,20 +43,13 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import VenusInvitation from './VenusInvitation.vue';
-import serifUrl from './themes/fonts/venus-serif.woff2?url';
-import sansUrl from './themes/fonts/venus-sans.woff2?url';
 
-const fonts = [
-  new FontFace('Venus Serif', `url("${serifUrl}")`, { weight: '200 900', display: 'swap' }),
-  new FontFace('Venus Sans', `url("${sansUrl}")`, { weight: '100 900', display: 'swap' }),
-];
 const stage = ref<HTMLElement>();
 const bell = ref<SVGElement>();
 const overview = ref(false);
 const activity = new AbortController();
 let observer: MutationObserver;
 onMounted(() => {
-  for (const font of fonts) stage.value!.ownerDocument.fonts.add(font);
   const sheet = stage.value!.parentElement!.querySelector('[data-illustrated-tab]')!;
   overview.value = sheet.getAttribute('data-illustrated-tab') === 'overview';
   const postponeChime = () => {
@@ -74,7 +67,6 @@ onMounted(() => {
   observer.observe(sheet, { attributes: true, attributeFilter: ['data-illustrated-tab'] });
 });
 onBeforeUnmount(() => {
-  for (const font of fonts) stage.value!.ownerDocument.fonts.delete(font);
   observer.disconnect();
   activity.abort();
 });

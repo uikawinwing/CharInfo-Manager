@@ -3,6 +3,9 @@ import nameLeftFlourishSvg from '../../../../../assets/char_info_viewer/material
 import nameRightFlourishSvg from '../../../../../assets/char_info_viewer/materials/ornament-parts-all-svg/03-top-right-flourish.svg?raw';
 import nameBottomCrestSvg from '../../../../../assets/char_info_viewer/materials/ornament-parts-all-svg/10-lower-divider.svg?raw';
 
+// 维纳丝登神舞台背景。填入 HTTPS 图片直链，留空或加载失败时显示原有渐变。
+export const venusDivinityBackgroundUrl: string = '';
+
 function svgToCssUrl(svg: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')}")`;
 }
