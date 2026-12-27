@@ -19,7 +19,7 @@ import {
   type NativeMessageMountDiagnostic,
 } from './nativeMessageMount';
 import { createPortraitRuntime, readStoryPortraits } from './portraitRuntime';
-import { createUpdateController, describeUpdate, type UpdateController } from './selfUpdate';
+import { compareVersions, createUpdateController, describeUpdate, isStableVersion, type UpdateController } from './selfUpdate';
 import {
   defaultRuntimeSettings,
   mergeRuntimeFloatingButtonPosition,
@@ -964,7 +964,22 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       if (started) return;
       started = true;
       const startRevision = ++lifecycleRevision;
-      eventStops.push(updates.subscribe(view => { state.update = view; }));
+      const scriptVariables = getVariables({ type: 'script' });
+      const namespace = isRecord(scriptVariables.char_info_runtime) ? scriptVariables.char_info_runtime : {};
+      const storedSettings = isRecord(namespace.settings) ? namespace.settings : {};
+      if (storedSettings.autoUpdateConsentVersion !== 1) {
+        replaceVariables(mergeRuntimeSettings(scriptVariables, state.settings), { type: 'script' });
+      }
+      updates.setAutoUpdate(state.settings.autoUpdateEnabled);
+      let notifiedVersion: string | null = null;
+      eventStops.push(updates.subscribe(view => {
+        state.update = view;
+        if (!view.installing && isStableVersion(view.currentVersion) && isStableVersion(view.latestVersion) &&
+          compareVersions(view.latestVersion, view.currentVersion) > 0 && notifiedVersion !== view.latestVersion) {
+          notifiedVersion = view.latestVersion;
+          toastr.info(`发现角色管理库 ${view.latestVersion}，可在「查看器设置 → 更新」选择是否更新。`);
+        }
+      }));
 
       initializeLibrary();
       portraits.updateAvailability();

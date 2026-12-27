@@ -55,6 +55,7 @@ function harness(options = {}) {
     },
     clearTimeout: id => timers.delete(id),
     timeoutMs: 10_000,
+    install: options.install,
   };
   const controller = createUpdateController(deps);
   return {
@@ -114,7 +115,7 @@ test('缓存边界过滤无效标签、时间与非对象，不执行存储里�
     autoUpdateEnabled: false,
   });
   persisted.setItem(UPDATE_STORAGE_KEY, '{broken');
-  assert.equal(readUpdateCache(persisted).autoUpdateEnabled, true);
+  assert.equal(readUpdateCache(persisted).autoUpdateEnabled, false);
   persisted.setItem(UPDATE_STORAGE_KEY, '[]');
   assert.equal(readUpdateCache(persisted).latestVersion, null);
 });
@@ -132,6 +133,47 @@ test('成功检查后24小时内重用缓存，到期重新请求，手动检查
   env.advance(UPDATE_CHECK_INTERVAL);
   await env.controller.check();
   assert.equal(env.requests(), 3);
+});
+
+test('默认只查询新版，只有用户安装操作才调用安装器，且不会开启自动更新', async () => {
+  const installed = [];
+  const pending = deferred();
+  const env = harness({ install: version => { installed.push(version); return pending.promise; } });
+  env.controller.markWorking('v0.3.8');
+  await env.controller.check(true);
+  assert.equal(env.controller.state.latestVersion, 'v0.3.10');
+  assert.equal(env.controller.getCache().autoUpdateEnabled, false);
+  assert.deepEqual(installed, []);
+  const first = env.controller.install();
+  assert.equal(env.controller.install(), first);
+  assert.equal(env.controller.state.installing, true);
+  await Promise.resolve();
+  assert.deepEqual(installed, ['v0.3.10']);
+  assert.equal(env.controller.getCache().lastWorkingVersion, 'v0.3.8');
+  pending.resolve();
+  await first;
+  assert.equal(env.controller.state.installing, false);
+  assert.equal(env.controller.state.installError, '');
+  assert.equal(env.controller.getCache().autoUpdateEnabled, false);
+});
+
+test('手动安装失败反馈原因并允许重试，开发版及旧版本不会提交安装', async () => {
+  let attempts = 0;
+  const env = harness({ install: async () => { attempts += 1; throw Error('下载失败'); } });
+  await env.controller.check(true);
+  await env.controller.install();
+  assert.equal(attempts, 0);
+  env.controller.setCurrentVersion('v0.3.8');
+  await env.controller.install();
+  assert.equal(attempts, 1);
+  assert.match(env.controller.state.installError, /下载失败/u);
+  assert.equal(env.controller.state.installing, false);
+  assert.equal(env.controller.state.currentVersion, 'v0.3.8');
+  await env.controller.install();
+  assert.equal(attempts, 2);
+  env.controller.setCurrentVersion('v0.3.10');
+  await env.controller.install();
+  assert.equal(attempts, 2);
 });
 
 test('请求失败不更新成功时间，并限制自动和手动重试频率', async t => {

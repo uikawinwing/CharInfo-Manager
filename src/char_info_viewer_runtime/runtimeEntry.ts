@@ -7,6 +7,7 @@ import {
 } from './releaseBootstrap.ts';
 import { createUpdateController, compareVersions, type UpdateController } from './selfUpdate.ts';
 import { readRuntimeSettings } from './runtimeSettings.ts';
+import { createConsentRuntime, type ManualInstallSink, type RejectedReleaseCleanup } from './consentRuntime.ts';
 
 type Bootstrap = {
   ready: Promise<void>;
@@ -17,6 +18,8 @@ type Bootstrap = {
 type ScriptWindow = Window &
   typeof globalThis & {
     __CHARINFO_BOOTSTRAP_V1__?: Bootstrap;
+    __CHARINFO_MANUAL_INSTALL_V1__?: ManualInstallSink;
+    __CHARINFO_REJECTED_RELEASE_CLEANUPS_V1__?: Set<RejectedReleaseCleanup>;
     __CHARINFO_LOADER_CONTEXT__?: { roots: string[]; defaultVersion: string; fallbackVersion: string | null };
   };
 type HostWindow = Window &
@@ -32,9 +35,24 @@ export function registerRuntimeEntry(
 ) {
   const scope = window as ScriptWindow;
   const host = (window.parent ?? window) as HostWindow;
+  if (scope.__CHARINFO_MANUAL_INSTALL_V1__) {
+    scope.__CHARINFO_MANUAL_INSTALL_V1__.register(initial);
+    return;
+  }
+  const source = initial;
+  const managed: RuntimeRelease = {
+    ...source,
+    createRuntime: updates => createConsentRuntime({ ...source, styles: managed.styles }, updates, importModule),
+  };
+  initial = managed;
   // 被更新器导入的版本只注册工厂，避免新旧入口递归启动。
   if (scope.__CHARINFO_BOOTSTRAP_V1__) {
-    scope.__CHARINFO_BOOTSTRAP_V1__.register(initial);
+    try {
+      scope.__CHARINFO_BOOTSTRAP_V1__.register(initial);
+    } catch (error) {
+      for (const cleanup of scope.__CHARINFO_REJECTED_RELEASE_CLEANUPS_V1__ ?? []) cleanup(initial.version);
+      throw error;
+    }
     return;
   }
   const releases = new Map<string | null, RuntimeRelease>();

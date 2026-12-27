@@ -37,6 +37,10 @@ test('关闭自动更新保留已成功运行版本，不选择新候选；开�
     ['v0.3.9', 'v0.3.7', 'v0.3.8'],
   );
   assert.deepEqual(selectRuntimeVersions(null, cache({ latestVersion: 'v0.4.0' }), 'v0.3.7', true), [null]);
+  assert.deepEqual(
+    selectRuntimeVersions('v0.3.10', cache({ latestVersion: 'v0.4.0', lastWorkingVersion: 'v0.3.9' }), null, false),
+    ['v0.3.10', 'v0.3.9'],
+  );
 });
 
 test('新模块导入成功但启动失败时清理，再启动上次成功的版本', async () => {

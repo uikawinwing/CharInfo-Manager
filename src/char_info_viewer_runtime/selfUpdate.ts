@@ -20,19 +20,25 @@ export type UpdateView = {
   currentVersion: string | null;
   latestVersion: string | null;
   checking: boolean;
+  installing: boolean;
+  installError: string;
   lastCheckedAt: number | null;
   error: string;
 };
 
 export function describeUpdate(state: UpdateView, autoUpdateEnabled: boolean): string {
   const { checking, error, currentVersion, latestVersion, lastCheckedAt } = state;
+  if (state.installing) return '正在安装新版本，请稍候。';
+  if (state.installError) return state.installError;
   if (checking) return '正在检查最新正式版…';
   if (error) return error;
   if (lastCheckedAt === null) return '可手动检查，无需等到每日自动检查；受限时请稍后重试。';
   if (!latestVersion) return '没有查询到可用的正式版本。';
   if (!isStableVersion(currentVersion)) return '已完成检查。开发版不会自动切换到正式版。';
   if (compareVersions(latestVersion, currentVersion) > 0) {
-    return autoUpdateEnabled ? '发现新版本，将在下次启动时尝试更新。' : '发现新版本，自动更新已关闭。';
+    return autoUpdateEnabled
+      ? `发现新版本 ${latestVersion}，将在下次启动时自动更新，也可以现在更新。`
+      : `发现新版本 ${latestVersion}，是否现在更新？`;
   }
   return '已完成检查，目前没有更新的正式版。';
 }
@@ -40,6 +46,7 @@ export function describeUpdate(state: UpdateView, autoUpdateEnabled: boolean): s
 export type UpdateController = {
   state: UpdateView;
   check(force?: boolean): Promise<void>;
+  install(): Promise<void>;
   subscribe(listener: (state: UpdateView) => void): () => void;
   start(): void;
   stop(): void;
@@ -58,6 +65,7 @@ type UpdateOptions = {
   clearTimeout?: typeof clearTimeout;
   locks?: Pick<LockManager, 'request'> | null;
   timeoutMs?: number;
+  install?: (version: string) => Promise<void>;
 };
 
 export function isStableVersion(value: unknown): value is string {
@@ -80,7 +88,7 @@ function emptyCache(): UpdateCache {
     retryAt: 0,
     lastWorkingVersion: null,
     notifiedVersion: null,
-    autoUpdateEnabled: true,
+    autoUpdateEnabled: false,
   };
 }
 
@@ -102,7 +110,7 @@ export function readUpdateCache(storage: Pick<Storage, 'getItem'>): UpdateCache 
     retryAt: timestamp(source.retryAt),
     lastWorkingVersion: isStableVersion(source.lastWorkingVersion) ? source.lastWorkingVersion : null,
     notifiedVersion: isStableVersion(source.notifiedVersion) ? source.notifiedVersion : null,
-    autoUpdateEnabled: typeof source.autoUpdateEnabled === 'boolean' ? source.autoUpdateEnabled : true,
+    autoUpdateEnabled: source.autoUpdateEnabled === true,
   };
 }
 
@@ -124,12 +132,15 @@ export function createUpdateController(options: UpdateOptions): UpdateController
   let stopped = false;
   let dueTimer: ReturnType<typeof setTimeout> | undefined;
   let active: Promise<void> | undefined;
+  let installation: Promise<void> | undefined;
   let controller: AbortController | undefined;
   let checkAfter = 0;
   const state: UpdateView = {
     currentVersion: null,
     latestVersion: null,
     checking: false,
+    installing: false,
+    installError: '',
     lastCheckedAt: null,
     error: '',
   };
@@ -289,6 +300,36 @@ export function createUpdateController(options: UpdateOptions): UpdateController
   state.error = storageIssue;
   const api: UpdateController = {
     state,
+    install() {
+      if (installation) return installation;
+      const version = state.latestVersion;
+      if (!isStableVersion(state.currentVersion) || !isStableVersion(version) ||
+        compareVersions(version, state.currentVersion) <= 0) {
+        state.installError = '当前没有可安装的较新正式版，请先检查更新。';
+        emit();
+        return Promise.resolve();
+      }
+      const install = options.install;
+      if (!install) {
+        state.installError = '当前入口无法安装更新，请重新安装支持手动更新的正式版入口。';
+        emit();
+        return Promise.resolve();
+      }
+      state.installing = true;
+      state.installError = '';
+      emit();
+      installation = Promise.resolve().then(() => install(version))
+        .catch(error => {
+          if (stopped) return;
+          state.installError = `更新 ${version} 失败，请重试。${error instanceof Error ? error.message : String(error)}`;
+        })
+        .finally(() => {
+          installation = undefined;
+          state.installing = false;
+          emit();
+        });
+      return installation;
+    },
     check(force = false) {
       if (active) return active;
       stopped = false;
