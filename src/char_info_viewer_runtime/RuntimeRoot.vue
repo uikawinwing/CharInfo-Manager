@@ -967,6 +967,12 @@
               class="char-info-settings-panel"
               aria-labelledby="char-info-settings-section-heading"
             >
+              <details class="char-info-settings-advanced">
+                <summary>设置使用指南</summary>
+                <p>要看旧消息，先向上滚动加载消息，再到「渲染与性能」调高「显示楼层数」。填 0 会显示所有已加载的楼层。</p>
+                <p>同一条消息里的角色卡都没显示时，调高「单层最大渲染数量」或填 0 取消限制。卡片多时可能变慢。</p>
+                <p>不确定该调多少时，用下方自检选择消息，查看建议值。</p>
+              </details>
               <TroubleshootingWizard :state="state" :on-open-profile-editor="openProfileEditorFromWizard" />
 
               <div class="char-info-settings-rows">
