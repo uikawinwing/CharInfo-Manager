@@ -99,7 +99,7 @@ const DEFAULT_SETTINGS: CharInfoUiSettings = {
   autoGeneratePortraits: false,
   portraitRewriteInstructions: DEFAULT_PORTRAIT_REWRITE_INSTRUCTIONS,
   portraitOptions: PortraitOptionsSchema.parse(undefined),
-  autoUpdateEnabled: true,
+  autoUpdateEnabled: false,
 };
 
 const CollapseRuleSchema = z.union([
@@ -196,7 +196,11 @@ export function normalizeRuntimeSettings(value: unknown): CharInfoUiSettings {
 export function readRuntimeSettings(scriptVariables: unknown): CharInfoUiSettings {
   if (!isRecord(scriptVariables)) return defaultRuntimeSettings();
   const namespace = isRecord(scriptVariables.char_info_runtime) ? scriptVariables.char_info_runtime : {};
-  return normalizeRuntimeSettings(namespace.settings);
+  const settings = isRecord(namespace.settings) ? namespace.settings : {};
+  return normalizeRuntimeSettings({
+    ...settings,
+    autoUpdateEnabled: settings.autoUpdateConsentVersion === 1 && settings.autoUpdateEnabled === true,
+  });
 }
 
 export function mergeRuntimeSettings(scriptVariables: unknown, settings: unknown): Record<string, unknown> {
@@ -208,7 +212,7 @@ export function mergeRuntimeSettings(scriptVariables: unknown, settings: unknown
     ...root,
     char_info_runtime: {
       ...namespace,
-      settings: persisted,
+      settings: { ...persisted, autoUpdateConsentVersion: 1 },
     },
   };
 }

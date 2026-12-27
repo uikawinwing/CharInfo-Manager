@@ -958,6 +958,7 @@
                 :auto-update-enabled="autoUpdateEnabledDraft"
                 @update:auto-update-enabled="autoUpdateEnabledDraft = $event; applySettings()"
                 @check="updates.check(true)"
+                @install="updates.install()"
               />
             </section>
 

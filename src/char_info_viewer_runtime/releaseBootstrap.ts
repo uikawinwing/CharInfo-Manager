@@ -25,10 +25,9 @@ export function selectRuntimeVersions(
 ): Array<string | null> {
   if (!bundled) return [null];
   let preferred = cache.lastWorkingVersion ?? bundled;
-  if (enabled) {
-    for (const version of [bundled, cache.latestVersion]) {
-      if (version && compareVersions(version, preferred) > 0) preferred = version;
-    }
+  if (compareVersions(bundled, preferred) > 0) preferred = bundled;
+  if (enabled && cache.latestVersion && compareVersions(cache.latestVersion, preferred) > 0) {
+    preferred = cache.latestVersion;
   }
   return [...new Set([preferred, cache.lastWorkingVersion, fallback, bundled].filter(isStableVersion))];
 }

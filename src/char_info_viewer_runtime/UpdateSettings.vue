@@ -3,12 +3,13 @@
     <label class="char-info-settings-switch">
       <span>
         <strong>自动更新</strong>
-        <small>每 24 小时检查正式版更新，下次启动时生效。</small>
+        <small>默认关闭。开启后，会在下次启动时安装已发现的新版本。</small>
       </span>
       <input
         type="checkbox"
         role="switch"
         :checked="autoUpdateEnabled"
+        :disabled="state.installing"
         @change="emit('update:autoUpdateEnabled', ($event.target as HTMLInputElement).checked)"
       />
     </label>
@@ -34,20 +35,33 @@
       </div>
     </dl>
     <div class="update-check-area">
-      <button
-        class="update-check-button"
-        type="button"
-        :disabled="state.checking"
-        :aria-busy="state.checking"
-        aria-describedby="char-info-update-result"
-        @click="emit('check')"
-      >
-        {{ state.checking ? '正在检查…' : '检查更新' }}
-      </button>
+      <div class="update-actions">
+        <button
+          v-if="newVersion || state.installing"
+          class="update-check-button update-install-button"
+          type="button"
+          :disabled="busy"
+          :aria-busy="state.installing"
+          aria-describedby="char-info-update-result"
+          @click="emit('install')"
+        >
+          {{ state.installing ? '正在更新…' : `更新至 ${newVersion}` }}
+        </button>
+        <button
+          class="update-check-button"
+          type="button"
+          :disabled="busy"
+          :aria-busy="state.checking"
+          aria-describedby="char-info-update-result"
+          @click="emit('check')"
+        >
+          {{ state.checking ? '正在检查…' : '检查更新' }}
+        </button>
+      </div>
       <p
         id="char-info-update-result"
         class="update-result"
-        :class="{ error: state.error }"
+        :class="{ error: state.error || state.installError }"
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -62,7 +76,7 @@
 import { computed } from 'vue';
 
 import { PROFILE_FORMAT_RANGE } from '../char_info_shared/characterProfile';
-import { describeUpdate, type UpdateView } from './selfUpdate';
+import { compareVersions, describeUpdate, isStableVersion, type UpdateView } from './selfUpdate';
 
 const props = defineProps<{
   state: UpdateView;
@@ -72,7 +86,15 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:autoUpdateEnabled': [enabled: boolean];
   check: [];
+  install: [];
 }>();
+
+const busy = computed(() => props.state.checking || props.state.installing);
+const newVersion = computed(() => {
+  const { currentVersion, latestVersion } = props.state;
+  return isStableVersion(currentVersion) && isStableVersion(latestVersion) && compareVersions(latestVersion, currentVersion) > 0
+    ? latestVersion : null;
+});
 
 const lastCheckedLabel = computed(() =>
   props.state.lastCheckedAt === null ? '尚未检查' : new Date(props.state.lastCheckedAt).toLocaleString('zh-CN'),
@@ -126,6 +148,13 @@ const resultLabel = computed(() => describeUpdate(props.state, props.autoUpdateE
 .update-check-button {
   min-width: 124px;
   min-height: 44px;
+  cursor: pointer;
+}
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .update-check-button:not(:disabled):hover {
@@ -135,6 +164,20 @@ const resultLabel = computed(() => describeUpdate(props.state, props.autoUpdateE
 
 .update-check-button:not(:disabled):active {
   background: var(--ci-surface-soft);
+}
+
+.update-install-button {
+  min-width: 180px;
+  color: var(--ci-on-primary);
+  background: var(--ci-primary);
+  border-color: var(--ci-primary);
+}
+
+.update-install-button:not(:disabled):hover,
+.update-install-button:not(:disabled):active {
+  color: var(--ci-on-primary);
+  background: var(--ci-primary-strong);
+  border-color: var(--ci-primary-strong);
 }
 
 .update-check-button:disabled {
