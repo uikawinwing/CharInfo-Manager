@@ -75,10 +75,14 @@ test('角色档案编辑器在初始化资料前先建立编辑器状态', () =>
   const profileInitialization = appSource.indexOf(
     'const profile = reactive<EditableProfile>(toEditableProfile(createEmptyProfile()));',
   );
+  const fullEditor = readFileSync(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
+  const webInitialization = fullEditor.indexOf('const profile = reactive<EditableProfile>(toEditableProfile(createEmptyProfile()));');
+  for (const declaration of ['const customizeColors = ref(false);', 'const saving = ref(false);', 'let nextImageId = 1;']) {
+    const index = fullEditor.indexOf(declaration);
+    assert.ok(index >= 0 && index < webInitialization, `完整编辑的状态应先于档案初始化：${declaration}`);
+  }
   const requiredDeclarations = [
-    "const activeStep = ref<StepId>(1);",
-    "const furthestStep = ref<StepId>(1);",
-    'const customizeColors = ref(false);',
+    "const editing = ref(false);",
     'const saving = ref(false);',
     'const applyingSavedProfile = ref(false);',
     "const saveState = ref<'idle' | 'success' | 'error'>('idle');",
@@ -154,8 +158,9 @@ test('相册步骤保留外部图床快捷入口，并提供独立的 ImgBed 上
   assert.match(galleryStepSource, /href="https:\/\/imgbb\.com\/"/);
   assert.match(galleryStepSource, /target="_blank"\s+rel="noopener noreferrer"/);
   assert.match(galleryStepSource, /粘贴能直接打开图片的 URL/u);
-  assert.match(galleryStepSource, /普通图片直链/u);
-  assert.match(galleryStepSource, /直接上传 ImgBed/u);
+  assert.match(galleryStepSource, /粘贴图片链接/u);
+  assert.match(galleryStepSource, /上传本地图片/u);
+  assert.match(galleryStepSource, /去网站管理全部图库/u);
   assert.match(galleryStepSource, /<ImgbedUploadPanel\b/u);
 });
 

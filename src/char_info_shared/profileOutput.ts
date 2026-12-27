@@ -53,6 +53,7 @@ export function readExtraOutputFields(code: string, profile: Record<string, unkn
   for (const field of outputFields(code.slice(call.index + call[0].length))) {
     if (/^(?:schema_version|gallery|metadata|custom_variable_keys)\s*:/.test(field)) continue;
     if (/^aliases\s*:\s*profile\.aliases$/.test(field) && Array.isArray(profile.aliases)) continue;
+    if (field === 'portrait_framing: profile.portraitFraming' && profile.portraitFraming) continue;
     if (field === 'custom_inkcolor: profile.inkColor' || field === 'flagStyle: profile.flagStyle' || field === 'emblem: profile.emblem') continue;
     if (field === '...Object.fromEntries(external)' || field === '...profile.customVariables') continue;
     if (/^\.\.\.\(profile\.(?:remoteGalleryUrl|galleryPackUrl|coverUrl|raceColor|tierColor|entranceQuote)\s*\?/.test(field)) continue;

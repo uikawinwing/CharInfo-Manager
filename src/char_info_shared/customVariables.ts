@@ -5,7 +5,7 @@ export const promotedFields = { aliases: 'aliases', emblem: 'emblem', flagStyle:
 // These fields belong to the viewer and must also disappear when cleared in the editor.
 export const managedFields = [
   'schema_version', 'custom_variable_keys', ...Object.keys(promotedFields), 'gallery', 'gallery_pack_url', 'cover_url', 'url',
-  'custom_racecolor', 'custom_tiercolor', '登场台词', 'metadata',
+  'custom_racecolor', 'custom_tiercolor', '登场台词', 'metadata', 'portrait_framing',
 ];
 const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor']);
 

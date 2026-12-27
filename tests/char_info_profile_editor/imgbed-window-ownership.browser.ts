@@ -17,6 +17,7 @@ const compile = (relative: string) =>
   }).outputText;
 const modules = {
   overlay: compile('src/char_info_profile_editor/overlay.ts'),
+  sites: compile('src/char_info_shared/imgbedSite.ts'),
   popup: compile('src/char_info_profile_editor/services/imgbedBridge.ts'),
   upload: compile('src/char_info_profile_editor/services/imgbedUploadBridge.ts'),
 };
@@ -104,7 +105,7 @@ for (const fixture of [
               '../char_info_shared/viewerUiDefaults': {},
               './App.vue': { default: {} },
             };
-            const aliases = { './services/imgbedBridge': 'popup', './services/imgbedUploadBridge': 'upload', '@/char_info_profile_editor/services/imgbedBridge': 'popup' };
+            const aliases = { '../../char_info_shared/imgbedSite.ts': 'sites', './services/imgbedBridge': 'popup', './services/imgbedUploadBridge': 'upload', '@/char_info_profile_editor/services/imgbedBridge': 'popup' };
             new Function('require', 'exports', bodies[name])(id => {
               if (id in dependencies) return dependencies[id];
               if (id in aliases) return load(aliases[id]);

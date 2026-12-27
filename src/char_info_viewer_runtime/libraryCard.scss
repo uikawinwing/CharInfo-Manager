@@ -163,7 +163,9 @@
   }
 }
 
-.char-info-library-viewer .viewer-root .tab-nav.ci-card-tabs {
+.char-info-runtime-message, .profile-editor-viewer-preview-canvas { container-type: inline-size; }
+
+:is(.char-info-library-viewer, .char-info-runtime-message, .profile-editor-viewer-preview-canvas) .viewer-root .tab-nav.ci-card-tabs {
   --tab-accent: var(--ci-primary);
   --tab-quiet: var(--ci-text-secondary);
   --tab-line: color-mix(in srgb, var(--tab-accent) 30%, transparent);
@@ -205,6 +207,7 @@
     background: none;
     transition: color 0.15s ease;
     svg {
+      display: block;
       width: 1.24em;
       height: 1.24em;
       fill: none;
@@ -255,7 +258,7 @@
       }
     }
   }
-  @container library-pane (max-width: 660px) {
+  @container (max-width: 660px) {
     padding-inline: 4px;
     gap: 0;
     &::before,
@@ -271,7 +274,7 @@
       letter-spacing: 0.02em;
     }
   }
-  @container library-pane (max-width: 420px) {
+  @container (max-width: 420px) {
     .tab-button {
       flex-direction: column;
       gap: 2px;

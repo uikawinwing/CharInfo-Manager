@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const fullEditor = readFileSync(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
 const profileEditorAppSource = readFileSync(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
 const profileEditorEntrySource = readFileSync(new URL('../../src/char_info_profile_editor/index.ts', import.meta.url), 'utf8');
 const profileEditorControllerSource = readFileSync(
@@ -50,7 +51,9 @@ test('玩家详情正文只读，只有角色档案编辑器负责档案编辑�
   assert.match(playerLibrarySource, /角色条目内容/u);
   assert.match(playerLibrarySource, /<b>只读<\/b>/u);
   assert.doesNotMatch(playerLibrarySource, /saveToEntry|upsertManagedEjsBlock|保存设定正文/u);
-  assert.match(profileEditorAppSource, /saveToEntry/u);
+  assert.match(fullEditor, /saveToEntry/u);
+  assert.doesNotMatch(fullEditor, /updateWorldbookWith|upsertManagedEjsBlock/u);
+  assert.match(profileEditorAppSource, /:save="saveHosted"/u);
   assert.match(profileEditorAppSource, /upsertManagedEjsBlock/u);
 });
 

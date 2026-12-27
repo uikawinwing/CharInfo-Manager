@@ -29,6 +29,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
     unlimitedCardsPerMessage: true,
     effectsEnabled: true,
     forceMobileLayout: false,
+    imgbedSite: 'production',
     activityDisplay: 'inline',
     normalCardStyle: 'legacy',
     themeMode: 'dark',
@@ -58,6 +59,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: true,
       forceMobileLayout: false,
+      imgbedSite: 'production',
       activityDisplay: 'inline',
       normalCardStyle: 'legacy',
       themeMode: 'dark',
@@ -89,6 +91,7 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       unlimitedCardsPerMessage: true,
       effectsEnabled: false,
       forceMobileLayout: false,
+      imgbedSite: 'production',
       activityDisplay: 'inline',
       normalCardStyle: 'legacy',
       themeMode: 'light',
@@ -189,6 +192,7 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
     unlimitedCardsPerMessage: true,
     effectsEnabled: false,
     forceMobileLayout: false,
+    imgbedSite: 'production',
     activityDisplay: 'inline',
     normalCardStyle: 'legacy',
     themeMode: 'dark',
@@ -225,6 +229,7 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
           unlimitedCardsPerMessage: true,
           effectsEnabled: true,
           forceMobileLayout: false,
+          imgbedSite: 'production',
           activityDisplay: 'inline',
           normalCardStyle: 'legacy',
           themeMode: 'dark',
@@ -301,4 +306,10 @@ test('自定义连接地址可保存，运行中的密钥不会进入可导出�
   assert.equal(JSON.stringify(stored).includes('fixture-only'), false);
   assert.equal(live.portraitOptions.apiKey, 'fixture-only');
   assert.equal(readRuntimeSettings(stored).portraitOptions.apiUrl, live.portraitOptions.apiUrl);
+});
+
+test('ImgBed 站点仅接受预设值，脚本设置记住测试站', () => {
+  const saved = mergeRuntimeSettings({}, { imgbedSite: 'staging' });
+  assert.equal(readRuntimeSettings(saved).imgbedSite, 'staging');
+  assert.equal(normalizeRuntimeSettings({ imgbedSite: 'https://example.com' }).imgbedSite, 'production');
 });

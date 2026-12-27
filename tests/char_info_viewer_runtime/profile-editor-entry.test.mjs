@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+const editorStyles = await readFile(new URL('../../src/char_info_profile_editor/editor.scss', import.meta.url), 'utf8');
+const fullEditor = await readFile(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
 const runtimeSource = await readFile(new URL('../../src/char_info_viewer_runtime/runtime.ts', import.meta.url), 'utf8');
 const runtimeRootSource = await readFile(
   new URL('../../src/char_info_viewer_runtime/RuntimeRoot.vue', import.meta.url),
@@ -93,26 +95,25 @@ test('关闭角色档案编辑器会真正卸载 Vue、样式和 iframe，不留
 });
 
 test('角色档案编辑器样式不修改 ST 宿主页的 html 或 body', () => {
-  assert.doesNotMatch(profileEditorSource, /:global\(html\)/u);
-  assert.doesNotMatch(profileEditorSource, /:global\(body\)/u);
-  assert.match(profileEditorSource, /:global\(#char-info-profile-editor\)[\s\S]*?width: 100%;[\s\S]*?height: 100%;/u);
-  assert.match(profileEditorSource, /\.manager-root \{[\s\S]*?font-family:/u);
+  assert.doesNotMatch(editorStyles, /:global\(html\)/u);
+  assert.doesNotMatch(editorStyles, /:global\(body\)/u);
+  assert.match(editorStyles, /:global\(#char-info-profile-editor\)[\s\S]*?width: 100%;[\s\S]*?height: 100%;/u);
+  assert.match(editorStyles, /\.manager-root \{[\s\S]*?font-family:/u);
 });
 
-test('角色档案编辑器桌面模式利用可用空间，步骤内容只在内部滚动', () => {
+test('角色档案编辑器桌面模式利用可用空间，工具栏独立滚动', () => {
   assert.match(
-    profileEditorSource,
-    /\.manager-dialog \{[\s\S]*?width: min\(1900px, 100%\);[\s\S]*?height: 92%;[\s\S]*?max-height: calc\(100% - 8px\);/u,
+    editorStyles,
+    /\.manager-dialog \{[\s\S]*?width: min\(1720px, 100%\);[\s\S]*?height: 92%;[\s\S]*?max-height: calc\(100% - 8px\);/u,
   );
-  assert.match(
-    profileEditorSource,
-    /\.editor-panel > \.wizard-step-section \{\s*width: min\(100%, 1520px\);[\s\S]*?padding: 32px 40px 0;/u,
-  );
-  assert.match(profileEditorSource, /\.dialog-body \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/u);
-  assert.match(
-    profileEditorSource,
-    /\.target-panel,[\s\S]*?\.editor-panel \{[\s\S]*?min-height: 0;[\s\S]*?overflow-y: auto;/u,
-  );
+  assert.match(editorStyles, /\.dialog-body \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/u);
+  assert.match(profileEditorSource, /<HostedEditor\s+v-if="editing && session"/u);
+  assert.doesNotMatch(profileEditorSource, /<PortraitStudio|import FullEditor/u);
+  assert.match(fullEditor, /<PortraitStudio[\s\S]+:active="!viewerPreviewOpen"/u);
+  for (const source of [profileEditorSource, fullEditor]) {
+    assert.match(source, /<style scoped lang="scss" src="\.\/editor\.scss">/u);
+  }
+  assert.match(editorStyles, /\.target-panel \{\s*min-height: 0;\s*overflow-y: auto;/u);
 });
 
 test('当前聊天资料库和设置宿主明确使用动态视口尺寸，避免 ST 移动端 html 高度为零', () => {

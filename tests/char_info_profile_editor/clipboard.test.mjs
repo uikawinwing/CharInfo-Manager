@@ -34,8 +34,8 @@ test('Clipboard API 正常时不调用备用复制', async () => {
   assert.equal(fallbackCalled, false);
 });
 
-test('Step 5 复制只显示独立反馈，不会把保存流程标记为成功', () => {
-  const appSource = readFileSync(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
+test('完整编辑复制只显示独立反馈，不会把保存流程标记为成功', () => {
+  const appSource = readFileSync(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
   const copyHandler = appSource.match(/async function copyEjs\(\) \{[\s\S]*?\n\}/u)?.[0] ?? '';
 
   assert.match(appSource, /copyState === 'success' \? '✓ 已复制' : '复制写入内容'/u);

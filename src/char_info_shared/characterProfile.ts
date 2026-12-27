@@ -5,6 +5,7 @@ import { managedFields, promotedFields, validateVariables, type CustomVariables 
 
 import { isSupportedRemoteImageUrl, isSupportedRemoteMediaUrl } from './remoteMediaUrl.ts';
 import { matchCharacterProfile } from './characterName.ts';
+import { readPortraitFraming, type PortraitFraming } from './portraitFraming.ts';
 
 export interface GalleryImage {
   title: string;
@@ -44,6 +45,7 @@ export interface CharacterProfile {
   flagStyle?: FlagStyle;
   entranceQuote: string;
   gallery: GalleryImage[];
+  portraitFraming?: PortraitFraming;
   remoteGalleryUrl?: string;
   metadata?: CharacterProfileMetadata;
 }
@@ -344,6 +346,14 @@ export function normalizeProfile(
     'galleryPackUrl' in profile && typeof profile.galleryPackUrl === 'string' ? profile.galleryPackUrl.trim() : '';
   const remoteGalleryUrl =
     typeof profile.remoteGalleryUrl === 'string' ? profile.remoteGalleryUrl.trim() : legacyGalleryPackUrl;
+  const portraitFraming = readPortraitFraming(profile.portraitFraming);
+  // The remote gallery is resolved separately, so only a local-only profile has a complete source list here.
+  if (portraitFraming && !remoteGalleryUrl) {
+    const sources = new Set(profile.gallery.map(image => readGallerySources(image)[0]));
+    for (const url of Object.keys(portraitFraming)) {
+      if (!sources.has(url)) delete portraitFraming[url];
+    }
+  }
   const metadata = normalizeProfileMetadata(profile.metadata);
   const emblem = normalizeEmblem(profile.emblem);
   const flagStyle = normalizeFlagStyle(profile.flagStyle);
@@ -374,6 +384,7 @@ export function normalizeProfile(
         : {}),
     })),
     ...(remoteGalleryUrl ? { remoteGalleryUrl } : {}),
+    ...(portraitFraming && Object.keys(portraitFraming).length ? { portraitFraming } : {}),
     ...(metadata ? { metadata } : {}),
   };
 }
@@ -528,7 +539,7 @@ export function inspectManagedBlock(content: string): ManagedBlockInspection {
     }
 
     // Older authors sometimes added their fields directly to the readable profile object.
-    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'customVariables', 'aliases', 'emblem', 'flagStyle', 'inkColor']);
+    const known = new Set([...Object.keys(createEmptyProfile()), 'metadata', 'remoteGalleryUrl', 'galleryPackUrl', 'portraitFraming', 'customVariables', 'aliases', 'emblem', 'flagStyle', 'inkColor']);
     const extras = Object.entries(rawProfile).filter(([key]) => !known.has(key));
     if (extras.length) {
       const variables = rawProfile.customVariables ?? {};
@@ -615,6 +626,7 @@ export function buildManagedEjsBlock(input: CharacterProfile): string {
   lines.push(`    schema_version: ${CHAR_INFO_PROFILE_SCHEMA_VERSION},`);
   if (profile.aliases?.length) lines.push('    aliases: profile.aliases,');
   lines.push('    ...(profile.remoteGalleryUrl ? { gallery_pack_url: profile.remoteGalleryUrl } : {}),');
+  if (profile.portraitFraming) lines.push('    portrait_framing: profile.portraitFraming,');
   lines.push('    ...(profile.coverUrl ? { cover_url: profile.coverUrl } : {}),');
   lines.push('    ...(profile.raceColor ? { custom_racecolor: profile.raceColor } : {}),');
   if (profile.inkColor) lines.push('    custom_inkcolor: profile.inkColor,');

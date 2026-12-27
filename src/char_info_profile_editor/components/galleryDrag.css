@@ -1,0 +1,27 @@
+.drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  gap: 7px;
+  padding: 0 9px;
+  border-radius: 7px;
+  cursor: grab;
+  user-select: none;
+  color: var(--text-secondary);
+  font-size: var(--editor-note);
+}
+.drag-grip::before {
+  content: '';
+  width: 16px;
+  height: 24px;
+  background: radial-gradient(circle, currentColor 1.8px, transparent 2px) 0 0 / 8px 8px;
+}
+.drag-grip:hover { color: var(--primary); background: var(--primary-soft); }
+.drag-grip:active { cursor: grabbing; }
+.drag-source { opacity: .5; }
+.insert-above { box-shadow: 0 -3px var(--primary); }
+.insert-below { box-shadow: 0 3px var(--primary); }
+@media (pointer: coarse) {
+  .drag-grip { display: none; }
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ImgbedSite } from '../char_info_shared/imgbedSite';
 
 import { CHAR_INFO_THEME_MODES, DEFAULT_CHAR_INFO_THEME_MODE, type CharInfoThemeMode } from '../char_info_shared/managerTheme.ts';
 import {
@@ -41,6 +42,7 @@ export type CharInfoUiSettings = {
   maxCardsPerMessage: number;
   unlimitedCardsPerMessage: boolean;
   effectsEnabled: boolean;
+  imgbedSite: ImgbedSite;
   forceMobileLayout: boolean;
   activityDisplay: 'inline' | 'popup';
   normalCardStyle: NormalCardStyle;
@@ -71,6 +73,7 @@ const DEFAULT_SETTINGS: CharInfoUiSettings = {
   maxCardsPerMessage: DEFAULT_MAX_CARDS_PER_MESSAGE,
   unlimitedCardsPerMessage: true,
   effectsEnabled: DEFAULT_VIEWER_EFFECTS_ENABLED,
+  imgbedSite: 'production',
   forceMobileLayout: DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
   activityDisplay: 'inline',
   normalCardStyle: DEFAULT_NORMAL_CARD_STYLE,
@@ -112,6 +115,7 @@ const SettingsSchema = z
       .catch(DEFAULT_SETTINGS.maxCardsPerMessage),
     unlimitedCardsPerMessage: z.boolean().catch(DEFAULT_SETTINGS.unlimitedCardsPerMessage),
     effectsEnabled: z.boolean().catch(DEFAULT_SETTINGS.effectsEnabled),
+    imgbedSite: z.enum(['production', 'staging']).catch(DEFAULT_SETTINGS.imgbedSite),
     forceMobileLayout: z.boolean().catch(DEFAULT_SETTINGS.forceMobileLayout),
     activityDisplay: z.enum(['inline', 'popup']).catch(DEFAULT_SETTINGS.activityDisplay),
     normalCardStyle: z.enum(NORMAL_CARD_STYLES).catch(DEFAULT_SETTINGS.normalCardStyle),

@@ -50,6 +50,7 @@ const roleColor = profile?.role_color;
 
 - 查看器读取 `char_info.profiles[姓名].gallery`。同一项的 `sources` 是同一张图的备用来源，加载失败时依次尝试。`viewer_visible: false` 的图片只放进相册。没有可展示图片时回退到普通角色卡。
 - 远程图库地址保存在 `gallery_pack_url`，协议标记为 `char-info-gallery-pack`。远程读取结果不会回写聊天或世界书。参见 [ImgBed 上传协议](imgbed-upload-protocol.md) 和 [旧版弹窗协议](imgbed-bridge.md)。
+- 可选的 `portrait_framing` 以每张图的首选媒体 URL 为键。每项可以有通用构图 `base` 和手机覆盖 `mobile`。构图的 `x` 和 `y` 是 0–100 的对齐百分比，`zoom` 是 1–3 的放大倍数。`fit: true` 表示从完整显示开始缩放，省略时从铺满画面开始。未调整的图片保留主题默认值。
 - 头像单独写入 `status.externalAvatars.partners[姓名].url`。状态栏相簿从档案单向写入 `status.externalGalleries.partners[姓名].images`，不会反向覆盖角色档案。
 - 状态栏相簿接受 PNG、JPG、JPEG、GIF、APNG、WebP 和 AVIF。视频可保留在档案里，状态栏会尝试可用的图片来源或缩略图。没有合适图片时跳过该项并提示。Catbox 动画与视频保留原始 URL。
 - `登场台词` 和配色可省略。颜色使用 `#RRGGBB`。`custom_tiercolor`、`custom_racecolor`、`custom_inkcolor` 分别用于默认立绘卡的背景、装饰与文字。

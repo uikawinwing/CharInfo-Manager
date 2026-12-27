@@ -18,7 +18,10 @@ const managerOverlaySource = readFileSync(
   new URL('../../src/char_info_profile_editor/overlay.ts', import.meta.url),
   'utf8',
 );
-const managerAppSource = readFileSync(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
+const managerStyles = readFileSync(new URL('../../src/char_info_profile_editor/editor.scss', import.meta.url), 'utf8');
+const editorHost = readFileSync(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
+const hostedEditor = readFileSync(new URL('../../src/char_info_profile_editor/HostedEditor.vue', import.meta.url), 'utf8');
+const fullEditor = readFileSync(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
 const illustratedSheetSource = readFileSync(
   new URL('../../src/char_info_viewer/components/illustrated/default/IllustratedDefaultSheet.vue', import.meta.url),
   'utf8',
@@ -111,11 +114,15 @@ test('玩家世界书库与独立角色档案编辑器都接收强制移动布�
     /managerRootElement\?\.classList\.toggle\('force-mobile-layout', forceMobileLayout\)/u,
   );
   assert.match(managerOverlaySource, /managerRootElement\?\.classList\.toggle\('force-mobile-layout', value\)/u);
-  assert.match(managerAppSource, /@mixin mobile-manager-layout\(\$root: '\.manager-root'\)/u);
-  assert.match(managerAppSource, /@media \(max-width: 720px\) \{\s*@include mobile-manager-layout;/u);
-  assert.match(managerAppSource, /\.manager-root\.force-mobile-layout\s*\{\s*@include mobile-manager-layout\('&'\);/u);
-  assert.match(managerAppSource, /@mixin mobile-manager-layout[\s\S]*?\.manager-dialog \{[\s\S]*?width: 100%;[\s\S]*?height: 100%;[\s\S]*?max-width: none;[\s\S]*?max-height: none;/u);
-  assert.doesNotMatch(managerAppSource, /768\s*[×x]\s*1388/u);
+  assert.match(editorHost, /session\.value\.forceMobileLayout = value/u);
+  assert.match(hostedEditor, /props\.session\.forceMobileLayout[\s\S]*?postMessage\(\{ type: 'layout', mobile \}\)/u);
+  assert.match(fullEditor, /data\?\.type === 'layout'[\s\S]*?forceMobile\.value = !!data\.mobile/u);
+  assert.match(fullEditor, /:force-mobile="forceMobile"/u);
+  assert.match(managerStyles, /@mixin mobile-manager-layout\(\$root: '\.manager-root'\)/u);
+  assert.match(managerStyles, /@media \(max-width: 720px\) \{\s*@include mobile-manager-layout;/u);
+  assert.match(managerStyles, /\.manager-root\.force-mobile-layout\s*\{\s*@include mobile-manager-layout\('&'\);/u);
+  assert.match(managerStyles, /@mixin mobile-manager-layout[\s\S]*?\.manager-dialog \{[\s\S]*?width: 100%;[\s\S]*?height: 100%;[\s\S]*?max-width: none;[\s\S]*?max-height: none;/u);
+  assert.doesNotMatch(managerStyles, /768\s*[×x]\s*1388/u);
 });
 
 test('强制移动布局复用 Viewer 与 立绘角色卡 的同一套移动版式规则', () => {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const appSource = await readFile(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
+const editorStyles = await readFile(new URL('../../src/char_info_profile_editor/editor.scss', import.meta.url), 'utf8');
+const appSource = await readFile(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
 const galleryStepSource = await readFile(
   new URL('../../src/char_info_profile_editor/components/GalleryStep.vue', import.meta.url),
   'utf8',
@@ -16,13 +17,13 @@ function sectionBetween(start, end) {
   return appSource.slice(startIndex, endIndex);
 }
 
-test('角色档案编辑器 Step 2 将登场台词与角色故事归入展示文案', () => {
-  const stepTwo = sectionBetween('id="manager-step-2"', 'id="manager-step-3"');
+test('角色档案编辑器 资料栏将登场台词与角色故事归入展示文案', () => {
+  const profilePanel = sectionBetween('id="profile-fields"', 'id="gallery-fields"') + sectionBetween('id="extra-fields"', '<template #footer>');
 
-  const basicInfoIndex = stepTwo.indexOf('<h3>基本资料</h3>');
-  const presentationIndex = stepTwo.indexOf('<h3>角色展示文案</h3>');
-  const storyIndex = stepTwo.indexOf('<h4>角色故事</h4>');
-  const authorInfoIndex = stepTwo.indexOf('<h3>作者署名</h3>');
+  const basicInfoIndex = profilePanel.indexOf('<h3>基本资料</h3>');
+  const presentationIndex = profilePanel.indexOf('<h3>角色展示文案</h3>');
+  const storyIndex = profilePanel.indexOf('<h4>角色故事</h4>');
+  const authorInfoIndex = profilePanel.indexOf('<h3>作者署名</h3>');
   assert.ok(basicInfoIndex >= 0 && basicInfoIndex < presentationIndex);
   assert.ok(presentationIndex < storyIndex);
   assert.ok(storyIndex < authorInfoIndex);
@@ -32,30 +33,30 @@ test('角色档案编辑器 Step 2 将登场台词与角色故事归入展示文
   );
   assert.match(presentation, /v-model="profile\.entranceQuote"[\s\S]*?<h4>角色故事<\/h4>/u);
 
-  assert.match(stepTwo, /v-model="profile\.characterName"/u);
-  assert.match(stepTwo, /v-model="profile\.metadata\.sex"/u);
-  assert.match(stepTwo, /v-model="profile\.metadata\.race"/u);
-  assert.match(stepTwo, /v-model="profile\.metadata\.author"/u);
-  assert.match(stepTwo, /v-model="profile\.metadata\.version"/u);
-  assert.match(stepTwo, /v-model="profile\.metadata\.authorNote"/u);
-  assert.doesNotMatch(stepTwo, /v-model="profile\.avatarUrl"/u, '头像应与相册放在同一步，而不是基本资料');
-  assert.match(stepTwo, /v-for="\(section, index\) in profile\.metadata\.storySections"/u);
-  assert.match(stepTwo, /:key="section\.id"/u);
-  assert.match(stepTwo, /@click="addStorySection"/u);
-  assert.match(stepTwo, /@click="moveStorySection\(index, -1\)"/u);
-  assert.match(stepTwo, /@click="moveStorySection\(index, 1\)"/u);
-  assert.match(stepTwo, /@click="removeStorySection\(index\)"/u);
-  assert.doesNotMatch(stepTwo, /背景故事/u, '角色档案编辑器 UI 不应暴露生成的背景故事字段');
-  assert.doesNotMatch(stepTwo, /Viewer|story_sections|编辑器内部排序 ID/u, '角色档案编辑器可见文案不应暴露实现术语');
+  assert.match(profilePanel, /v-model="profile\.characterName"/u);
+  assert.match(profilePanel, /v-model="profile\.metadata\.sex"/u);
+  assert.match(profilePanel, /v-model="profile\.metadata\.race"/u);
+  assert.match(profilePanel, /v-model="profile\.metadata\.author"/u);
+  assert.match(profilePanel, /v-model="profile\.metadata\.version"/u);
+  assert.match(profilePanel, /v-model="profile\.metadata\.authorNote"/u);
+  assert.doesNotMatch(profilePanel, /v-model="profile\.avatarUrl"/u, '头像应与相册放在同一步，而不是基本资料');
+  assert.match(profilePanel, /v-for="\(section, index\) in profile\.metadata\.storySections"/u);
+  assert.match(profilePanel, /:key="section\.id"/u);
+  assert.match(profilePanel, /@click="addStorySection"/u);
+  assert.match(profilePanel, /@click="moveStorySection\(index, -1\)"/u);
+  assert.match(profilePanel, /@click="moveStorySection\(index, 1\)"/u);
+  assert.match(profilePanel, /@click="removeStorySection\(index\)"/u);
+  assert.doesNotMatch(profilePanel, /背景故事/u, '角色档案编辑器 UI 不应暴露生成的背景故事字段');
+  assert.doesNotMatch(profilePanel, /Viewer|story_sections|编辑器内部排序 ID/u, '角色档案编辑器可见文案不应暴露实现术语');
 });
 
-test('角色档案编辑器 Step 4 由独立 GalleryStep 管理唯一用途、批量显示范围与用途标签', () => {
-  const stepFour = sectionBetween('id="manager-step-4"', 'id="manager-step-5"');
+test('角色档案编辑器 图库栏由独立 GalleryStep 管理唯一用途、批量显示范围与用途标签', () => {
+  const gallerySection = sectionBetween('id="gallery-fields"', 'id="appearance-fields"');
 
-  assert.match(stepFour, /<h2>相册与头像<\/h2>/u);
-  assert.match(stepFour, /<GalleryStep/u);
-  assert.match(stepFour, /:avatar-url="profile\.avatarUrl"/u);
-  assert.match(stepFour, /:cover-url="profile\.coverUrl"/u);
+  assert.match(gallerySection, /aria-label="相册与头像"/u);
+  assert.match(gallerySection, /<GalleryStep/u);
+  assert.match(gallerySection, /:avatar-url="profile\.avatarUrl"/u);
+  assert.match(gallerySection, /:cover-url="profile\.coverUrl"/u);
   assert.match(galleryStepSource, /<span class="field-label">主立绘<\/span>/u);
   assert.match(galleryStepSource, /<span class="field-label">状态栏头像<\/span>/u);
   assert.match(galleryStepSource, /<span class="field-label">角色库封面<\/span>/u);
@@ -78,7 +79,7 @@ test('角色档案编辑器编辑态 story id 不会进入序列化 metadata', (
 
 test('角色档案编辑器 metadata/story UI 在 mobile 与 force-mobile 下保持单列和可触控操作', () => {
   assert.match(
-    appSource,
+    editorStyles,
     /@mixin mobile-manager-layout[\s\S]*?\.metadata-field-grid,[\s\S]*?grid-template-columns:\s*1fr;/u,
   );
   assert.match(
@@ -86,12 +87,12 @@ test('角色档案编辑器 metadata/story UI 在 mobile 与 force-mobile 下保
     /@media \(max-width: 900px\)[\s\S]*?\.role-grid,[\s\S]*?grid-template-columns:\s*1fr;/u,
   );
   assert.match(
-    appSource,
+    editorStyles,
     /@mixin mobile-manager-layout[\s\S]*?\.story-editor-heading\s*\{[\s\S]*?flex-direction:\s*column;/u,
   );
   assert.match(
-    appSource,
+    editorStyles,
     /@mixin mobile-manager-layout[\s\S]*?\.story-section-actions button\s*\{[\s\S]*?min-height:\s*40px;/u,
   );
-  assert.match(appSource, /\.manager-root\.force-mobile-layout\s*\{[\s\S]*?@include mobile-manager-layout\('&'\);/u);
+  assert.match(editorStyles, /\.manager-root\.force-mobile-layout\s*\{[\s\S]*?@include mobile-manager-layout\('&'\);/u);
 });

@@ -556,6 +556,15 @@
                 </label>
               </div>
 
+              <div class="char-info-settings-rows">
+                <label>
+                  <span><strong>ImgBed 站点</strong><small>在线编辑器和图片上传共用此站点。已有图片链接保持不变。</small></span>
+                  <select v-model="imgbedSiteDraft" aria-label="ImgBed 站点" @change="applySettings">
+                    <option value="production">正式站</option>
+                    <option value="staging">测试站</option>
+                  </select>
+                </label>
+              </div>
               <section class="char-info-settings-priority" aria-labelledby="char-info-image-source-priority-label">
                 <label class="char-info-settings-switch char-info-settings-priority-switch">
                   <span>
@@ -630,8 +639,8 @@
               </section>
 
               <div class="char-info-settings-callout">
-                <span><strong>图床功能</strong><small>在 ImgBed 登录并管理图库。</small></span>
-                <a class="char-info-settings-link" href="https://imgbed.uika.cc.cd/account/" target="_blank" rel="noopener noreferrer">登录 ImgBed</a>
+                <span><strong>图床功能</strong><small>{{ IMGBED_SITES[imgbedSiteDraft] }}</small></span>
+                <a class="char-info-settings-link" :href="IMGBED_SITES[imgbedSiteDraft] + '/account/'" target="_blank" rel="noopener noreferrer">登录 ImgBed</a>
               </div>
             </section>
 
@@ -1023,6 +1032,7 @@
 </template>
 
 <script setup lang="ts">
+import { IMGBED_SITES } from '../char_info_shared/imgbedSite';
 import { vDialogFocus } from '../char_info_shared/dialogFocus';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue';
 import { dump } from 'js-yaml';
@@ -1102,6 +1112,7 @@ const viewerWindowPosition = ref<{ left: number; top: number } | null>(null);
 const floorLimitDraft = ref(props.state.settings.activeFloorLimit);
 const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
+const imgbedSiteDraft = ref(props.state.settings.imgbedSite);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
 const activityDisplayDraft = ref(props.state.settings.activityDisplay);
 const normalCardStyleDraft = ref(props.state.settings.normalCardStyle);
@@ -1508,6 +1519,7 @@ function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   floorLimitDraft.value = settings.activeFloorLimit;
   maxCardsPerMessageDraft.value = settings.maxCardsPerMessage;
   effectsEnabledDraft.value = settings.effectsEnabled;
+  imgbedSiteDraft.value = settings.imgbedSite;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
   activityDisplayDraft.value = settings.activityDisplay;
   normalCardStyleDraft.value = settings.normalCardStyle;
@@ -1542,6 +1554,7 @@ function applySettings(): void {
     maxCardsPerMessage: Number(maxCardsPerMessageDraft.value),
     unlimitedCardsPerMessage: Number(maxCardsPerMessageDraft.value) === 0,
     effectsEnabled: effectsEnabledDraft.value,
+    imgbedSite: imgbedSiteDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,
     activityDisplay: activityDisplayDraft.value,
     normalCardStyle: normalCardStyleDraft.value,
@@ -1768,123 +1781,8 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style src="../char_info_shared/managerTheme.css"></style>
 <style>
-.char-info-theme-dark {
-  --ci-bg: #101725;
-  --ci-header: #151f31;
-  --ci-surface: #192438;
-  --ci-surface-raised: #202e45;
-  --ci-surface-soft: #283954;
-  --ci-input: #101a2c;
-  --ci-border: #30415b;
-  --ci-border-strong: #485e7e;
-  --ci-text: #f2f6ff;
-  --ci-text-secondary: #cfdbef;
-  --ci-text-muted: #a6b8d1;
-  --ci-primary-strong: #d6e5ff;
-  --ci-on-primary: #0b1a31;
-  --ci-success-rgb: 120 223 190;
-  --ci-danger: #ff9eac;
-  --ci-affinity: #f4adca;
-  --ci-warning: #f3cd88;
-  --ci-toggle-off: #596c87;
-  --ci-toggle-on: #228365;
-  --ci-primary-rgb: 158 194 255;
-  --ci-overlay: rgb(9 15 26 / 72%);
-  --ci-shadow: rgb(5 10 20 / 50%);
-  color-scheme: dark;
-}
-
-.char-info-theme-gray {
-  --ci-bg: #17181b;
-  --ci-header: #1d1f23;
-  --ci-surface: #222429;
-  --ci-surface-raised: #2a2d32;
-  --ci-surface-soft: #35383e;
-  --ci-input: #16171a;
-  --ci-border: #3a3e45;
-  --ci-border-strong: #595e68;
-  --ci-text: #f5f5f6;
-  --ci-text-secondary: #d9dadd;
-  --ci-text-muted: #b4b8c0;
-  --ci-primary-strong: #f5e6c8;
-  --ci-on-primary: #231d14;
-  --ci-success-rgb: 141 215 189;
-  --ci-danger: #ff9f9f;
-  --ci-affinity: #efb0c5;
-  --ci-warning: #f4cd8b;
-  --ci-toggle-off: #676c75;
-  --ci-toggle-on: #287e65;
-  --ci-primary-rgb: 232 207 161;
-  --ci-overlay: rgb(9 15 26 / 72%);
-  --ci-shadow: rgb(5 10 20 / 50%);
-  color-scheme: dark;
-}
-
-.char-info-theme-light {
-  --ci-bg: #edf1f7;
-  --ci-header: #f8faff;
-  --ci-surface: #ffffff;
-  --ci-surface-raised: #f3f6fc;
-  --ci-surface-soft: #e4ebf6;
-  --ci-input: #ffffff;
-  --ci-border: #d0daea;
-  --ci-border-strong: #96a8c1;
-  --ci-text: #18243a;
-  --ci-text-secondary: #354861;
-  --ci-text-muted: #51637c;
-  --ci-primary-strong: #1c4285;
-  --ci-on-primary: #ffffff;
-  --ci-success-rgb: 17 102 77;
-  --ci-danger: #9e2942;
-  --ci-affinity: #9e3459;
-  --ci-warning: #815512;
-  --ci-toggle-off: #73849c;
-  --ci-toggle-on: #16765c;
-  --ci-primary-rgb: 47 85 155;
-  --ci-overlay: rgb(9 15 26 / 32%);
-  --ci-shadow: rgb(5 10 20 / 20%);
-  color-scheme: light;
-}
-
-.char-info-theme-parchment {
-  --ci-bg: #e3ded6;
-  --ci-surface: #f0ece6;
-  --ci-surface-raised: #f6f2ec;
-  --ci-surface-soft: #d5cec4;
-  --ci-input: #f8f5ef;
-  --ci-border: #b9aa96;
-  --ci-border-strong: #806b50;
-  --ci-text: #1f1d1a;
-  --ci-text-secondary: #403a34;
-  --ci-text-muted: #5d544a;
-  --ci-primary-strong: #513615;
-  --ci-primary-soft: rgb(107 74 34 / 12%);
-  --ci-primary-rgb: 107 74 34;
-  --ci-on-primary: #fff8ee;
-  --ci-overlay: rgb(31 27 23 / 28%);
-  --ci-header: rgb(216 208 197 / 98%);
-  --ci-success-rgb: 54 88 68;
-  --ci-toggle-off: #847767;
-  --ci-toggle-on: #426d53;
-  --ci-danger: #873941;
-  --ci-affinity: #9a3552;
-  --ci-warning: #68451f;
-  --ci-shadow: rgb(58 47 36 / 24%);
-  color-scheme: light;
-}
-
-:where(.char-info-theme-dark, .char-info-theme-gray, .char-info-theme-light, .char-info-theme-parchment) {
-  --ci-success: rgb(var(--ci-success-rgb));
-  --ci-primary: rgb(var(--ci-primary-rgb));
-  --ci-primary-soft: rgb(var(--ci-primary-rgb) / 13%);
-  --ci-danger-soft: color-mix(in srgb, var(--ci-danger) 12%, transparent);
-  color: var(--ci-text);
-  -webkit-text-fill-color: currentColor;
-  text-shadow: none;
-  accent-color: var(--ci-primary);
-  scrollbar-color: var(--ci-border-strong) transparent;
-}
 
 .ci-feed-host { display: contents; }
 .mes_block:has(#curEditTextarea) > .ci-feed-host { display: none; }

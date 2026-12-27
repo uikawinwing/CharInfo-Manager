@@ -1,5 +1,6 @@
 import { normalizeFlagStyle } from '../char_info_shared/flagStyles.ts';
 import { normalizeEmblem } from '../char_info_shared/emblems.ts';
+import { readPortraitFraming } from '../char_info_shared/portraitFraming.ts';
 import {
   buildManagedEjsBlock,
   canPromoteField,
@@ -90,6 +91,7 @@ export function readFlashProfileFromChatVariables(
     ...(aliases ? { aliases } : {}),
     avatarUrl: readAvatarUrl(chatVariables, name) || readAvatarUrl(chatVariables, profileName),
     coverUrl: readString(stored?.cover_url),
+    portraitFraming: readPortraitFraming(stored?.portrait_framing),
     raceColor: readString(stored?.custom_racecolor),
     tierColor: readString(stored?.custom_tiercolor),
     inkColor: readString(stored?.custom_inkcolor),
@@ -131,6 +133,7 @@ export async function saveFlashProfileToCurrentChatWorldbook(
   profile: CharacterProfile,
   originalVariables: CharacterProfile['customVariables'] = {},
   originalAliases: string[] = [],
+  originalPortraitFraming = '{}',
 ): Promise<{ worldbookName: string; entryUid: number; created: boolean; profile: CharacterProfile }> {
   const normalized = normalizeProfile(profile);
   const entryInput = buildFlashWorldbookEntry(normalized);
@@ -163,7 +166,12 @@ export async function saveFlashProfileToCurrentChatWorldbook(
           ? { ...normalized, customVariables: variables }
           : normalized;
         const keepAliases = inspection.state === 'valid' && JSON.stringify(normalized.aliases ?? []) === JSON.stringify(originalAliases);
-        const merged = keepAliases ? { ...next, aliases: inspection.profile.aliases } : next;
+        const keepFraming = inspection.state === 'valid' && JSON.stringify(normalized.portraitFraming ?? {}) === originalPortraitFraming;
+        const merged = {
+          ...next,
+          ...(keepAliases ? { aliases: inspection.profile.aliases } : {}),
+          ...(keepFraming ? { portraitFraming: inspection.profile.portraitFraming } : {}),
+        };
         return { ...entry, name: entryInput.name, content: upsertManagedEjsBlockWithLegacyMigration(entry.content, merged) };
       }),
       { render: 'immediate' },

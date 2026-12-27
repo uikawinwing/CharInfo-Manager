@@ -1,12 +1,12 @@
 <template>
   <section class="upload-panel">
-    <div class="upload-connection">
+    <div v-if="!website && (state.status !== 'connecting' || state.message)" class="upload-connection">
       <span v-if="state.status === 'connected'" class="upload-connection-label">
         <span aria-hidden="true" class="upload-connected-dot"></span>
         已连接{{ state.accountName ? ` · ${state.accountName}` : '' }}
       </span>
       <span v-else class="upload-connection-label">
-        {{ state.status === 'connecting' || state.status === 'loading' ? '连接 ImgBed 中…' : '尚未连接 ImgBed' }}
+        {{ state.status === 'connecting' ? state.message : state.status === 'loading' ? '正在检查登录状态…' : '尚未连接 ImgBed' }}
       </span>
       <button
         v-if="state.status !== 'connected' && state.status !== 'connecting' && state.status !== 'loading'"
@@ -27,7 +27,7 @@
         断开
       </button>
       <button
-        v-if="busy || state.status === 'loading' || state.status === 'connecting'"
+        v-if="(busy && (!uploadRunning || quick)) || state.status === 'loading' || state.status === 'connecting'"
         class="toolbar-button"
         type="button"
         @click="cancel"
@@ -35,8 +35,9 @@
         取消操作
       </button>
     </div>
-    <div ref="launcherHost" class="upload-launcher"></div>
-    <p v-if="state.status === 'error' && state.message" class="upload-inline-error" role="alert">{{ state.message }}</p>
+    <button v-if="website && busy && !uploadRunning" class="toolbar-button" type="button" @click="cancel">取消操作</button>
+    <div v-if="!website" ref="launcherHost" class="upload-launcher"></div>
+    <p v-if="!website && state.status === 'error' && state.message" class="upload-inline-error" role="alert">{{ state.message }}</p>
     <button v-if="state.status === 'connected' && !loaded && !busy" class="toolbar-button" type="button" @click="load">
       重新读取图片
     </button>
@@ -52,20 +53,22 @@
     >
       确认使用当前账号（保留文件）
     </button>
-    <template v-if="state.status === 'connected'">
-      <label class="upload-file-picker" :class="{ disabled: busy || !!requestId || !loaded }">
-        <span>＋ 添加图片或视频</span>
+    <template v-if="!quick || state.status === 'connected'">
+      <label v-if="!quick || !hasPendingMedia" class="upload-file-picker" :class="{ disabled: busy || !!requestId || (quick && !loaded), 'full-picker': !quick }">
+        <svg v-if="!quick" width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span>{{ quick ? '＋ 选择一张本地图片' : '选择图片或视频' }}</span>
         <input
           type="file"
-          :accept="IMG_BED_UPLOAD_TYPES.join(',')"
-          multiple
-          :disabled="busy || !!requestId || !loaded"
+          :accept="acceptedTypes.join(',')"
+          :multiple="!quick"
+          :disabled="busy || !!requestId || (quick && !loaded)"
           @change="selectFiles"
         />
       </label>
-      <ul v-if="entries.length" class="upload-media-list" aria-label="图库图片顺序">
-        <li v-for="(item, index) in entries" :key="item.id" class="upload-media-row">
-          <div class="upload-media-preview">
+      <small v-if="!quick && !visibleEntries.length" class="upload-file-hint">可一次选择多个文件，每个不超过 95 MiB。</small>
+      <ul v-if="visibleEntries.length" class="upload-media-list" aria-label="图库图片顺序">
+        <li v-for="(item, index) in visibleEntries" :key="item.id" class="upload-media-row" v-bind="uploadDrag.row(item.id, index)">
+          <div class="upload-media-preview" v-bind="uploadDrag.handle(item.id)">
             <video
               v-if="item.kind === 'video'"
               :src="item.preview"
@@ -79,6 +82,7 @@
             <img
               v-else
               :key="`${item.id}:${imagePreviewUrl(item)}`"
+              draggable="false"
               :src="imagePreviewUrl(item)"
               alt=""
               loading="lazy"
@@ -114,7 +118,7 @@
               </button>
             </template>
             <div class="upload-media-meta">
-              <span>{{ item.file ? '待上传' : dirty ? '已保存的图片' : index === 0 ? '主立绘' : '已保存' }}</span>
+              <span>{{ item.file ? '本机预览' : dirty ? '已保存的图片' : index === 0 ? '主立绘' : '已保存' }}</span>
               <label v-if="item.file" class="upload-nsfw-label">
                 <input
                   type="checkbox"
@@ -128,7 +132,9 @@
             </div>
           </div>
           <div class="upload-media-actions" role="group" :aria-label="`第 ${index + 1} 张图片的操作`">
+            <span v-if="!quick && entries.length > 1 && !busy && !requestId" class="drag-grip" v-bind="uploadDrag.handle(item.id)" title="拖动图片调整顺序">拖动排序</span>
             <button
+              v-if="!quick && entries.length > 1"
               class="toolbar-button upload-icon-button"
               type="button"
               aria-label="上移"
@@ -139,6 +145,7 @@
               ↑
             </button>
             <button
+              v-if="!quick && entries.length > 1"
               class="toolbar-button upload-icon-button"
               type="button"
               aria-label="下移"
@@ -161,20 +168,12 @@
           </div>
         </li>
       </ul>
-      <p v-if="dirty && !requestId" class="upload-pending-note" role="status">
+      <p v-if="!quick && dirty && !requestId" class="upload-pending-note" role="status">
         图库草稿 · {{ entries.length }} 项。{{ entries.length ? '保存后才会同步顺序和成员，移除不会删除原文件。' : '不能保存空图库。请添加图片或撤销移除。如需停用，请先撤销再解除图库绑定。' }}
       </p>
       <div v-if="dirty" class="upload-panel-actions">
-        <button v-if="!requestId && !mismatched" type="button" class="toolbar-button" :disabled="busy" @click="restoreSaved">
+        <button v-if="!quick && !requestId && !mismatched" type="button" class="toolbar-button" :disabled="busy" @click="restoreSaved">
           撤销图库更改
-        </button>
-        <button
-          type="button"
-          class="toolbar-button upload-commit-button"
-          :disabled="busy || !loaded || !dirty || !entries.length"
-          @click="saveFromPanel"
-        >
-          {{ busy ? '正在上传…' : '上传并保存图库' }}
         </button>
       </div>
     </template>
@@ -224,13 +223,16 @@
     </section>
     <p v-if="uploadStage === 'success' && !dirty" class="upload-saved" role="status">✓ 图库已更新，图片选择已同步</p>
     <p v-if="hasPendingMedia" class="upload-guidance">勾选 NSFW 后，媒体会在 ImgBed 网页上默认模糊显示。</p>
-    <p v-if="hasPendingMedia" class="upload-pending-note">有待上传图片 · 离开页面会丢失</p>
+    <p v-if="hasPendingMedia && !quick" class="upload-pending-note">关闭页面会丢失本机预览。上传后，拿到链接的人都能查看文件。</p>
     <p v-if="visibleMessage" role="status">{{ visibleMessage }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
+import { createLocalMedia, releaseLocalMedia } from '../../char_info_shared/localMedia';
+import { confirmEdit } from '../confirmEdit';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useGalleryDrag } from './useGalleryDrag';
 import { refreshRemoteGallery } from '../../char_info_viewer/services/remoteGalleryService';
 import type { RemoteGalleryPayload } from '../../char_info_shared/remoteGallery';
 import { displayImgbedMediaTitle, IMG_BED_ORIGIN, parseImgbedGalleryUrl } from '../services/imgbedBridge';
@@ -242,12 +244,14 @@ import {
 } from '../services/imgbedUploadBridge';
 
 const props = defineProps<{
+  quick?: boolean;
   bridge?: ImgbedUploadBridge;
   remoteGalleryUrl: string;
   characterName: string;
   galleryPreview?: RemoteGalleryPayload | null;
 }>();
 const emit = defineEmits<{ 'update:remoteGalleryUrl': [value: string, verified: RemoteGalleryPayload] }>();
+const website = !!props.bridge && 'website' in props.bridge;
 type Entry = { id: string; title: string; kind: 'image' | 'video'; preview: string; file?: File; nsfw?: boolean };
 const entries = ref<Entry[]>([]);
 const editingTitleIds = ref(new Set<string>());
@@ -333,6 +337,21 @@ function matchesSavedGallerySource(savedFileUrl: string, sources: readonly strin
   });
 }
 const launcherHost = ref<HTMLDivElement | null>(null);
+const acceptedTypes = props.quick ? IMG_BED_UPLOAD_TYPES.filter(type => type.startsWith('image/')) : IMG_BED_UPLOAD_TYPES;
+const visibleEntries = computed(() => props.quick ? entries.value.filter(item => item.file) : entries.value);
+const pendingSummary = computed(() => {
+  const files = entries.value.filter(item => item.file);
+  const bytes = files.reduce((total, item) => total + item.file!.size, 0);
+  return files.length ? `保存时上传 ${files.length} 个文件 · ${bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'}` : '';
+});
+const draftImages = computed<RemoteGalleryPayload['gallery']>(() => {
+  const published = props.galleryPreview?.gallery ?? [];
+  const images = entries.value.map(item =>
+    (!item.file && published.find(image => matchesSavedGallerySource(item.preview, image.sources))) ||
+    { title: item.title, sources: [item.preview] });
+  return loaded.value ? images : [...published, ...images];
+});
+const pendingPreview = computed(() => entries.value.find(item => item.file)?.preview);
 const hasPendingMedia = computed(() => entries.value.some(item => !!item.file));
 const hasUnsavedChanges = computed(() => dirty.value || !!requestId.value);
 const visibleMessage = computed(() => {
@@ -344,6 +363,7 @@ const visibleMessage = computed(() => {
 });
 const state = ref<ReturnType<ImgbedUploadBridge['getState']>>({ status: 'idle' });
 const busy = ref(false);
+const uploadDrag = useGalleryDrag(() => props.quick || busy.value || requestId.value ? [] : entries.value, move);
 const loaded = ref(false);
 const message = ref('');
 const mismatched = ref(false);
@@ -459,9 +479,9 @@ function setSavedEntries(items: Entry[]) {
   entries.value = items;
   dirty.value = false;
 }
-function restoreSaved() {
+async function restoreSaved() {
   if (busy.value || requestId.value) return;
-  if (hasPendingMedia.value && !window.confirm('撤销会移除待上传文件并恢复上次保存的图库。确定撤销吗？')) return;
+  if (hasPendingMedia.value && !(await confirmEdit('撤销会移除待上传文件并恢复上次保存的图库。确定撤销吗？'))) return;
   clearEntries();
   entries.value = savedEntries.slice();
   dirty.value = false;
@@ -500,7 +520,7 @@ function cancel() {
 function clearEntries() {
   editingTitleIds.value = new Set();
   entries.value.forEach(item => {
-    if (item.file) URL.revokeObjectURL(item.preview);
+    if (item.file) releaseLocalMedia(item.preview);
   });
   entries.value = [];
 }
@@ -521,11 +541,19 @@ async function load() {
   if (!props.bridge || state.value.status !== 'connected') return;
   const id = parseImgbedGalleryUrl(props.remoteGalleryUrl);
   const key = `${props.remoteGalleryUrl.trim()}\n${props.characterName.trim()}`;
+  const firstLogin = dirty.value && !loaded.value && !loadedKey && !requestId.value;
+  if (dirty.value && !id && !albumId && !requestId.value && !props.remoteGalleryUrl.trim()) {
+    if (!loaded.value) loadedAccountId = state.value.accountId;
+    loadedKey = key;
+    loaded.value = true;
+    mismatched.value = false;
+    return;
+  }
   if (key === loadedKey) {
     mismatched.value = false;
     return;
   }
-  if (dirty.value) {
+  if (dirty.value && !firstLogin) {
     mismatched.value = true;
     message.value = requestId.value
       ? '角色或图库已改变。请恢复原角色和图库，再点击保存重试。'
@@ -538,7 +566,7 @@ async function load() {
   const generation = ++loadGeneration;
   loaded.value = false;
   albumId = id;
-  clearEntries();
+  if (!firstLogin) clearEntries();
   savedEntries = [];
   if (!id) {
     loaded.value = true;
@@ -548,7 +576,11 @@ async function load() {
   try {
     const result = await props.bridge.readGallery(id, props.characterName.trim());
     if (generation !== loadGeneration) return;
-    setSavedEntries(result.items.map(item => ({ ...item, preview: item.url })));
+    const existing = result.items.map(item => ({ ...item, preview: item.url }));
+    if (firstLogin) {
+      savedEntries = existing;
+      entries.value.unshift(...existing);
+    } else setSavedEntries(existing);
     failedImagePreviews.value = new Map();
     loaded.value = true;
   } catch (error) {
@@ -580,7 +612,7 @@ function useCurrentAccount() {
   message.value = '已确认使用当前 ImgBed 账号；所选文件未丢失。';
 }
 async function connect() {
-  if (!props.bridge || !launcherHost.value) {
+  if (!props.bridge || !('connect' in props.bridge) || !launcherHost.value) {
     message.value = '当前版本无法连接 ImgBed 上传服务。';
     return;
   }
@@ -593,7 +625,7 @@ async function connect() {
   }
 }
 async function disconnect() {
-  if (!props.bridge) return;
+  if (!props.bridge || !('disconnect' in props.bridge)) return;
   try {
     await props.bridge.disconnect();
   } catch (error) {
@@ -605,7 +637,8 @@ function selectFiles(event: Event) {
   const errors: string[] = [];
   let count = entries.value.filter(item => item.file).length;
   for (const file of Array.from(input.files ?? [])) {
-    if (!IMG_BED_UPLOAD_TYPES.includes(file.type)) {
+    if (props.quick && count) break;
+    if (!acceptedTypes.includes(file.type)) {
       errors.push(`${file.name}：不支持的文件类型`);
       continue;
     }
@@ -621,11 +654,11 @@ function selectFiles(event: Event) {
       errors.push(`${file.name}：一次最多选择 100 个文件`);
       continue;
     }
-    entries.value.push({
+    entries.value.splice(props.quick ? 0 : entries.value.length, 0, {
       id: createImgbedUploadId(),
       title: file.name,
       kind: file.type.startsWith('video/') ? 'video' : 'image',
-      preview: URL.createObjectURL(file),
+      preview: createLocalMedia(file),
       file,
     });
     changed();
@@ -635,19 +668,21 @@ function selectFiles(event: Event) {
   input.value = '';
 }
 function move(index: number, offset: number) {
+  if (props.quick || busy.value || requestId.value) return;
   const [item] = entries.value.splice(index, 1);
   entries.value.splice(index + offset, 0, item);
   changed();
 }
 function remove(index: number) {
   const [item] = entries.value.splice(index, 1);
-  if (item.file) URL.revokeObjectURL(item.preview);
+  if (item.file) releaseLocalMedia(item.preview);
   changed();
 }
 async function save() {
   if (!dirty.value && !completed) return;
-  if (busy.value || !loaded.value) throw new Error('图库尚未读取完成，请稍后重试。');
-  if (!props.bridge || state.value.status !== 'connected') throw new Error('请先连接 ImgBed。');
+  if (!props.bridge || state.value.status !== 'connected') throw new Error(website ? '请先登录 ImgBed。' : '请先连接 ImgBed。');
+  if (busy.value || !loaded.value) throw new Error('请先读取当前图库，再保存。');
+  if (entries.value.length > 500) throw new Error('图库最多保留 500 项，请移除部分文件。');
   if (entries.value.length === 0) throw new Error('请至少保留一张图片或视频后再保存图库。');
   if (!props.characterName.trim()) throw new Error('请先填写角色姓名。');
   if (entries.value.some(item => item.file && !item.title.trim())) throw new Error('请先填写待上传图片的名称。');
@@ -656,6 +691,7 @@ async function save() {
   if (loadedAccountId !== state.value.accountId) throw new Error('ImgBed 账号已改变，请切回原账号后重试。');
   if (`${props.remoteGalleryUrl.trim()}\n${props.characterName.trim()}` !== loadedKey)
     throw new Error('角色或图库已改变，请恢复原角色和图库后重试。');
+  if (props.remoteGalleryUrl.trim() && !parseImgbedGalleryUrl(props.remoteGalleryUrl)) throw new Error('请先解除其他远程图库的绑定，再保存本地文件。');
   if (!completed && parseImgbedGalleryUrl(props.remoteGalleryUrl) !== albumId)
     throw new Error('图库已改变，请重新载入后再保存。');
   startUpload(entries.value.filter(item => item.file).length, Boolean(completed));
@@ -704,6 +740,7 @@ async function save() {
         payload.profileId !== result.albumId ||
         payload.characterName !== props.characterName.trim() ||
         payload.gallery.length === 0 ||
+        payload.gallery.length !== entries.value.length ||
         payload.gallery.length !== result.items.length ||
         payload.gallery.some((image, index) => !matchesSavedGallerySource(result.items[index].url, image.sources)) ||
         !payload.gallery.some(image => image.viewerVisible !== false)
@@ -712,6 +749,8 @@ async function save() {
     });
     if (generation !== saveGeneration || request?.characterName !== props.characterName.trim())
       throw new Error('操作已取消或角色已改变，请恢复原角色后重试。');
+    const remap = new Map<string, string>();
+    draftImages.value.forEach((image, i) => remap.set(image.sources[0], verified.gallery[i].sources[0]));
     clearEntries();
     setSavedEntries(result.items.map(item => ({ ...item, preview: item.url })));
     failedImagePreviews.value = new Map();
@@ -721,7 +760,8 @@ async function save() {
     requestId.value = '';
     request = null;
     message.value = '';
-    setUploadStage('success', '公开图库核对通过，URL 已回填；请继续第 5 步保存角色档案。');
+    setUploadStage('success', '图库已同步。');
+    return remap;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     const failure = error as { code?: string; fileId?: string };
@@ -737,21 +777,6 @@ async function save() {
     throw error;
   } finally {
     busy.value = false;
-  }
-}
-async function saveFromPanel() {
-  try {
-    await save();
-  } catch (error) {
-    // Validation can fail before the upload state machine starts.
-    if (uploadStage.value === 'idle' || uploadStage.value === 'success') {
-      const now = Date.now();
-      uploadStartedAt.value = now;
-      uploadNow.value = now;
-      uploadLog.value = [];
-      message.value = error instanceof Error ? error.message : String(error);
-      failUpload('上传请求未开始，请先处理输入或账号状态。');
-    }
   }
 }
 watch(
@@ -772,6 +797,7 @@ watch(
   (value, previous) => {
     if (value === previous || state.value.status !== 'connected') return;
     saveGeneration += 1;
+    if (dirty.value && (!loaded.value || value === loadedAccountId)) return;
     if (dirty.value) {
       message.value = 'ImgBed 账号已改变，请切回原账号后重试；待上传文件已保留。';
     } else {
@@ -785,10 +811,15 @@ onMounted(() => {
     unsubscribe = props.bridge.subscribe(value => {
       state.value = value;
     });
+    if (website) {
+      void load();
+      return;
+    }
     void props.bridge
       .status()
       .then(() => {
-        // Do not open an authorization launcher until the user explicitly clicks Connect.
+        // Only prepare the form. Opening Discord still requires a real click inside it.
+        if (state.value.status === 'required' && launcherHost.value) void connect();
       })
       .catch(error => {
         message.value = error instanceof Error ? error.message : String(error);
@@ -801,14 +832,31 @@ onBeforeUnmount(() => {
   unsubscribe?.();
   clearEntries();
 });
-defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
+async function requireConnection() {
+  if (state.value.status === 'connected') return;
+  if (!website && !['loading', 'connecting'].includes(state.value.status)) void connect();
+  throw new Error(website ? '请登录后再点保存，文件仍在本机。' : '请在图库中完成 ImgBed 连接，再点保存。文件仍在本机。');
+}
+defineExpose({ save, reload, cancel, uploadRunning, requireConnection, draftImages, pendingSummary, hasPendingMedia, hasUnsavedChanges, pendingPreview });
 </script>
 
 <style scoped>
+.upload-media-preview[draggable='true'] { cursor: grab; }
+@container upload (max-width: 560px) {
+  .upload-media-actions .drag-grip { font-size: 0; padding-inline: 4px; gap: 0; }
+}
+@container upload (max-width: 340px) {
+  .upload-media-actions .drag-grip { display: none; }
+}
 .upload-panel {
+  container: upload / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.upload-launcher:empty { display: none; }
 .upload-connection {
   display: flex;
   flex-wrap: wrap;
@@ -843,6 +891,18 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   font-size: 0.83rem;
   font-weight: 650;
 }
+.upload-file-picker.full-picker {
+  gap: 8px;
+  background: var(--primary);
+  color: var(--ci-on-primary);
+  border: 1px solid var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+.upload-file-picker.full-picker:hover:not(.disabled) {
+  background: var(--primary-strong);
+}
+.upload-file-hint { color: var(--text-muted); font-size: 13px; line-height: 1.5; text-align: center; }
 .upload-file-picker:focus-within {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -988,6 +1048,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
 }
 .upload-panel button {
   width: fit-content;
+  max-width: 100%;
 }
 .upload-panel .toolbar-button {
   border: 1px solid var(--border);
@@ -1031,11 +1092,6 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-}
-.upload-panel .upload-commit-button:not(:disabled) {
-  background: var(--primary, #cda86d);
-  color: var(--ci-on-primary);
-  font-weight: 600;
 }
 .upload-progress {
   display: grid;
@@ -1153,7 +1209,8 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
 .upload-diagnostic small {
   color: var(--text-secondary, inherit);
 }
-@media (max-width: 600px) {
+@container upload (max-width: 600px) {
+  .upload-panel .upload-panel-actions button { flex: 1 1 auto; }
   .upload-progress-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1172,7 +1229,7 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
   opacity: 0.5;
   cursor: not-allowed;
 }
-@media (max-width: 420px) {
+@container upload (max-width: 420px) {
   .upload-panel .upload-media-row {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     min-height: 58px;
@@ -1187,9 +1244,12 @@ defineExpose({ save, reload, hasPendingMedia, hasUnsavedChanges });
     gap: 3px;
   }
   .upload-panel .upload-media-actions .upload-icon-button {
+    flex-basis: 36px;
     width: 36px;
     min-width: 36px;
     height: 36px;
   }
 }
 </style>
+
+<style scoped src="./galleryDrag.css"></style>

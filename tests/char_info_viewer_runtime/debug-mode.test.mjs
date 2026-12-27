@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+const webEntry = readFileSync(new URL('../../src/char_info_profile_editor/web/main.ts', import.meta.url), 'utf8');
+const fullEditor = readFileSync(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
 const runtimeRoot = readFileSync(new URL('../../src/char_info_viewer_runtime/RuntimeRoot.vue', import.meta.url), 'utf8');
 const runtime = readFileSync(new URL('../../src/char_info_viewer_runtime/runtime.ts', import.meta.url), 'utf8');
 const viewerApp = readFileSync(new URL('../../src/char_info_viewer/App.vue', import.meta.url), 'utf8');
@@ -33,7 +35,9 @@ test('Debug 模式从运行时设置传入 Viewer 与 Profile Editor，并默认
   assert.match(portraitCore, /if \(!readDebugEnabled\(\)\) return;[\s\S]*?\[CharInfo\]\[ImageFallback\]\[Viewer\]/u);
   assert.match(sheet, /useIllustratedPortrait\(\{[\s\S]*?debugEnabled: \(\) => props\.debugEnabled/u);
   assert.doesNotMatch(sheet, /\[CharInfo\]\[ImageFallback\]\[Viewer\]/u);
-  assert.match(profileEditorApp, /:debug-enabled="props\.debugEnabled"/u);
+  assert.match(profileEditorApp, /debugEnabled: props\.debugEnabled/u);
+  assert.match(webEntry, /debugEnabled: session\?\.debugEnabled/u);
+  assert.match(fullEditor, /:debug-enabled="props\.debugEnabled"/u);
   assert.match(profileEditorGallery, /if \(!props\.debugEnabled\) return;[\s\S]*?\[CharInfo\]\[ImageFallback\]\[ProfileEditor\]/u);
 });
 

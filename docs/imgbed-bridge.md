@@ -1,5 +1,8 @@
 # ImgBed 弹窗连接：跨仓库集成约定
 
+酒馆仅信任本次打开时选定的站点，正式站为 `https://imgbed.uika.cc.cd`，测试站为 `https://imgbed-staging.uika.cc.cd`。网页编辑器使用自身所在站点。下文以正式站为例。
+
+
 本文保留旧窗口兼容协议。编辑器内选图和上传的新入口见 [编辑器内上传协议](imgbed-upload-protocol.md)。
 
 本文面向维护 CharInfo Manager 与 CloudFlare-ImgBed 的开发者。CharInfo 侧已实现 v1 协议；ImgBed 对应页面由另一仓库负责，本地模拟测试不表示其部署和 OAuth 跳转已通过联调。

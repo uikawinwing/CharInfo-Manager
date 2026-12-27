@@ -30,6 +30,55 @@ const profile = {
   ],
 };
 
+test('构图跟随图片地址，世界书、聊天变量和角色卡预览可往返并重置，状态栏仍使用原图', async () => {
+  const { buildProfileEditorViewerVisualOverride } = await import('../../src/char_info_profile_editor/viewerPreview.ts');
+  const [first, second] = profile.gallery;
+  const remote = 'https://img.example/remote.webp?v=23';
+  const portraitFraming = {
+    [first.sources[0]]: { base: { x: 0, y: 100, zoom: 1.25, fit: true }, mobile: { x: 55, y: 10, zoom: 3 } },
+    [second.sources[0]]: { mobile: { x: 30, y: 45, zoom: 1 } },
+    [remote]: { base: { x: 70, y: 20, zoom: 1.8 } },
+  };
+  const data = { ...profile, gallery: [second, first], remoteGalleryUrl: 'https://img.example/gallery.json', portraitFraming };
+  const block = buildManagedEjsBlock(data);
+  const read = extractManagedEjsBlock(block).profile;
+  assert.deepEqual(read, data);
+  assert.deepEqual(buildProfileEditorViewerVisualOverride(read).config.portrait_framing, portraitFraming);
+  let chat = { thirdParty: 'keep' };
+  const run = code => {
+    const body = code.slice(code.indexOf('<%_') + 3, code.indexOf('_%>'));
+    new Function('getLocalVar', 'setLocalVar', body)(() => chat, (path, value) => {
+      if (path.startsWith('char_info.profiles')) chat = value;
+      if (path.startsWith('status.externalGalleries')) assert.deepEqual(value, buildStatusGalleryImages(data.gallery));
+    });
+  };
+  run(block);
+  assert.deepEqual(chat.portrait_framing, portraitFraming);
+  const reset = upsertManagedEjsBlock(block, { ...read, portraitFraming: {} });
+  run(reset);
+  assert.equal(Object.hasOwn(chat, 'portrait_framing'), false);
+  assert.equal(chat.thirdParty, 'keep');
+  assert.equal(Object.hasOwn(extractManagedEjsBlock(reset).profile, 'portraitFraming'), false);
+  assert.throws(() => buildManagedEjsBlock({ ...profile, customVariables: { portrait_framing: 1 } }), /保留字段/);
+  assert.deepEqual(normalizeProfile({ ...data, remoteGalleryUrl: '', gallery: [first] }).portraitFraming, {
+    [first.sources[0]]: portraitFraming[first.sources[0]],
+  });
+});
+
+test('构图只采用有效画幅和媒体地址，异常手机设置不影响通用构图', async () => {
+  const { readPortraitFraming } = await import('../../src/char_info_shared/portraitFraming.ts');
+  const url = profile.gallery[0].sources[0];
+  const base = { x: 50, y: 20, zoom: 1 };
+  assert.deepEqual(readPortraitFraming({
+    [url]: { base, mobile: { ...base, zoom: 3.01 } },
+    'https://img.example/a.png': { base: { ...base, y: -1 }, mobile: { ...base, zoom: 0.99 } },
+    'https://img.example/b.png': { base: { ...base, x: NaN }, mobile: { ...base, x: '70' } },
+    'https://img.example/a.webp?%>': { base },
+    'javascript:invalid': { base },
+  }), { [url]: { base } });
+  assert.equal(readPortraitFraming({ [url]: null }), undefined);
+});
+
 test('待上传文件只允许编辑阶段暂缓缺图检查，正式生成仍拒绝缺图档案', () => {
   const draft = createEmptyProfile('傲雪');
   assert.ok(validateProfile(draft).length > 0);

@@ -168,7 +168,7 @@ export function summarizeActivity(character: CurrentCharacterSnapshot) {
     .map(change => {
       const { kind, label, delta, to } = change;
       if (kind === 'detail') return { text: `${change.path[0]}更新`, rank: 1 };
-      if (kind === 'thought') return { text: status.thought ? '心里话更新' : '心里话已清空', rank: 3 };
+      if (kind === 'thought') return { isThought: true, text: status.thought ? '心里话更新' : '心里话已清空', rank: 3 };
       if (kind === 'equipment') return { text: `${label} · ${to}`, rank: 3 };
       if (kind === 'presence') return { text: status.present ? '进入场景' : '离开场景', rank: 2 };
       if (kind === 'effect') {

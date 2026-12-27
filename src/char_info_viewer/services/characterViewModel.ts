@@ -72,6 +72,7 @@ export type CharacterViewModel = {
   imageUrl: string;
   imageUrls: string[];
   imageSourceGroups: string[][];
+  portraitFrames?: Array<import('../../char_info_shared/portraitFraming').PortraitFraming[string] | undefined>;
   randomizeInitialImage: boolean;
   layoutKind: CharacterLayoutKind;
   resourceBoxes: ResourceBox[];
@@ -505,6 +506,10 @@ export function buildCharacterViewModel(
     imageUrl,
     imageUrls,
     imageSourceGroups,
+    // Use the primary URL before mirror preference or failover changes the displayed source.
+    portraitFrames: data.__char_info_portrait_framing
+      ? image.sourceGroups.map(([primary]) => data.__char_info_portrait_framing?.[primary])
+      : undefined,
     randomizeInitialImage: image.randomizeInitialImage,
     layoutKind: isSpecialNpc ? 'special_npc' : 'default',
     resourceBoxes,

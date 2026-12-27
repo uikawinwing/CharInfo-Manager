@@ -1,4 +1,5 @@
 import { normalizePortraitMediaUrlForBrowser } from './imageUrl';
+import { isLocalMedia } from '../../char_info_shared/localMedia.ts';
 
 const MAX_CONCURRENT_PRELOADS = 4;
 const PRELOAD_TIMEOUT_MS = 8000;
@@ -65,7 +66,7 @@ function scheduleImagePreload(url: string): Promise<boolean> {
 export async function preloadPortraitImages(urls: readonly string[]): Promise<void> {
   const imageUrls = urls
     .map(url => normalizePortraitMediaUrlForBrowser(url))
-    .filter(media => media?.kind === 'image')
+    .filter(media => media?.kind === 'image' && !isLocalMedia(media.url))
     .map(media => media!.url)
     .filter((url, index, list) => list.indexOf(url) === index);
 
