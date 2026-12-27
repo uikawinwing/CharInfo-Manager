@@ -9,6 +9,7 @@ import { selectRecentMessageIds } from '../char_info_viewer/runtime/recentMessag
 import { preloadPortraitImages } from '../char_info_viewer/services/imagePreload';
 import { resolveRemoteGalleryPresentation } from '../char_info_viewer/services/remoteGalleryService';
 import { resolveCharacterProfileMatch, resolveCharacterVisualPreloadUrls } from '../char_info_viewer/services/themeService';
+import { createSpeechRuntime } from './speechRuntime';
 import RuntimeRoot from './RuntimeRoot.vue';
 import { characterStatus, summarizeActivity, type StatusBaseline } from './characterStatus';
 import { collectChangedAffinityNames, collectCurrentCharacterSnapshots, trackAffinityChanges, updateInnerThoughtInbox } from './currentCharacterLibrary';
@@ -134,6 +135,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       ...details,
     });
   };
+  const speech = createSpeechRuntime();
   const mountedMessages = new Map<number, MountedMessage>();
   const remountAttempts = new Map<number, RemountAttempt>();
   const remountRetryTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -422,6 +424,10 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
 
   const updateSettings = (value: CharInfoUiSettings): CharInfoUiSettings => {
     const nextSettings = normalizeRuntimeSettings(value);
+    state.settings.dialogueMode = nextSettings.dialogueMode;
+    state.settings.subtextMode = nextSettings.subtextMode;
+    state.settings.thoughtEnabled = nextSettings.thoughtEnabled;
+    state.settings.thoughtTheme = nextSettings.thoughtTheme;
     state.settings.activeFloorLimit = nextSettings.activeFloorLimit;
     state.settings.maxCardsPerMessage = nextSettings.maxCardsPerMessage;
     state.settings.unlimitedCardsPerMessage = nextSettings.unlimitedCardsPerMessage;
@@ -561,6 +567,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   };
 
   const clearMessages = () => {
+    speech.clear();
     Array.from(mountedMessages.keys()).forEach(removeMessage);
     remountRetryTimers.forEach(timer => clearTimeout(timer));
     remountRetryTimers.clear();
@@ -596,6 +603,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
   const renderMessage = (messageId: number, trigger = 'unknown', lifecycleDriven = false) => {
     cancelRemountRetry(messageId);
     if (!activeFloorIds.has(messageId)) {
+      speech.remove(messageId);
       removeMessage(messageId);
       return;
     }
@@ -611,6 +619,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
           hasMessageTextElement: Boolean(sourceElement),
         });
       }
+      speech.remove(messageId);
       removeMessage(messageId);
       return;
     }
@@ -618,10 +627,12 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       if (source.message.message.includes('<char_info')) {
         traceMount('info', messageId, 'SKIP_EDITING', { trigger });
       }
+      speech.remove(messageId);
       removeMessage(messageId);
       return;
     }
 
+    speech.render(messageId, sourceElement, source.message.message, source.swipeId, state.settings, state.visualRevision);
     const maxCards = state.settings.unlimitedCardsPerMessage
       ? Number.MAX_SAFE_INTEGER
       : state.settings.maxCardsPerMessage;
@@ -824,6 +835,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     const recentIds = selectRecentMessageIds(messageIds, state.settings.activeFloorLimit);
     activeFloorIds.clear();
     recentIds.forEach(messageId => activeFloorIds.add(messageId));
+    speech.retain(activeFloorIds);
     Array.from(mountedMessages.keys()).forEach(messageId => {
       if (!activeFloorIds.has(messageId)) removeMessage(messageId);
     });
@@ -860,7 +872,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     if (!chat) return;
 
     mutationObserver = new window.parent.MutationObserver(mutations => {
-      if (mountedMessages.size === 0) return;
+      if (mountedMessages.size === 0 && !speech.size) return;
       const changedMessageIds = new Set<number>();
 
       mutations.forEach(mutation => {
@@ -873,6 +885,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       });
 
       changedMessageIds.forEach(messageId => {
+        if (speech.disconnected(messageId)) enqueueMessage(messageId, 'speech-host-disconnected');
         const mounted = mountedMessages.get(messageId);
         if (!mounted) return;
         if (!mounted.sourceElement.isConnected || mounted.cardMounts.some(cardMount => !cardMount.host.isConnected)) {
@@ -925,6 +938,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     });
     listen(tavern_events.MESSAGE_DELETED, messageId => {
       portraits.invalidateMessage(messageId);
+      speech.remove(messageId);
       removeMessage(messageId);
       baselineFloor = -1;
       void refreshLibrary();

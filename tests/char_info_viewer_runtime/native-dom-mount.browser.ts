@@ -268,3 +268,141 @@ test('never creates a Viewer from a tag mention without qualifying field lines',
   assert.equal(result.hosts, 0);
   assert.equal(result.after, result.before);
 });
+
+test('speech and standalone thoughts preserve siblings, update image-only mode and restore original nodes', async () => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 720 } });
+  try {
+    await page.route('https://assets.test/**', (route: any) =>
+      route.fulfill({
+        contentType: 'image/webp',
+        body: readFileSync(path.join(repo, 'src/char_info_dx_lab/iris-still.webp')),
+      }),
+    );
+    const modules = Object.fromEntries(
+      [
+        'char_info_viewer_runtime/speechRuntime',
+        'char_info_viewer_runtime/speechAssets',
+        'char_info_viewer/runtime/speechMessage',
+        'char_info_shared/characterName',
+        'char_info_shared/remoteMediaUrl',
+        'char_info_viewer/services/imageSourcePriority',
+      ].map(file => [path.basename(file), compile(`src/${file}.ts`)]),
+    );
+    await page.setContent('<main></main>');
+    await page.evaluate(
+      (scripts: Record<string, string>) => {
+        const w = window as any;
+        const cache: Record<string, any> = {
+          runtimeSettings: { readRuntimeSettings: () => ({ debugEnabled: false }) },
+          remoteGalleryService: {
+            resolveRemoteGalleryPresentation: async () => ({
+              gallery: [{ title: '表情：开心.webp', sources: ['https://assets.test/happy.webp'] }],
+            }),
+          },
+        };
+        function load(request: string): any {
+          const key = request.split('/').pop()!.replace(/\.ts$/, '');
+          if (!cache[key]) new Function('require', 'exports', scripts[key])(load, (cache[key] = {}));
+          return cache[key];
+        }
+        w.getVariables = () => ({
+          char_info: { profiles: { 莉雅: { gallery_pack_url: 'https://assets.test/gallery', thought_theme: 'sea' } } },
+        });
+        const root = document.querySelector('main')!;
+        const raw =
+          '<gametxt><thought name="摆渡人">我不能说。</thought><say name="莉雅" mood="开心">你好。</say><thought name="莉雅" mood="恐惧">糟了。</thought><say name="路人">等等。</say></gametxt>';
+        root.innerHTML = raw + '<button id="foreign">其他脚本</button>';
+        const original = root.innerHTML;
+        const foreign = root.lastElementChild;
+        const first = root.querySelector('thought');
+        foreign!.addEventListener('click', () => (w.clicked = true));
+        const runtime = load('speechRuntime').createSpeechRuntime();
+        w.render = (mode: string, enabled = true) =>
+          runtime.render(
+            3,
+            root,
+            raw,
+            0,
+            { dialogueMode: mode, thoughtEnabled: enabled, thoughtTheme: 'paper', imageSourcePriority: [] },
+            1,
+          );
+        w.flat = () => {
+          root.innerHTML = '<p>旁白。<br><br><q>“你好。”</q><br><br>糟了。</p>';
+          const html = root.innerHTML;
+          const raw = `<gametxt>旁白。<say name="莉雅">“你好。”</say>
+<thought name="莉雅">糟了。</thought></gametxt>`;
+          runtime.render(
+            4,
+            root,
+            raw,
+            0,
+            { dialogueMode: 'all', thoughtEnabled: true, thoughtTheme: 'paper', imageSourcePriority: [] },
+            1,
+          );
+          const count = root.querySelectorAll('[data-speech]').length;
+          runtime.clear();
+          return [count, root.innerHTML === html];
+        };
+        w.setupRuby = () => {
+          const body = '“<ruby><b>我没事</b><rt><b>别走</b></rt></ruby>，你<ruby>先回去吧<rt>再陪我</rt></ruby>。”';
+          root.innerHTML = '<p><ruby>海<rt>うみ</rt></ruby></p><p><q>' + body + '</q></p>';
+          const html = root.innerHTML;
+          const ruby = root.querySelector('q ruby');
+          w.rubyMode = (subtextMode: string) =>
+            runtime.render(
+              5,
+              root,
+              `<say name="莉雅">${body}</say>`,
+              0,
+              { dialogueMode: 'all', subtextMode, thoughtEnabled: false, imageSourcePriority: [] },
+              1,
+            );
+          w.restoreRuby = () => {
+            runtime.clear();
+            return root.innerHTML === html && ruby === root.querySelector('q ruby');
+          };
+          w.rubyMode('click');
+        };
+        w.restored = () =>
+          root.innerHTML === original && root.lastElementChild === foreign && first === root.querySelector('thought');
+        w.render('all');
+      },
+      { ...modules, nativeMessageMount: source.mount, charInfoMessage: source.projection },
+    );
+    const solo = page.getByRole('button', { name: '摆渡人的心声' });
+    assert.equal(await page.locator('.panel:visible').count(), 0);
+    await solo.click({ timeout: 2000 });
+    await page.evaluate(() => (window as any).render('all'));
+    assert.equal(await page.locator('.panel:visible').count(), 1);
+    await solo.press('Enter');
+    await page.getByRole('button', { name: '莉雅的心声' }).click({ timeout: 2000 });
+    assert.equal(await page.locator('.panel.sea:visible small').innerText(), '莉雅 · 恐惧');
+    await page.evaluate(() => (window as any).render('images'));
+    await page.locator('header button:visible').waitFor({ timeout: 3000 });
+    assert.equal(await page.locator('.row:visible').count(), 1);
+    await page.evaluate(() => (window as any).render('off'));
+    assert.equal(await page.locator('[data-speech=say]').count(), 0);
+    assert.equal(await solo.count(), 1);
+    await page.evaluate(() => (window as any).render('off', false));
+    await page.locator('#foreign').click();
+    assert.ok(await page.evaluate(() => (window as any).restored() && (window as any).clicked));
+    assert.deepEqual(await page.evaluate(() => (window as any).flat()), [2, true]);
+    await page.evaluate(() => (window as any).setupRuby());
+    const notes = page.locator('q rt:visible');
+    const first = page.locator('q button').first();
+    assert.equal(await notes.count(), 0);
+    await first.click({ timeout: 2000 });
+    assert.equal(await notes.count(), 1);
+    assert.equal(await notes.locator('b').innerText(), '别走');
+    await first.press('Space');
+    assert.equal(await notes.count(), 0);
+    await page.evaluate(() => (window as any).rubyMode('always'));
+    assert.equal(await notes.count(), 2);
+    await page.evaluate(() => (window as any).rubyMode('hidden'));
+    assert.equal(await notes.count(), 0);
+    assert.equal(await page.locator('rt:visible').innerText(), 'うみ');
+    assert.ok(await page.evaluate(() => (window as any).restoreRuby()));
+  } finally {
+    await page.close();
+  }
+});

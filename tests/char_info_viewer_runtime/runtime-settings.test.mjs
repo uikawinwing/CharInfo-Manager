@@ -24,6 +24,10 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
     );
   }
   assert.deepEqual(defaultRuntimeSettings(), {
+    dialogueMode: 'off',
+    subtextMode: 'click',
+    thoughtEnabled: false,
+    thoughtTheme: 'paper',
     activeFloorLimit: 6,
     maxCardsPerMessage: 0,
     unlimitedCardsPerMessage: true,
@@ -54,6 +58,10 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       effectsEnabled: 'false',
     }),
     {
+      dialogueMode: 'off',
+      subtextMode: 'click',
+      thoughtEnabled: false,
+      thoughtTheme: 'paper',
       activeFloorLimit: 6,
       maxCardsPerMessage: 0,
       unlimitedCardsPerMessage: true,
@@ -86,6 +94,10 @@ test('运行时设置使用稳定默认值并修复越界输入', () => {
       themeMode: 'light',
     }),
     {
+      dialogueMode: 'off',
+      subtextMode: 'click',
+      thoughtEnabled: false,
+      thoughtTheme: 'paper',
       activeFloorLimit: 12,
       maxCardsPerMessage: 0,
       unlimitedCardsPerMessage: true,
@@ -187,6 +199,10 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
   };
 
   assert.deepEqual(readRuntimeSettings(original), {
+    dialogueMode: 'off',
+    subtextMode: 'click',
+    thoughtEnabled: false,
+    thoughtTheme: 'paper',
     activeFloorLimit: 8,
     maxCardsPerMessage: 0,
     unlimitedCardsPerMessage: true,
@@ -224,6 +240,10 @@ test('运行时设置只读写脚本变量命名空间，并保留其他脚本�
       char_info_runtime: {
         cacheVersion: 3,
         settings: {
+          dialogueMode: 'off',
+          subtextMode: 'click',
+          thoughtEnabled: false,
+          thoughtTheme: 'paper',
           activeFloorLimit: 4,
           maxCardsPerMessage: 0,
           unlimitedCardsPerMessage: true,
@@ -312,4 +332,12 @@ test('ImgBed 站点仅接受预设值，脚本设置记住测试站', () => {
   const saved = mergeRuntimeSettings({}, { imgbedSite: 'staging' });
   assert.equal(readRuntimeSettings(saved).imgbedSite, 'staging');
   assert.equal(normalizeRuntimeSettings({ imgbedSite: 'https://example.com' }).imgbedSite, 'production');
+});
+
+test('潜台词显示方式独立保存，旧配置默认点击显示', () => {
+  assert.equal(normalizeRuntimeSettings({subtextMode:'invalid'}).subtextMode,'click');
+  for (const subtextMode of ['click','always','hidden']) {
+    const saved=mergeRuntimeSettings({}, {subtextMode,dialogueMode:'images',thoughtEnabled:true});
+    assert.equal(readRuntimeSettings(saved).subtextMode,subtextMode);
+  }
 });

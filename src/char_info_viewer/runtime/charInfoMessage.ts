@@ -59,7 +59,7 @@ function findLastMatch(pattern: RegExp, source: string): RegExpExecArray | null 
   return lastMatch;
 }
 
-function resolveCharInfoSearchRange(source: string): CharInfoSearchRange | null {
+export function resolveCharInfoSearchRange(source: string): CharInfoSearchRange | null {
   const lastThinkClose = findLastMatch(THINK_CLOSE_PATTERN, source);
   const afterThink = lastThinkClose ? lastThinkClose.index + lastThinkClose[0].length : 0;
 
