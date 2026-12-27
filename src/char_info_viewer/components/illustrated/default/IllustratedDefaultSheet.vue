@@ -248,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCardFonts } from '../../cardFonts';
 import type { LibraryActivityPage } from '../../../libraryActivity';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -318,6 +319,9 @@ defineEmits<{
 }>();
 
 const wrapperElement = ref<HTMLElement | null>(null);
+watch([wrapperElement, () => !!props.vm.entranceQuoteText], ([root, hasQuote], _, onCleanup) => {
+  if (root && hasQuote) onCleanup(useCardFonts(root.ownerDocument, 'quote'));
+});
 const shellElement = ref<HTMLElement | null>(null);
 const panelsElement = ref<HTMLElement | null>(null);
 const portraitPaneElement = ref<IllustratedPortraitModuleHandle | null>(null);

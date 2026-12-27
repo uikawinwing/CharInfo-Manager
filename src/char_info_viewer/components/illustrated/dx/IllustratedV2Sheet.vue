@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
-import sirenFontUrl from './themes/fonts/siren-serif.woff2?url';
+import { useCardFonts } from '../../cardFonts';
 import IllustratedCharacterSheet from '../IllustratedCharacterSheet.vue';
 import type { IllustratedRendererOverrides } from '../types';
 import AnastasiaDxDecoration from './AnastasiaDxDecoration.vue';
@@ -106,13 +106,9 @@ onBeforeUnmount(() => {
 watch(() => props.performanceMode, syncPlayback);
 watchEffect(onCleanup => {
   const doc = surface.value?.ownerDocument;
-  if (props.theme !== 'seren' || !doc?.defaultView) return;
-  const serif = new doc.defaultView.FontFace('Siren Serif', `url("${sirenFontUrl}")`, {
-    weight: '200 900',
-    display: 'swap',
-  });
-  doc.fonts.add(serif);
-  onCleanup(() => doc.fonts.delete(serif));
+  if (doc && (props.theme === 'seren' || props.theme === 'venus')) {
+    onCleanup(useCardFonts(doc, props.theme));
+  }
 });
 const rendererOverrides = computed<IllustratedRendererOverrides | undefined>(() => {
   const itemCard = props.overrides?.itemCard ?? DxItemCard;

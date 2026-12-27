@@ -448,6 +448,7 @@ import {
   type ViewerSavePhase,
 } from '../../char_info_shared/viewerSaveUi';
 import type { LibraryActivityPage } from '../libraryActivity';
+import { useCardFonts } from './cardFonts';
 import './normalFonts/typography.css';
 import NameFrame from '../folio/NameFrame.vue';
 import { tabIcons } from '../folio/tabIcons';
@@ -666,9 +667,14 @@ watch(
   },
 );
 
+let releaseFonts: (() => void) | undefined;
+onMounted(() => {
+  if (bgLayerRef.value) releaseFonts = useCardFonts(bgLayerRef.value.ownerDocument, 'normal');
+});
 onMounted(setupParticleEngine);
 
 onBeforeUnmount(() => {
+  releaseFonts?.();
   engine?.destroy();
   engine = null;
 });
