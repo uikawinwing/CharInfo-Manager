@@ -195,13 +195,16 @@ test('手机当前聊天角色导航直接显示设置，不再保留更多二�
   assert.doesNotMatch(source, /<span>更多<\/span>|mobileMoreOpen|more-menu/u);
 });
 
-test('角色档案编辑器的步骤阻挡提示渲染在编辑器 iframe 内，不依赖宿主 toastr', async () => {
+test('角色档案编辑器的保存校验提示渲染在编辑器 iframe 内，不依赖宿主 toastr', async () => {
   const source = await readFile(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
 
   assert.match(source, /v-if="editorNotice" class="editor-notice" role="alert" aria-live="assertive"/u);
   assert.match(source, /function showEditorNotice\(message: string\)/u);
-  assert.match(source, /!profile\.characterName\.trim\(\)\) showEditorNotice\('请先填写角色全名。'\)/u);
-  assert.match(source, /step === 5\) \{\s*activeStep\.value = 4;\s*galleryStep\.value\?\.reportMissingMedia\(\)/u);
+  const fullEditor = await readFile(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
+  assert.match(fullEditor, /v-if="editorNotice" class="editor-notice" role="alert"/u);
+  assert.doesNotMatch(fullEditor, /toastr\.warning/u);
+  assert.match(fullEditor, /!profile\.characterName\.trim\(\)\) \{\s*showEditorNotice\('请先填写角色全名。'\)/u);
+  assert.match(fullEditor, /!hasValidProfileMedia\.value[\s\S]*?panel\.value = 'gallery';[\s\S]*?galleryStep\.value\?\.reportMissingMedia\(\)/u);
   assert.doesNotMatch(source, /toastr\.warning/u);
 });
 
@@ -242,7 +245,7 @@ test('角色档案编辑器即时写入当前 draft 时强校验 CharInfo、状�
   assert.match(overlaySource, /onForceRefresh: options\.onForceRefresh/);
   assert.match(appSource, /const canApplyCurrentProfile = computed/u);
   assert.match(appSource, /applyCurrentProfileToCurrentChat/u);
-  assert.match(appSource, /normalizeProfile\(toFullSerializableProfile\(\)\)/u);
+  assert.match(appSource, /normalizeProfile\(incoming \?\? toFullSerializableProfile\(\)\)/u);
   assert.match(appSource, /buildManagedEjsBlock\(currentProfile\)/u);
   assert.match(appSource, /const appliedStatusGalleryImages = readStatusGallerySnapshotFromCurrentChat\(currentProfile\.characterName\)/u);
   assert.match(appSource, /JSON\.stringify\(appliedRecord\.gallery \?\? null\) !== JSON\.stringify\(expectedGallery\)/u);

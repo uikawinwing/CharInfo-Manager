@@ -1,4 +1,6 @@
 import { dump } from 'js-yaml';
+import { readPortraitFraming } from '../char_info_shared/portraitFraming.ts';
+import { isLocalMedia } from '../char_info_shared/localMedia.ts';
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
 import { buildCurrentCharacterViewerData } from '../char_info_viewer_runtime/currentCharacterLibrary.ts';
 import type { EncounteredCharacterRecord } from '../char_info_shared/characterEntryLibrary.ts';
@@ -52,7 +54,7 @@ export function buildProfileEditorViewerPreviewData(profile: CharacterProfile): 
   return {
     姓名: characterName,
     等级: 1,
-    种族: '其他',
+    种族: profile.metadata?.race?.trim() || '其他',
     生命层级: '第一层级',
     身份: ['旅人（示例）', '观察者（示例）'],
     职业: ['剑士（示例）', '术式师（示例）'],
@@ -161,8 +163,10 @@ export function buildProfileEditorViewerPreviewYaml(profile: CharacterProfile): 
 
 export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile): ProfileEditorViewerVisualOverride {
   const normalized = normalizeProfile(profile);
+  const hasLocalPreview = normalized.gallery.some(image => image.sources.some(isLocalMedia));
+  const framing = hasLocalPreview ? readPortraitFraming(profile.portraitFraming, true) : normalized.portraitFraming;
   return {
-    characterName: normalized.characterName,
+    characterName: normalized.characterName || '预览角色',
     config: {
       schema_version: CHAR_INFO_PROFILE_SCHEMA_VERSION,
       ...(normalized.aliases?.length ? { aliases: normalized.aliases } : {}),
@@ -173,7 +177,8 @@ export function buildProfileEditorViewerVisualOverride(profile: CharacterProfile
       ...(normalized.inkColor ? { custom_inkcolor: normalized.inkColor } : {}),
       ...(normalized.tierColor ? { custom_tiercolor: normalized.tierColor } : {}),
       ...(normalized.entranceQuote ? { 登场台词: normalized.entranceQuote } : {}),
-      ...(normalized.remoteGalleryUrl ? { gallery_pack_url: normalized.remoteGalleryUrl } : {}),
+      ...(normalized.remoteGalleryUrl && !hasLocalPreview ? { gallery_pack_url: normalized.remoteGalleryUrl } : {}),
+      ...(framing ? { portrait_framing: framing } : {}),
       gallery: normalized.gallery.map(image => ({
         title: image.title,
         sources: [...image.sources],

@@ -8,6 +8,8 @@
       v-if="isVideoPortrait && !portraitLoadFailed"
       ref="videoElement"
       :key="portraitMediaUrl"
+      data-portrait-media
+      v-bind="framing"
       class="illustrated-portrait-video"
       :class="{ 'is-loaded': portraitLoaded }"
       :src="portraitMediaUrl"
@@ -24,6 +26,8 @@
       v-else-if="!portraitLoadFailed"
       ref="imageElement"
       :key="portraitMediaUrl"
+      data-portrait-media
+      v-bind="framing"
       class="illustrated-portrait-image"
       :class="{ 'is-loaded': portraitLoaded }"
       :src="portraitMediaUrl"
@@ -69,6 +73,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { portraitFrameStyle } from './portraitFrameStyle';
 
 import type { Component } from 'vue';
 
@@ -111,6 +116,7 @@ const portraitMediaUrl = computed(() => props.portrait.portraitMediaUrl.value);
 const hasMultiplePortraits = computed(() => props.portrait.hasMultiplePortraits.value);
 const isVideoPortrait = computed(() => props.portrait.isVideoPortrait.value);
 
+const framing = computed(() => portraitFrameStyle(props.vm.portraitFrames?.[props.portrait.activePortraitIndex.value]));
 const imageElement = ref<HTMLImageElement | null>(null);
 const videoElement = ref<HTMLVideoElement | null>(null);
 
@@ -138,6 +144,10 @@ defineExpose({ captureCurrentFrame });
 </script>
 
 <style scoped lang="scss">
+@use './portraitFrame';
+@include portraitFrame.apply(base);
+.illustrated-portrait-pane:has(> [data-frame-base]) { overflow: clip; }
+
 .illustrated-portrait-pane {
   position: relative;
   flex: 0 0 45%;
@@ -361,6 +371,8 @@ defineExpose({ captureCurrentFrame });
  */
 @mixin illustrated-portrait-mobile-content($root: '.illustrated-portrait-pane') {
   #{$root} {
+    @include portraitFrame.apply(mobile);
+    &:has(> [data-frame-mobile]) { overflow: clip; }
     flex: 1 1 auto;
     min-height: 0;
   }

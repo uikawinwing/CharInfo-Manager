@@ -1,3 +1,5 @@
+import { readPortraitFraming } from '../../char_info_shared/portraitFraming.ts';
+import { isLocalMedia } from '../../char_info_shared/localMedia.ts';
 import { normalizeFlagStyle } from '../../char_info_shared/flagStyles.ts';
 import { normalizeEmblem } from '../../char_info_shared/emblems.ts';
 import type { CharacterData, ThemeResolved } from '../types';
@@ -236,7 +238,7 @@ function normalizeVisualConfigUrl(value: unknown): string | null {
   }
 }
 
-function normalizeVisualConfigGallery(value: unknown): string[][] {
+function normalizeVisualConfigGallery(value: unknown, preview = false): string[][] {
   const candidates = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\r?\n/) : [];
 
   return candidates.reduce<string[][]>((groups, candidate) => {
@@ -244,7 +246,8 @@ function normalizeVisualConfigGallery(value: unknown): string[][] {
     if (record?.viewerVisible === false || record?.viewer_visible === false) return groups;
     const sourceCandidates = Array.isArray(record?.sources) ? record.sources : [record?.url ?? candidate];
     const sources = sourceCandidates.reduce<string[]>((urls, sourceCandidate) => {
-      const source = normalizeVisualConfigUrl(sourceCandidate);
+      const source = preview && typeof sourceCandidate === 'string' && isLocalMedia(sourceCandidate)
+        ? sourceCandidate : normalizeVisualConfigUrl(sourceCandidate);
       if (source && !urls.includes(source)) urls.push(source);
       return urls;
     }, []);
@@ -278,6 +281,7 @@ function stripUntrustedImageData(data: CharacterData): CharacterData {
   delete resolved.图片;
   delete resolved.portrait;
   delete resolved.image;
+  delete resolved.__char_info_portrait_framing;
   delete resolved.__char_info_image_urls;
   delete resolved.__char_info_image_source_groups;
   delete resolved.__char_info_randomize_initial_image;
@@ -380,7 +384,7 @@ function profileHasViewerImage(visualConfig: unknown): boolean {
   return normalizeVisualConfigUrl(config.url) !== null || normalizeVisualConfigGallery(config.gallery).length > 0;
 }
 
-function applyVisualConfig(data: CharacterData, visualConfig: unknown, clearImageOnFailure: boolean): CharacterData {
+function applyVisualConfig(data: CharacterData, visualConfig: unknown, clearImageOnFailure: boolean, preview = false): CharacterData {
   const resolvedAppearance = applyVisualAppearance(data, visualConfig);
   const fallback = clearImageOnFailure ? { ...resolvedAppearance, 角色图片: '' } : resolvedAppearance;
 
@@ -395,7 +399,7 @@ function applyVisualConfig(data: CharacterData, visualConfig: unknown, clearImag
   const withMetadata = (resolved: CharacterData) => attachCharacterProfileMetadata(resolved, metadata);
 
   const url = normalizeVisualConfigUrl(config.url);
-  const gallery = normalizeVisualConfigGallery(config.gallery);
+  const gallery = normalizeVisualConfigGallery(config.gallery, preview);
   const imageSourceGroups = [url ? [url] : null, ...gallery].reduce<string[][]>((groups, candidate) => {
     if (candidate && !groups.some(group => group[0] === candidate[0])) groups.push(candidate);
     return groups;
@@ -403,7 +407,10 @@ function applyVisualConfig(data: CharacterData, visualConfig: unknown, clearImag
   if (imageSourceGroups.length === 0) return withMetadata(fallback);
 
   const isVersionedProfile = Number(config.schema_version) >= 1;
-  return withMetadata(applyImageSourceGroups(resolvedAppearance, imageSourceGroups, !url && !isVersionedProfile));
+  const resolved = applyImageSourceGroups(resolvedAppearance, imageSourceGroups, !url && !isVersionedProfile);
+  const framing = readPortraitFraming(config.portrait_framing, preview);
+  if (framing) resolved.__char_info_portrait_framing = framing;
+  return withMetadata(resolved);
 }
 
 function finalizeNamedVisualResolution(
@@ -426,8 +433,8 @@ export function resolveCharacterVisualPreview(
   const expectedName = characterName.trim();
   if (!expectedName || resolveCharacterName(baseData) !== expectedName) return baseData;
 
-  const resolved = applyVisualConfig(baseData, visualConfig, false);
-  return profileHasViewerImage(visualConfig) ? brandSpecialNpcVisualData(resolved) : resolved;
+  const resolved = applyVisualConfig(baseData, visualConfig, false, true);
+  return resolved.__char_info_image_source_groups?.length ? brandSpecialNpcVisualData(resolved) : resolved;
 }
 
 export function resolveCharacterVisualConfig(

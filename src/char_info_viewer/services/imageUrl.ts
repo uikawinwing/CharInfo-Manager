@@ -1,4 +1,5 @@
 import { remoteMediaKindFromUrl, type RemoteMediaKind } from '../../char_info_shared/remoteMediaUrl.ts';
+import { localMediaKind } from '../../char_info_shared/localMedia.ts';
 import { normalizeGeneratedPortraitUrl } from '../../char_info_shared/generatedPortraitUrl.ts';
 
 const CATBOX_FILE_HOST = 'files.catbox.moe';
@@ -43,7 +44,7 @@ export function normalizePortraitMediaUrlForBrowser(url: string): NormalizedPort
   const trimmed = url.trim();
   const generated = normalizeGeneratedPortraitUrl(trimmed);
   if (generated) return { url: generated, kind: 'image' };
-  const kind = remoteMediaKindFromUrl(trimmed);
+  const kind = localMediaKind(trimmed) ?? remoteMediaKindFromUrl(trimmed);
   if (!kind) return null;
 
   return {

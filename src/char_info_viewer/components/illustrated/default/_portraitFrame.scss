@@ -1,0 +1,9 @@
+// Use the same anchor for the cover crop and zoom, keeping both edges inside the photo.
+@mixin apply($mode) {
+  [data-portrait-media][data-frame-#{$mode}] {
+    object-fit: var(--portrait-#{$mode}-fit);
+    object-position: var(--portrait-#{$mode}-position);
+    transform-origin: var(--portrait-#{$mode}-position);
+    scale: var(--portrait-#{$mode}-zoom);
+  }
+}

@@ -161,9 +161,15 @@ test('快速模式第一次建立条目，之后保存会更新同一条目而�
   });
 
   try {
+    const portraitFraming = { 'https://img.example/one.webp': { base: { x: 50, y: 10, zoom: 1.8 } } };
     const first = await saveFlashProfileToCurrentChatWorldbook({
-      ...makeProfile('https://img.example/one.webp'), aliases: ['奥琳科'], customVariables: { role_color: '#123456', active: false },
+      ...makeProfile('https://img.example/one.webp'), portraitFraming, aliases: ['奥琳科'], customVariables: { role_color: '#123456', active: false },
     });
+    const sameImage = makeProfile('https://img.example/one.webp');
+    const preserved = await saveFlashProfileToCurrentChatWorldbook(sameImage);
+    assert.deepEqual(preserved.profile.portraitFraming, portraitFraming);
+    const reset = await saveFlashProfileToCurrentChatWorldbook(sameImage, {}, [], JSON.stringify(portraitFraming));
+    assert.equal(reset.profile.portraitFraming, undefined);
     entries[0].content = `正文
 ${entries[0].content}
 后记`;
@@ -220,6 +226,14 @@ test('聊天重新打开时只载入档案管理的变量，第三方临时数�
   const stored = { custom_variable_keys: ['role_color', 'flag'], role_color: '#abc', flag: false, temporary: 123 };
   const profile = readFlashProfileFromChatVariables('甲', { char_info: { profiles: { 甲: stored } } });
   assert.deepEqual(profile.customVariables, { role_color: '#abc', flag: false });
+});
+
+test('快速建立从聊天重开后保留远程图库的手机版独立构图', () => {
+  const framing = { 'https://img.example/a.webp': { mobile: { x: 60, y: 20, zoom: 1.3 } } };
+  const stored = { gallery_pack_url: 'https://img.example/gallery.json', portrait_framing: framing };
+  const profile = readFlashProfileFromChatVariables('甲', { char_info: { profiles: { 甲: stored } } });
+  assert.deepEqual(profile.portraitFraming, framing);
+  assert.deepEqual(extractManagedEjsBlock(buildFlashWorldbookEntry(profile).content).profile.portraitFraming, framing);
 });
 
 test('通过旧版自定义别名打开时沿用原名，保留其他 v3 变量且不再重复写入 aliases', () => {

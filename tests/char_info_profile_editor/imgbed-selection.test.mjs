@@ -443,7 +443,8 @@ test('取消待上传、移除已保存图片、切换来源及撤销均保留�
   const fileInput = findNode(view.root, item => item.type === 'file');
   fileInput.onChange({target:{files:[new File(['mock'], 'new.png', { type:'image/png' })], value:''}});
   await flush();
-  assert.ok(view.step.galleryBlock);
+  assert.equal(view.step.galleryBlock, '');
+  assert.ok(view.step.hasUnsavedUploads);
   view.click('取消待上传');
   await flush();
   assert.equal(view.step.galleryBlock, '');
@@ -452,7 +453,8 @@ test('取消待上传、移除已保存图片、切换来源及撤销均保留�
   assert.equal(main(), undefined);
   source(0);
   await flush();
-  assert.ok(view.step.galleryBlock);
+  assert.equal(view.step.galleryBlock, '');
+  assert.ok(view.step.hasUnsavedUploads);
   assert.equal(findNode(view.root, item => item.placeholder === 'https://…/avatar.webp'), undefined);
   assert.equal(view.props.remoteGalleryUrl, url);
   assert.equal(view.props.avatarUrl, base + 'one.png?variant=avatar');
@@ -460,7 +462,7 @@ test('取消待上传、移除已保存图片、切换来源及撤销均保留�
   await flush();
   view.click('从图库移除');
   await flush();
-  assert.match(view.step.galleryBlock, /尚未同步/u);
+  assert.match(view.step.galleryBlock, /至少保留/u);
   await assert.rejects(view.step.saveUploads(), /至少保留/u);
   assert.equal(calls.length, 0);
   view.click('撤销图库更改');

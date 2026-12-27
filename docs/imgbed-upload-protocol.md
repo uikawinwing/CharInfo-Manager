@@ -1,17 +1,22 @@
 # CharInfo Manager × ImgBed：编辑器内上传协议 v1
 
+酒馆仅信任本次打开时选定的站点，正式站为 `https://imgbed.uika.cc.cd`，测试站为 `https://imgbed-staging.uika.cc.cd`。网页编辑器使用自身所在站点。下文以正式站为例。
+
+
 本文是两仓库维护者的接口契约。CharInfo 实现位于 `src/char_info_profile_editor/services/imgbedUploadBridge.ts`，旧窗口协议仍见 [imgbed-bridge.md](imgbed-bridge.md)。配套 ImgBed Worker 已部署到生产，真实 Discord 账号授权及上传仍需人工联调。
 
 ## 边界与现状
 
-CharInfo 是角色姓名与档案文本的编辑来源。ImgBed 只管理账号、文件及图库成员；不接收角色正文、配色或 metadata。完整编辑第 4 步分为「普通图片直链」和「直接上传 ImgBed」两种入口。ImgBed 入口支持在编辑器选文件、改名、调整顺序，然后由用户明确点击「上传并保存图库」；成功后回填公开图库 API URL。第 5 步单独保存角色档案，不自动上传。旧窗口必须由用户明确选择，不自动回退。
+CharInfo 是角色姓名与档案文本的编辑来源。ImgBed 上传接口只管理账号、文件及图库成员，不接收角色正文、配色或 metadata。完整编辑的「图库」分为「粘贴图片链接」和「上传本地图片」。玩家在本机预览、改名、构图和排序。仅在画布底部保存时上传保留的文件，核验公开图库后以正式地址保存构图和角色档案。旧窗口必须由用户明确选择，不自动回退。
 
 ImgBed 旧 `/account/` 使用 `charinfo-imgbed-bridge`，只能选已有图库。实际用户登录 Cookie 在 `functions/utils/auth/sessionManager.js:214` 使用 `HttpOnly; SameSite=Strict; Secure`；`SameSite=Lax` 是 OAuth 临时 Cookie。当前跨站写入保护必须保留。新接受方提供独立配对、授权及保存操作账本，不直接放开旧建库和上传 API。
 
-固定信任源是 `https://imgbed.uika.cc.cd`，不能由导入的档案或 URL 改写。新页面：
+独立网站通过现有登录会话直接访问同源的 `/api/user/charinfo/gallery` 与 `/api/user/charinfo/file`。每次请求的 `X-CharInfo-Account` 必须与会话账号匹配。「我的图库」只把选中的图片链接加入草稿，不改变原图库。网站直开不加载下面的授权桥。
+
+酒馆只信任脚本所选的正式站或测试站，导入档案和 URL 无法改写此选择。「快速建立」的上传桥运行在酒馆脚本窗口，下面的 ST origin 指酒馆来源。内嵌「完整编辑」则由网页运行上传桥，下面的 ST origin 替换为实际编辑器网页的 origin。网页与酒馆之间的[编辑器通道](hosted-editor.md)不承载上传凭据。
 
 - 隐藏 iframe：`/charinfo-upload/?parent_origin=<ST origin>&connection_id=<随机连接编号>`。
-- 编辑器检查并复用有效授权；无授权时显示「连接 ImgBed」按钮，只有明确点击后才准备专用按钮 iframe：`/charinfo-upload/launcher?parent_origin=<ST origin>&connection_id=<同一编号>`。用户直接点击唯一的“连接 ImgBed”，由 ImgBed 同源表单 POST 打开顶层授权页；未登录会自动前往 Discord，再返回核对与明确同意。不从 ST 传递私有票据或打开完整后台。
+- 编辑器检查并复用有效授权。无授权时预备专用按钮 iframe `/charinfo-upload/launcher?wait_for_click=1&parent_origin=<ST origin>&connection_id=<同一编号>`。收到 launcher.idle 后展示按钮，真实点击才提交同源表单并发送 launcher.ready 开始查询授权。未登录时自动前往 Discord，用户确认授权后窗口自动关闭。无法关窗时提示手动返回。酒馆不传递私有票据。
 
 上传 iframe 挂载于**实际执行桥接代码的酒馆助手脚本窗口**，其父窗口必须与真实消息来源一致；不能把它挂在 ST 顶层，再从脚本 iframe 代发消息。脚本的 `about:srcdoc` URL 本身不提供 HTTP origin，因此由同源 ST 宿主显式传入真实 origin。上传 iframe sandbox 为 `allow-scripts allow-same-origin`。可见 launcher 挂在编辑器 iframe 内；固定公开 hello 通过该可见父窗口 realm 的函数发送，launcher 仍严格核对真实 parent/source/origin。它的 sandbox 另含 `allow-forms allow-popups allow-popups-to-escape-sandbox`，仅授权新窗口可脱离 sandbox。两者不依赖 popup.opener。
 
@@ -96,7 +101,7 @@ ImgBed 网站管理入口为 `https://imgbed.uika.cc.cd/account/?view=albums`，
 
 自动化覆盖消息来源/窗口/请求/会话/字段校验、File 直接传递、HTTP 来源、握手不等于授权、失败/取消/重试、公开包核验、原图库复用及成员顺序。模拟消息不证明 ImgBed 的授权边界或真实浏览器 OAuth 正确。
 
-当前只保留打开的编辑器中的草稿与 File；刷新 ST、关闭编辑器或切换聊天会卸载并丢弃未保存草稿，不具备磁盘草稿恢复能力。快速模式仍采用原有直链流程，新上传接完整编辑的“相册与头像”。
+当前只保留打开的编辑器中的草稿与 File；刷新 ST、关闭编辑器或切换聊天会卸载并丢弃未保存草稿，不具备磁盘草稿恢复能力。快速建立第 2 步可选直链或单图上传。上传时将新图放在原有成员之前，保留原有顺序，第 3 步确认后才上传并保存角色档案。完整编辑仍支持多文件管理。
 
 已连接用户现有的 `http://127.0.0.1:8000/` ST 标签页，不刷新编辑器或改动安全配置。配套发布后，原 srcdoc 脚本窗口已完成真实 iframe 配对、显示正确连接按钮并打开 Discord 登录页，且 opener 为 null。完整真实账号登录／同意／上传、实际私网／Tailscale 部署、持久登录、大文件和 Android 仍待验收，不能把模拟结果当作全部通过。
 

@@ -4,8 +4,8 @@
       粘贴图片直链即可。第一张会作为主立绘；第一张可用静态图片会自动用于头像和角色库封面。
     </p>
     <section v-if="!props.flashMode" class="image-source-chooser">
-      <h3>图片来源</h3>
-      <div class="source-choice-grid" role="group" aria-label="添加图片的方式">
+      <h3 class="gallery-heading">添加立绘</h3>
+      <div class="source-choice-grid" :class="{ 'website-choices': website }" role="group" aria-label="添加图片的方式">
         <button
           type="button"
           class="source-choice"
@@ -13,8 +13,8 @@
           :aria-pressed="sourceMode === 'links'"
           @click="sourceMode = 'links'"
         >
-          <strong>普通图片直链</strong>
-          <small>粘贴图片直链</small>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6M7 13l-2 2a4.2 4.2 0 0 0 6 6l4-4a4.2 4.2 0 0 0 0-6M17 11l2-2a4.2 4.2 0 0 0-6-6L9 7a4.2 4.2 0 0 0 0 6"/></svg>
+          <strong>{{ website ? '粘贴链接' : '粘贴图片链接' }}</strong>
         </button>
         <button
           type="button"
@@ -23,71 +23,46 @@
           :aria-pressed="sourceMode === 'upload'"
           @click="sourceMode = 'upload'"
         >
-          <strong>直接上传 ImgBed</strong>
-          <small>从设备上传 · 可同步网站图库</small>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <strong>{{ website ? '本地上传' : '上传本地图片' }}</strong>
+        </button>
+        <button
+          v-if="website"
+          type="button"
+          class="source-choice"
+          :class="{ active: sourceMode === 'albums' }"
+          :aria-pressed="sourceMode === 'albums'"
+          @click="sourceMode = 'albums'"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+          <strong>我的图库</strong>
         </button>
       </div>
+      <div v-if="website && sourceMode !== 'links'" class="website-account">
+        <template v-if="account.status === 'required'">
+          <span>{{ sourceMode === 'albums' ? '登录后可直接选用已有图库中的图片。' : '保存并上传时需要登录。' }}</span>
+          <a :class="sourceMode === 'albums' ? 'primary-button' : 'sign-in-link'" href="/api/auth/discord?returnTo=%2Feditor%2F%3Fsigned-in%3D1" target="_blank" rel="noopener noreferrer">用 Discord 登录</a>
+          <button class="toolbar-button" type="button" @click="refreshAccount">已登录，刷新账号</button>
+        </template>
+        <template v-else-if="account.status === 'error'">
+          <span role="alert">{{ account.message }}</span>
+          <button type="button" class="toolbar-button" @click="refreshAccount">重试</button>
+        </template>
+        <span v-else-if="account.status === 'connected'">当前账号 · {{ account.accountName }}</span>
+        <span v-else role="status">正在读取账号…</span>
+      </div>
+      <AccountGalleryPicker
+        v-if="website && sourceMode === 'albums' && account.accountId"
+        :account-id="account.accountId"
+        @add="addAccountImages"
+        @close="sourceMode = 'links'"
+        @auth-expired="refreshAccount"
+      />
+      <p v-if="pickedMessage && sourceMode === 'links'" class="source-choice-notice" role="status">{{ pickedMessage }}</p>
       <p v-if="sourceMode === 'links' && remoteGalleryUrl.trim()" class="source-choice-notice">
-        此角色已经绑定远程图库。若只想使用第三方直链，请在 ImgBed 入口移除远程图库 URL。
+        当前角色也使用远程图库。这里添加的图片会保存在角色档案中，不会改动原图库。
       </p>
-      <p v-if="galleryBlock" ref="galleryWarning" class="url-error" tabindex="-1" role="alert">{{ galleryBlock }}</p>
-    </section>
-
-    <section v-if="!props.flashMode && sourceMode === 'links'" class="role-panel">
-      <div class="panel-heading">
-        <div>
-          <h3>图片用途</h3>
-          <p>唯一用途在这里集中选择；每张图片只用标签显示结果。</p>
-        </div>
-      </div>
-
-      <div class="role-grid">
-        <label class="field">
-          <span class="field-label">主立绘</span>
-          <select :value="mainViewerImageId ?? ''" @change="onMainPortraitChange">
-            <option v-for="(image, index) in gallery" :key="image.id" :value="image.id">
-              第 {{ index + 1 }} 张 · {{ image.title || `图片 ${index + 1}` }}
-            </option>
-          </select>
-          <small>选择后会成为角色卡第一张；图片和视频都可以。</small>
-        </label>
-
-        <label class="field">
-          <span class="field-label">状态栏头像</span>
-          <select :value="linkedToGallery(avatarUrl) ? 'remote' : avatarSelection" @change="onAvatarSelectionChange">
-            <option value="">不设置</option>
-            <option v-for="image in staticImages" :key="image.id" :value="`gallery:${image.id}`">
-              第 {{ indexForImage(image) + 1 }} 张 · {{ image.title || `图片 ${indexForImage(image) + 1}` }}
-            </option>
-            <option v-if="linkedToGallery(avatarUrl)" value="remote">沿用 ImgBed 头像</option>
-            <option value="custom">使用独立 URL</option>
-          </select>
-          <small>只列出静态图片；视频不会写入状态栏头像。</small>
-        </label>
-
-        <label class="field">
-          <span class="field-label">角色库封面</span>
-          <select :value="coverSelection" @change="onCoverSelectionChange">
-            <option value="">自动选择</option>
-            <option v-for="image in staticImages" :key="image.id" :value="`gallery:${image.id}`">
-              第 {{ indexForImage(image) + 1 }} 张 · {{ image.title || `图片 ${indexForImage(image) + 1}` }}
-            </option>
-          </select>
-          <small>只允许一张静态图；留空时沿用头像 / 第一张静态图的自动回退。</small>
-        </label>
-      </div>
-
-      <label v-if="avatarSelection === 'custom' && !linkedToGallery(avatarUrl)" class="field custom-avatar-field">
-        <span class="field-label">独立头像 URL</span>
-        <input
-          :value="avatarUrl"
-          type="url"
-          inputmode="url"
-          autocomplete="off"
-          placeholder="https://…/avatar.webp"
-          @input="emit('update:avatarUrl', ($event.target as HTMLInputElement).value)"
-        />
-      </label>
+      <p v-if="galleryBlock || (showMediaError && website && sourceMode !== 'links')" ref="galleryWarning" class="url-error" tabindex="-1" role="alert">{{ galleryBlock || '请先选择图片或视频。' }}</p>
     </section>
 
     <section
@@ -97,15 +72,14 @@
     >
       <div class="imgbed-topline">
         <div class="imgbed-topline-copy">
-          <strong>ImgBed 图库</strong>
-          <small v-if="uploadPanel?.hasUnsavedChanges">更改尚未同步</small>
+          <strong v-if="imgbedAlbumId">ImgBed 图库</strong>
+          <small v-if="uploadPanel?.hasUnsavedChanges">保存时同步图库</small>
           <small v-else-if="imgbedPreview && !galleryBlock">已同步 · {{ imgbedPreview.gallery.length }} 张图片或视频</small>
           <small v-else-if="imgbedAlbumId">已绑定图库</small>
-          <small v-else>连接后即可上传图片</small>
+          <small v-else>选择后可先预览和调整构图，保存时才会上传。</small>
         </div>
-        <div class="imgbed-topline-actions">
+        <div v-if="imgbedAlbumId" class="imgbed-topline-actions">
           <button
-            v-if="imgbedAlbumId"
             type="button"
             class="toolbar-button"
             :disabled="imgbedBusy || uploadPanel?.hasUnsavedChanges"
@@ -113,16 +87,10 @@
           >
             {{ imgbedBusy ? '刷新中…' : '↻ 刷新图库' }}
           </button>
-          <a
-            class="toolbar-button"
-            :href="`${IMG_BED_ORIGIN}/account/?view=albums`"
-            target="_blank"
-            rel="noopener noreferrer"
-            >在 ImgBed 管理</a
-          >
         </div>
       </div>
       <ImgbedUploadPanel
+        v-if="uploadOpened"
         ref="uploadPanel"
         :bridge="props.imgbedUploadBridge"
         :remote-gallery-url="remoteGalleryUrl"
@@ -131,7 +99,7 @@
         @update:remote-gallery-url="updateRemoteUrl"
       />
       <p v-if="imgbedStatus && !uploadPanel?.hasUnsavedChanges" class="gallery-storage-message" role="status">{{ imgbedStatus }}</p>
-      <section v-if="imgbedPreview && imgbedAlbumId && !galleryBlock" class="role-panel imgbed-compact-roles">
+      <section v-if="imgbedPreview && imgbedAlbumId && !galleryBlock && !uploadPanel?.hasUnsavedChanges" class="role-panel imgbed-compact-roles">
         <div class="panel-heading"><h3>图片用途</h3></div>
         <div class="role-grid">
           <label class="field">
@@ -166,10 +134,13 @@
         <button type="button" class="toolbar-button" @click="confirmImgbedSelection">确认使用</button>
         <button type="button" class="toolbar-button" @click="cancelImgbedSelection">取消</button>
       </div>
+      <div class="imgbed-website-link">
+        <a :href="`${IMG_BED_ORIGIN}/account/?view=albums`" target="_blank" rel="noopener noreferrer">去网站管理全部图库 ↗</a>
+      </div>
       <details class="imgbed-extra-settings">
-        <summary>更换图库 / 手动设置</summary>
+        <summary>{{ website ? '手动设置图库链接' : (imgbedAlbumId ? '更换图库 / 手动设置' : '使用已有图库 / 手动设置') }}</summary>
         <div class="imgbed-actions">
-          <button type="button" class="toolbar-button" :disabled="imgbedBusy || uploadPanel?.hasUnsavedChanges" @click="selectImgbed()">
+          <button v-if="!website" type="button" class="toolbar-button" :disabled="imgbedBusy || uploadPanel?.hasUnsavedChanges" @click="selectImgbed()">
             {{ imgbedAlbumId ? '更换图库' : '选择已有图库' }}
           </button>
           <button
@@ -202,31 +173,19 @@
           />
         </label>
         <p v-if="showMediaError && sourceMode === 'upload'" id="remote-url-error" class="url-error" role="alert">
-          请粘贴 ImgBed 公开图库链接，或先上传并保存图库。
+          请粘贴 ImgBed 公开图库链接，或选择本地图片或视频。
         </p>
       </details>
     </section>
-    <div v-if="sourceMode === 'links' || props.flashMode" class="image-host-links">
-      <span>粘贴能直接打开图片的 URL</span>
-      <span class="info-bubble">
-        <button
-          type="button"
-          class="info-bubble-button"
-          aria-label="什么是图片直链？"
-          aria-describedby="gallery-direct-link-help"
-        >ⓘ</button>
-        <span id="gallery-direct-link-help" class="info-bubble-panel" role="tooltip">
-          打开图片直链时，浏览器会直接显示图片。若打开后看到相册或分享页，请复制图床提供的「直接链接」。
-          <code>https://files.catbox.moe/abc123.webp</code>
-          <code>https://i.ibb.co/example/portrait.png</code>
-        </span>
-      </span>
-      <a href="https://catbox.moe/" target="_blank" rel="noopener noreferrer">Catbox</a>
-      <a href="https://imgbb.com/" target="_blank" rel="noopener noreferrer">ImgBB</a>
-    </div>
-
-    <div v-if="!props.flashMode && sourceMode === 'links'" class="batch-toolbar" :class="{ active: batchMode }">
-      <button type="button" class="toolbar-button" @click="toggleBatchMode">
+    <div v-if="sourceMode === 'links' || props.flashMode" class="batch-toolbar" :class="{ active: batchMode }">
+      <button type="button" class="add-image-button" @click="addImage">＋ 添加一张图片</button>
+      <button
+        v-if="!props.flashMode && (gallery.length > 1 || batchMode || mainViewerImageId === null)"
+        type="button"
+        class="toolbar-button"
+        :aria-pressed="batchMode"
+        @click="toggleBatchMode"
+      >
         {{ batchMode ? '完成批量选择' : '批量选择' }}
       </button>
       <template v-if="batchMode">
@@ -255,10 +214,11 @@
       <small v-if="batchMessage" class="batch-message">{{ batchMessage }}</small>
     </div>
 
-    <div v-if="sourceMode === 'links' || props.flashMode" class="gallery-list">
+    <div v-if="sourceMode === 'links' || props.flashMode" ref="galleryList" class="gallery-list">
       <article
         v-for="(image, index) in gallery"
         :key="image.id"
+        v-bind="imageDrag.row(image.id, index)"
         class="gallery-card"
         :class="{ selected: selectedIds.includes(image.id) }"
       >
@@ -266,7 +226,7 @@
           <input :checked="selectedIds.includes(image.id)" type="checkbox" @change="toggleSelection(image.id)" />
         </label>
 
-        <div class="image-preview">
+        <div class="image-preview" v-bind="imageDrag.handle(image.id)">
           <video
             v-if="galleryPreviewMediaKind(image) === 'video'"
             :key="`${image.id}:${image.previewSourceIndex}:${resolveGalleryPreviewUrl(image)}`"
@@ -295,13 +255,14 @@
             :ref="element => setGalleryPreviewElement(image, element)"
             :data-gallery-image-id="image.id"
             :src="resolveGalleryPreviewUrl(image)"
+            draggable="false"
             :alt="image.title || `第 ${index + 1} 张立绘`"
             loading="lazy"
             referrerpolicy="no-referrer"
             @load="onGalleryPreviewLoad(image)"
             @error="onGalleryPreviewError(image)"
           />
-          <span v-else aria-hidden="true">▧</span>
+          <svg v-else width="25" height="25" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
           <span v-if="galleryPreviewMediaKind(image) === 'video'" class="gallery-media-kind" aria-hidden="true">▶</span>
         </div>
 
@@ -309,39 +270,42 @@
           <div class="gallery-card-heading">
             <div class="usage-pills" aria-label="图片用途">
               <span v-if="mainViewerImageId === image.id" class="usage-pill primary">主立绘</span>
-              <span class="usage-pill" :class="{ album: !isViewerVisible(image) }">
+              <span v-if="mainViewerImageId !== image.id" class="usage-pill" :class="{ album: !isViewerVisible(image) }">
                 {{ isViewerVisible(image) ? '显示于角色卡' : '仅相册' }}
               </span>
               <span v-if="avatarImageId === image.id" class="usage-pill">头像</span>
               <span v-if="coverImageId === image.id" class="usage-pill">封面</span>
               <span v-if="galleryPreviewMediaKind(image) === 'video'" class="usage-pill media">视频</span>
             </div>
+            <div v-if="gallery.length > 1" class="gallery-actions" role="group" :aria-label="`第 ${index + 1} 张图片`">
+              <span class="drag-grip" v-bind="imageDrag.handle(image.id)" title="拖动这张图片调整顺序">拖动排序</span>
+              <button type="button" title="上移图片" aria-label="上移图片" :disabled="index === 0" @click="moveImage(index, -1)">↑</button>
+              <button type="button" title="下移图片" aria-label="下移图片" :disabled="index === gallery.length - 1" @click="moveImage(index, 1)">↓</button>
+              <button class="danger" type="button" aria-label="移除图片" @click="removeImage(index)">移除</button>
+            </div>
           </div>
 
           <div class="gallery-fields">
-            <label class="field">
-              <span class="field-label">图片标题</span>
-              <input v-model="image.title" type="text" autocomplete="off" />
-            </label>
             <div class="source-list">
-              <label v-for="(_source, sourceIndex) in image.sources" :key="sourceIndex" class="field">
-                <span class="field-label">
-                  图片地址 {{ sourceIndex + 1 }}
-                  <small>{{ sourceIndex === 0 ? '首选' : '加载失败时备用' }}</small>
+              <div v-for="(_source, sourceIndex) in expandedSources.has(image.id) ? image.sources : image.sources.slice(0, 1)" :key="sourceIndex" class="field">
+                <span v-if="expandedSources.has(image.id) || !props.flashMode" class="field-label">
+                  {{ sourceIndex === 0 ? '图片地址' : `备用地址 ${sourceIndex}` }}
+                  <small v-if="expandedSources.has(image.id)">{{ sourceIndex === 0 ? '首选' : '前一个地址加载失败时使用' }}</small>
                 </span>
                 <span class="source-input-row">
                   <input
                     :ref="el => { if (index === 0 && sourceIndex === 0) urlInput = el as HTMLInputElement | null; }"
                     v-model="image.sources[sourceIndex]"
+                    :aria-label="sourceIndex === 0 ? `第 ${index + 1} 张图片地址` : `第 ${index + 1} 张图片的备用地址 ${sourceIndex}`"
                     :aria-invalid="showMediaError && index === 0 && sourceIndex === 0"
                     :aria-describedby="showMediaError && index === 0 && sourceIndex === 0 ? 'gallery-url-error' : undefined"
                     type="url"
                     inputmode="url"
                     autocomplete="off"
-                    placeholder="https://…/portrait.webp"
+                    placeholder="粘贴直链 https://…"
                     @input="onGallerySourceInput(image)"
                   />
-                  <span class="source-order-actions">
+                  <span v-if="expandedSources.has(image.id) && image.sources.length > 1" class="source-order-actions">
                     <button
                       type="button"
                       class="source-order-button"
@@ -367,7 +331,7 @@
                       class="remove-source-button"
                       :disabled="image.sources.length === 1"
                       :aria-label="`删除第 ${sourceIndex + 1} 个图片地址`"
-                      title="删除"
+                      title="删除这个地址"
                       @click="removeImageSource(image, sourceIndex)"
                     >
                       ×
@@ -375,54 +339,111 @@
                   </span>
                 </span>
                 <span v-if="showMediaError && index === 0 && sourceIndex === 0" id="gallery-url-error" class="url-error" role="alert">
-                  请至少填写一个可直接打开的媒体地址，例如 https://example.com/portrait.webp，或切换到「直接上传 ImgBed」。
+                  请填写能直接打开的图片网址，或切换到「{{ website ? '本地上传' : '上传本地图片' }}」。
                 </span>
-              </label>
-              <button type="button" class="add-source-button" @click="addImageSource(image)">
-                ＋ 添加备用图片地址
-              </button>
+              </div>
+              <div class="source-tools">
+                <button type="button" class="source-toggle" :aria-expanded="expandedSources.has(image.id)" @click="toggleSources(image, $event)">
+                  {{ expandedSources.has(image.id) ? '收起备用地址 ▴' : image.sources.length > 1 ? `备用地址 (${image.sources.length - 1}) ▾` : '＋ 添加备用地址' }}
+                </button>
+                <button v-if="expandedSources.has(image.id)" type="button" class="add-source-button" @click="addImageSource(image, $event)">
+                  ＋ 再加一个地址
+                </button>
+              </div>
             </div>
+            <label v-if="!props.flashMode" class="field">
+              <span class="field-label">图片标题</span>
+              <input v-model="image.title" type="text" :aria-label="`第 ${index + 1} 张图片标题`" placeholder="图片标题" autocomplete="off" />
+            </label>
           </div>
-        </div>
-
-        <div class="gallery-actions">
-          <button type="button" title="上移" :disabled="index === 0" @click="moveImage(index, -1)">↑</button>
-          <button type="button" title="下移" :disabled="index === gallery.length - 1" @click="moveImage(index, 1)">
-            ↓
-          </button>
-          <button
-            class="danger"
-            type="button"
-            title="删除"
-            :disabled="gallery.length === 1"
-            @click="removeImage(index)"
-          >
-            ×
-          </button>
         </div>
       </article>
     </div>
 
-    <button
-      :style="{ display: sourceMode === 'links' || props.flashMode ? '' : 'none' }"
-      class="add-image-button"
-      type="button"
-      @click="addImage"
-    >
-      ＋ 添加一张图片
-    </button>
+    <details v-if="!props.flashMode && sourceMode === 'links'" class="role-panel local-roles">
+      <summary>
+        <strong>图片用途</strong>
+        <span>主立绘 {{ imagePosition(mainViewerImageId, '未设置') }}</span>
+        <span>头像 {{ imagePosition(avatarImageId, linkedToGallery(avatarUrl) ? 'ImgBed' : avatarUrl ? '独立地址' : '未设置') }}</span>
+        <span>封面 {{ imagePosition(coverImageId, linkedToGallery(coverUrl) ? 'ImgBed' : coverUrl ? '沿用现有' : '自动') }}</span>
+      </summary>
 
-    <div v-if="!props.flashMode" class="step-actions">
-      <button type="button" class="secondary-button wizard-back-button" @click="emit('previous')">上一步</button>
-      <button type="button" class="primary-button" @click="emit('next')">下一步：确认写入</button>
+      <div class="role-grid">
+        <label class="field">
+          <span class="field-label">主立绘</span>
+          <select :value="mainViewerImageId ?? ''" @change="onMainPortraitChange">
+            <option v-for="(image, index) in gallery" :key="image.id" :value="image.id">
+              第 {{ index + 1 }} 张 · {{ image.title || `图片 ${index + 1}` }}
+            </option>
+          </select>
+          <small>角色卡先显示这张图片或视频。</small>
+        </label>
+
+        <label class="field">
+          <span class="field-label">状态栏头像</span>
+          <select :value="linkedToGallery(avatarUrl) ? 'remote' : avatarSelection" @change="onAvatarSelectionChange">
+            <option value="">不设置</option>
+            <option v-for="image in staticImages" :key="image.id" :value="`gallery:${image.id}`">
+              第 {{ indexForImage(image) + 1 }} 张 · {{ image.title || `图片 ${indexForImage(image) + 1}` }}
+            </option>
+            <option v-if="linkedToGallery(avatarUrl)" value="remote">沿用 ImgBed 头像</option>
+            <option value="custom">使用独立 URL</option>
+          </select>
+          <small>只列出静态图片；视频不会写入状态栏头像。</small>
+        </label>
+
+        <label class="field">
+          <span class="field-label">角色库封面</span>
+          <select :value="coverSelection" @change="onCoverSelectionChange">
+            <option value="">自动选择</option>
+            <option v-for="image in staticImages" :key="image.id" :value="`gallery:${image.id}`">
+              第 {{ indexForImage(image) + 1 }} 张 · {{ image.title || `图片 ${indexForImage(image) + 1}` }}
+            </option>
+          </select>
+          <small>未指定时使用头像或第一张静态图。</small>
+        </label>
+      </div>
+
+      <label v-if="avatarSelection === 'custom' && !linkedToGallery(avatarUrl)" class="field custom-avatar-field">
+        <span class="field-label">独立头像 URL</span>
+        <input
+          :value="avatarUrl"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          placeholder="https://…/avatar.webp"
+          @input="emit('update:avatarUrl', ($event.target as HTMLInputElement).value)"
+        />
+      </label>
+    </details>
+
+    <div v-if="sourceMode === 'links' || props.flashMode" class="image-host-links">
+      <span>粘贴能直接打开图片的 URL</span>
+      <span class="info-bubble">
+        <button
+          type="button"
+          class="info-bubble-button"
+          aria-label="什么是图片直链？"
+          aria-describedby="gallery-direct-link-help"
+        >ⓘ</button>
+        <span id="gallery-direct-link-help" class="info-bubble-panel" role="tooltip">
+          打开图片直链时，浏览器会直接显示图片。若打开后看到相册或分享页，请复制图床提供的「直接链接」。
+          <code>https://files.catbox.moe/abc123.webp</code>
+          <code>https://i.ibb.co/example/portrait.png</code>
+        </span>
+      </span>
+      <a href="https://catbox.moe/" target="_blank" rel="noopener noreferrer">Catbox</a>
+      <a href="https://imgbb.com/" target="_blank" rel="noopener noreferrer">ImgBB</a>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useGalleryDrag } from './useGalleryDrag';
 import ImgbedUploadPanel from './ImgbedUploadPanel.vue';
-import type { ImgbedUploadBridge } from '../services/imgbedUploadBridge';
+import AccountGalleryPicker from './AccountGalleryPicker.vue';
+import type { ImgbedUploadBridge, ImgbedUploadState } from '../services/imgbedUploadBridge';
 import type { RemoteGalleryImage, RemoteGalleryPayload } from '../../char_info_shared/remoteGallery';
 import { refreshRemoteGallery } from '../../char_info_viewer/services/remoteGalleryService';
 import {
@@ -473,14 +494,28 @@ const props = withDefaults(
   },
 );
 
-const sourceMode = ref<'links' | 'upload'>(props.remoteGalleryUrl.trim() ? 'upload' : 'links');
+const website = !!props.imgbedUploadBridge && 'website' in props.imgbedUploadBridge;
+const account = ref<ImgbedUploadState>({ status: 'idle' });
+const pickedMessage = ref('');
+const sourceMode = ref<'links' | 'upload' | 'albums'>(props.remoteGalleryUrl.trim() ? 'upload' : 'links');
+function refreshAccount() {
+  if (website) void props.imgbedUploadBridge?.status();
+}
+const unsubscribe = website ? props.imgbedUploadBridge?.subscribe(value => { account.value = value; }) : undefined;
+onBeforeUnmount(() => unsubscribe?.());
+watch(sourceMode, mode => {
+  pickedMessage.value = '';
+  if (mode !== 'links') refreshAccount();
+}, { immediate: true, flush: 'sync' });
+const uploadOpened = ref(sourceMode.value === 'upload');
+watch(sourceMode, mode => { if (mode === 'upload') uploadOpened.value = true; });
 const uploadPanel = ref<InstanceType<typeof ImgbedUploadPanel> | null>(null);
 const galleryWarning = ref<HTMLElement | null>(null);
 const refreshFailed = ref(false);
 const galleryBlock = computed(() => {
-  if (uploadPanel.value?.hasUnsavedChanges) return 'ImgBed 图库更改尚未同步。请在「直接上传 ImgBed」中保存或撤销更改，再预览或继续。';
+  if (uploadPanel.value?.hasUnsavedChanges && !uploadPanel.value.draftImages.length) return '请至少保留一项，或撤销图库更改。';
   if (imgbedAlbumId.value && (refreshFailed.value || !imgbedPreview.value || imgbedBusy.value)) {
-    return imgbedBusy.value ? '正在核对 ImgBed 图库…' : '尚未核实 ImgBed 图库。请刷新图库，或在「更换图库 / 手动设置」中解除绑定。';
+    return imgbedBusy.value ? '正在核对 ImgBed 图库…' : '尚未核实 ImgBed 图库。请刷新图库，或在下方手动设置中解除绑定。';
   }
   return '';
 });
@@ -498,6 +533,11 @@ async function reportMissingMedia() {
   }
   showMediaError.value = true;
   await nextTick();
+  if (website && sourceMode.value !== 'links') {
+    await nextTick();
+    galleryWarning.value?.focus();
+    return;
+  }
   const input = sourceMode.value === 'upload' ? remoteInput.value : urlInput.value;
   const details = input?.closest('details');
   if (details) details.open = true;
@@ -505,7 +545,12 @@ async function reportMissingMedia() {
 }
 
 defineExpose({
-  openUpload: () => { sourceMode.value = 'upload'; },
+  remoteImages: computed(() => uploadPanel.value?.hasUnsavedChanges ? uploadPanel.value.draftImages : imgbedPreview.value?.gallery ?? []),
+  pendingSummary: computed(() => uploadPanel.value?.pendingSummary),
+  showUploads: () => { sourceMode.value = 'upload'; },
+  uploading: computed(() => uploadPanel.value?.uploadRunning),
+  cancelUpload: () => uploadPanel.value?.cancel(),
+  requireConnection: () => uploadPanel.value?.requireConnection(),
   reportMissingMedia,
   galleryBlock,
   hasUnsavedUploads: computed(() => uploadPanel.value?.hasUnsavedChanges || uploadPanel.value?.hasPendingMedia),
@@ -518,8 +563,6 @@ const emit = defineEmits<{
   'update:avatarUrl': [value: string];
   'update:coverUrl': [value: string];
   'update:remoteGalleryUrl': [value: string];
-  previous: [];
-  next: [];
 }>();
 
 const gallery = computed({
@@ -527,6 +570,8 @@ const gallery = computed({
   set: value => emit('update:gallery', value),
 });
 
+const imageDrag = useGalleryDrag(() => gallery.value, moveImage);
+const expandedSources = ref(new Set<number>());
 const avatarSelection = ref('');
 const coverSelection = ref('');
 const batchMode = ref(false);
@@ -842,6 +887,11 @@ const mainViewerImageId = computed(() => firstViewerImage(gallery.value)?.id ?? 
 const avatarImageId = computed(() => parseGallerySelectionId(avatarSelection.value));
 const coverImageId = computed(() => parseGallerySelectionId(coverSelection.value));
 
+function imagePosition(id: number | null, fallback: string): string {
+  const index = gallery.value.findIndex(image => image.id === id);
+  return index === -1 ? fallback : `第 ${index + 1} 张`;
+}
+
 function indexForImage(image: EditableGalleryImage): number {
   return gallery.value.findIndex(candidate => candidate.id === image.id);
 }
@@ -854,7 +904,7 @@ function parseGallerySelectionId(value: string): number | null {
 
 function syncRoleSelections() {
   const avatarUrl = props.avatarUrl.trim();
-  const avatarMatch = gallery.value.find(image => preferredStaticImageUrl(image) === avatarUrl);
+  const avatarMatch = avatarUrl && gallery.value.find(image => preferredStaticImageUrl(image) === avatarUrl);
   const avatarMedia = avatarUrl ? normalizePortraitMediaUrlForBrowser(avatarUrl) : null;
   if (avatarMedia?.kind === 'video') {
     const fallback = firstStaticImage(gallery.value);
@@ -864,7 +914,7 @@ function syncRoleSelections() {
     avatarSelection.value = avatarMatch ? `gallery:${avatarMatch.id}` : avatarUrl ? 'custom' : '';
   }
 
-  const coverMatch = gallery.value.find(image => preferredStaticImageUrl(image) === props.coverUrl.trim());
+  const coverMatch = props.coverUrl.trim() && gallery.value.find(image => preferredStaticImageUrl(image) === props.coverUrl.trim());
   coverSelection.value = coverMatch ? `gallery:${coverMatch.id}` : '';
 
   if (props.flashMode) {
@@ -969,7 +1019,28 @@ function nextImageId(): number {
   return Math.max(0, ...gallery.value.map(image => image.id)) + 1;
 }
 
-function addImage() {
+const galleryList = ref<HTMLElement | null>(null);
+
+async function addAccountImages(items: { title: string; url: string }[]) {
+  const existing = new Set([...gallery.value, ...(imgbedPreview.value?.gallery ?? [])].flatMap(item => item.sources));
+  let added = 0;
+  let first = -1;
+  for (const item of items) {
+    if (existing.has(item.url)) continue;
+    const empty = gallery.value.findIndex(image => !image.sources.some(source => source.trim()) && !image.thumbnail);
+    const index = empty < 0 ? gallery.value.length : empty;
+    gallery.value.splice(index, 1, { id: nextImageId(), title: item.title, sources: [item.url], previewSourceIndex: 0 });
+    existing.add(item.url);
+    if (first < 0) first = index;
+    added++;
+  }
+  sourceMode.value = 'links';
+  pickedMessage.value = added ? `已添加 ${added} 项，保存档案后生效。` : '所选媒体已在档案中。';
+  await nextTick();
+  if (first >= 0) galleryList.value?.querySelectorAll<HTMLElement>('.gallery-card')[first]?.scrollIntoView({ block: 'nearest' });
+}
+
+async function addImage() {
   const number = gallery.value.length + 1;
   gallery.value.push({
     id: nextImageId(),
@@ -977,11 +1048,14 @@ function addImage() {
     sources: [''],
     previewSourceIndex: 0,
   });
+  await nextTick();
+  galleryList.value?.querySelector<HTMLInputElement>('.gallery-card:last-child input[type="url"]')?.focus();
 }
 
 function removeImage(index: number) {
   if (gallery.value.length <= 1) return;
   const [removed] = gallery.value.splice(index, 1);
+  expandedSources.value.delete(removed.id);
   selectedIds.value = selectedIds.value.filter(id => id !== removed.id);
 
   if (avatarImageId.value === removed.id) {
@@ -995,15 +1069,29 @@ function removeImage(index: number) {
   }
 }
 
-function moveImage(index: number, offset: -1 | 1) {
+function moveImage(index: number, offset: number) {
   const targetIndex = index + offset;
   if (targetIndex < 0 || targetIndex >= gallery.value.length) return;
   const [image] = gallery.value.splice(index, 1);
   gallery.value.splice(targetIndex, 0, image);
 }
 
-function addImageSource(image: EditableGalleryImage) {
+function toggleSources(image: EditableGalleryImage, event: MouseEvent) {
+  if (expandedSources.value.delete(image.id)) {
+    // Keep the primary slot even when empty. Only filled backups count when collapsed.
+    for (let i = image.sources.length - 1; i > 0; i--) {
+      if (!image.sources[i].trim()) image.sources.splice(i, 1);
+    }
+    return;
+  }
+  expandedSources.value.add(image.id);
+  if (image.sources.length === 1) addImageSource(image, event);
+}
+
+function addImageSource(image: EditableGalleryImage, event: MouseEvent) {
+  const list = (event.currentTarget as HTMLElement).closest('.source-list');
   image.sources.push('');
+  void nextTick(() => list?.querySelectorAll<HTMLInputElement>('input')[image.sources.length - 1]?.focus());
 }
 
 function onGallerySourceInput(image: EditableGalleryImage) {
@@ -1014,6 +1102,7 @@ function onGallerySourceInput(image: EditableGalleryImage) {
 function removeImageSource(image: EditableGalleryImage, sourceIndex: number) {
   if (image.sources.length <= 1) return;
   image.sources.splice(sourceIndex, 1);
+  if (image.sources.length <= 1) expandedSources.value.delete(image.id);
   image.previewSourceIndex = 0;
   syncRoleUrlsForImage(image);
 }
@@ -1238,7 +1327,11 @@ onBeforeUnmount(() => {
 }
 
 .gallery-step {
+  container: gallery / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -1259,7 +1352,7 @@ onBeforeUnmount(() => {
 }
 .imgbed-topline-copy small {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--editor-note);
 }
 .imgbed-topline-actions {
   display: flex;
@@ -1304,10 +1397,7 @@ onBeforeUnmount(() => {
 .gallery-storage-panel {
   gap: 14px;
 }
-@media (max-width: 680px) {
-  .imgbed-role-grid {
-    grid-template-columns: 1fr;
-  }
+@container gallery (max-width: 520px) {
   .imgbed-topline-actions {
     width: 100%;
   }
@@ -1322,7 +1412,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--editor-note);
 }
 .imgbed-preview img {
   width: 48px;
@@ -1333,7 +1423,7 @@ onBeforeUnmount(() => {
 .imgbed-confirm p {
   margin: 0 0 8px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--editor-note);
 }
 .imgbed-confirm button + button {
   margin-left: 8px;
@@ -1346,14 +1436,13 @@ onBeforeUnmount(() => {
   background: var(--primary-soft);
   border: 1px solid color-mix(in srgb, var(--primary) 32%, var(--border));
   border-radius: 12px;
-  font-size: 12px;
+  font-size: var(--editor-note);
   line-height: 1.6;
 }
 
 .gallery-step.flash-mode .gallery-card-heading,
-.gallery-step.flash-mode .gallery-fields > .field:first-child,
 .gallery-step.flash-mode .source-order-actions,
-.gallery-step.flash-mode .add-source-button {
+.gallery-step.flash-mode .source-tools {
   display: none;
 }
 
@@ -1362,8 +1451,7 @@ onBeforeUnmount(() => {
 }
 
 .role-panel,
-.gallery-storage-panel,
-.batch-toolbar {
+.gallery-storage-panel {
   display: grid;
   gap: 12px;
   padding: 14px;
@@ -1377,6 +1465,25 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
 }
 
+.local-roles {
+  display: block;
+  padding: 0 12px;
+}
+.local-roles summary {
+  padding: 12px 0;
+  color: var(--primary);
+  cursor: pointer;
+  line-height: 1.7;
+}
+.local-roles summary span {
+  display: inline-block;
+  margin-left: 12px;
+  font-size: var(--editor-note);
+  color: var(--text-secondary);
+}
+.local-roles[open] { padding-bottom: 12px; }
+.local-roles .custom-avatar-field { margin-top: 12px; }
+
 .panel-heading h3,
 .panel-heading p {
   margin: 0;
@@ -1384,7 +1491,7 @@ onBeforeUnmount(() => {
 
 .panel-heading h3 {
   color: var(--text);
-  font-size: 0.92rem;
+  font-size: var(--editor-body);
 }
 
 .panel-heading p,
@@ -1393,48 +1500,48 @@ onBeforeUnmount(() => {
 .gallery-storage-message,
 .batch-message {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--editor-note);
   line-height: 1.5;
 }
 
-.image-source-chooser {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.image-source-chooser h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.95rem;
-}
+.image-source-chooser { display: grid; gap: 12px; }
+.gallery-heading { font-size: 18px; line-height: 1.4; color: var(--text); margin: 0; }
 .source-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.source-choice-grid.website-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.website-choices .source-choice { padding-inline: 2px; }
+.website-account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--text-secondary); font-size: var(--editor-note); line-height: 1.55; }
+.website-account > span { width: 100%; }
+.website-account .sign-in-link { color: var(--primary); font-weight: 700; }
+.website-account .toolbar-button { border: 0; padding-inline: 0; background: transparent; }
+.website-account a { text-align: center; text-decoration: none; }
+.website-account a.primary-button { display:inline-flex; align-items:center; padding:9px 15px; margin:6px 0; background:var(--primary); color:var(--ci-on-primary); border-radius:8px; font-weight:650; }
+.website-account a.primary-button:hover { background:var(--primary-strong); }
 .source-choice {
-  display: grid;
-  gap: 8px;
-  padding: 15px;
-  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  color: var(--text);
-  background: var(--surface-soft);
-  text-align: left;
+  color: var(--text-secondary);
+  background: transparent;
+  text-align: center;
   cursor: pointer;
 }
 .source-choice strong {
-  font-size: 0.92rem;
+  font-size: var(--editor-body);
 }
-.source-choice small {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
+.source-choice svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.source-choice:hover { background: var(--surface-soft); }
 .source-choice.active {
+  color: var(--primary);
   border-color: var(--primary);
   background: var(--primary-soft);
 }
@@ -1447,6 +1554,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 4px;
   padding: 10px 0;
+  border-top: 1px solid var(--border);
 }
 .imgbed-website-link a {
   width: fit-content;
@@ -1454,7 +1562,7 @@ onBeforeUnmount(() => {
 }
 .imgbed-website-link small {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--editor-note);
 }
 .imgbed-legacy-actions {
   padding: 10px;
@@ -1468,10 +1576,12 @@ onBeforeUnmount(() => {
 .imgbed-legacy-actions .imgbed-actions {
   margin-top: 10px;
 }
-@media (max-width: 600px) {
-  .source-choice-grid {
-    grid-template-columns: 1fr;
-  }
+@container gallery (max-width: 420px) {
+  .source-choice { padding-inline: 4px; }
+  .source-choice strong { font-size: var(--editor-note); }
+  .gallery-storage-panel, .imgbed-compact-roles { padding: 8px; }
+  .imgbed-topline-actions > * { flex: 1 1 auto; }
+  .local-roles summary span { margin-left: 8px; }
 }
 .role-grid,
 .gallery-storage-fields,
@@ -1493,7 +1603,7 @@ onBeforeUnmount(() => {
 
 .field-label {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--editor-label);
   font-weight: 800;
 }
 
@@ -1545,7 +1655,7 @@ select:focus {
 
 .gallery-storage-toggle strong {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--editor-note);
 }
 
 .gallery-storage-fields {
@@ -1567,23 +1677,32 @@ select:focus {
   border-radius: 8px;
   background: color-mix(in srgb, var(--ci-danger) 9%, transparent);
   color: var(--ci-danger);
-  font-size: 11px;
+  font-size: var(--editor-note);
   line-height: 1.55;
 }
 
 .image-host-links {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.035);
+  font-size: var(--editor-note);
+  color: var(--text-secondary);
 }
 
-.image-host-links .info-bubble-panel {
-  font-size: 12px;
+@media (min-width: 721px) {
+  .image-host-links > .info-bubble {
+    position: static;
+  }
+
+  #gallery-direct-link-help {
+    position: absolute;
+    inset: auto 0 calc(100% + 6px);
+    width: auto;
+    box-sizing: border-box;
+    font-size: var(--editor-note);
+  }
 }
 
 .image-host-links code {
@@ -1603,24 +1722,21 @@ select:focus {
   background: transparent;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
-  font-size: 0.75rem;
+  font-size: var(--editor-note);
   text-decoration: none;
   cursor: pointer;
 }
 
 .batch-toolbar {
-  grid-template-columns: repeat(6, max-content);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 10px 12px;
-}
-
-.batch-toolbar:not(.active) {
-  grid-template-columns: max-content;
+  gap: 8px;
 }
 
 .selection-count {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--editor-note);
   font-weight: 800;
 }
 
@@ -1645,7 +1761,8 @@ select:focus {
 .gallery-card {
   position: relative;
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr) auto;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: start;
   gap: 13px;
   padding: 12px;
   background: var(--surface);
@@ -1694,7 +1811,7 @@ select:focus {
 .image-preview video {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 124px;
   min-height: 116px;
   object-fit: cover;
 }
@@ -1751,7 +1868,11 @@ select:focus {
 }
 
 .gallery-card-heading {
-  min-height: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
 }
 
 .usage-pills {
@@ -1766,9 +1887,9 @@ select:focus {
   background: var(--surface-soft);
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 9px;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: clamp(13px, .63vw, 16px);
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .usage-pill.primary {
@@ -1786,11 +1907,14 @@ select:focus {
 }
 
 .gallery-fields {
-  grid-template-columns: minmax(140px, 0.42fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(220px, 1fr) minmax(140px, 0.42fr);
+  align-items: start;
 }
 
 .source-list {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
 }
 
@@ -1841,108 +1965,112 @@ select:focus {
   color: var(--primary);
 }
 
-.gallery-actions {
+.gallery-actions, .source-tools {
   display: flex;
-  flex-direction: column;
   gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
 }
-
-.gallery-actions button {
-  width: 38px;
-  height: 32px;
+.gallery-actions { margin-left: auto; }
+.gallery-actions button, .source-order-actions button { font-size: var(--editor-body); }
+.gallery-actions button { min-width: 40px; min-height: 40px; padding: 5px 10px; }
+.gallery-actions .danger, .source-tools { font-size: var(--editor-note); }
+.source-tools button { font: inherit; }
+.source-toggle {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--primary);
+  background: transparent;
+  border: none;
+  min-height: 32px;
 }
+.source-toggle:hover { text-decoration: underline; }
+.image-preview[draggable='true'] { cursor: grab; }
+.gallery-step button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-.add-image-button,
-.secondary-button,
-.primary-button {
-  min-height: 42px;
+.add-image-button {
+  font-size: var(--editor-body);
+  min-height: 46px;
   padding: 9px 15px;
   border-radius: 10px;
   font-weight: 800;
   cursor: pointer;
-}
-
-.add-image-button {
-  width: 100%;
+  flex: 1 1 auto;
   color: var(--primary);
   background: transparent;
   border: 1px dashed var(--border-strong);
 }
 
-.secondary-button {
-  color: var(--text);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-}
-
-.primary-button {
-  color: var(--ci-on-primary);
-  background: var(--primary);
-  border: 1px solid var(--primary);
-}
-
-.step-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 4px;
-}
-
 @media (max-width: 900px) {
+  .source-toggle, .toolbar-button { min-height: 40px; }
+}
+
+@container gallery (max-width: 650px) {
   .role-grid,
   .gallery-storage-fields,
   .gallery-fields {
+    min-width: 0;
     grid-template-columns: 1fr;
   }
 
-  .batch-toolbar,
-  .batch-toolbar:not(.active) {
+  .batch-toolbar.active {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .batch-toolbar .toolbar-button,
-  .batch-toolbar .selection-count {
+  .batch-toolbar.active .toolbar-button,
+  .batch-toolbar.active .selection-count {
     width: 100%;
   }
 
   .gallery-card {
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
   }
 
   .image-preview,
   .image-preview img,
   .image-preview video {
     min-height: 96px;
+    height: 96px;
   }
 
-  .gallery-actions {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: flex-end;
-  }
+  .gallery-actions { margin-left: 0; gap: 4px; }
+  .gallery-actions button { padding-inline: 6px; }
+  .add-image-button { padding-inline: 8px; font-size: var(--editor-note); }
+  .gallery-card .drag-grip { font-size: 0; gap: 0; padding-inline: 5px; }
+  .gallery-card-heading { align-content: center; }
+  .gallery-content, .gallery-fields { gap: 7px; }
+  .source-input-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .source-order-actions { justify-content: flex-end; }
+  .gallery-fields input { min-width: 0; }
+}
 
-  .gallery-actions button {
-    width: 44px;
-    min-height: 40px;
-  }
-
-  .step-actions {
-    display: grid;
-    grid-template-columns: minmax(104px, auto) minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .step-actions .wizard-back-button {
-    min-width: 104px;
-    width: auto;
-    padding-inline: 16px;
-    white-space: nowrap;
-    word-break: keep-all;
-  }
-
-  .step-actions .primary-button {
-    min-width: 0;
-    width: 100%;
-  }
+@container gallery (max-width: 340px) {
+  .gallery-content { display: contents; }
+  .gallery-fields { grid-column: 1 / -1; }
+  .gallery-card-heading { align-self: center; }
+  .gallery-actions button { padding-inline: 4px; }
+  .gallery-card .drag-grip { padding-inline: 2px; }
+  .gallery-card { grid-template-columns: 52px minmax(0, 1fr); }
+  .image-preview, .image-preview img, .image-preview video { height: 80px; min-height: 80px; }
+}
+.gallery-step:not(.flash-mode) {
+  .batch-toolbar:not(.active):has(.add-image-button:only-child) { order: 1; }
+  .local-roles, .image-host-links { order: 2; }
+  .gallery-card:only-child { border: none; padding: 0; background: transparent; }
+  .gallery-card .field-label { font-weight: 600; color: var(--text-secondary); font-size: var(--editor-note); }
+  .gallery-storage-panel { background: transparent; padding: 0; border: none; }
+  .gallery-fields input { background: var(--ci-input); border-color: var(--border-strong); }
+  .gallery-fields input[type='url']:focus { border-color: var(--primary); }
+  .source-toggle { font-size: 13px; color: var(--text-muted); }
+  .source-toggle:hover { color: var(--primary); }
+  .add-image-button:hover { background: var(--primary-soft); }
+}
+@container gallery (max-width: 318px) {
+  .website-choices .source-choice { flex-direction: column; }
 }
 </style>
+
+<style scoped src="./galleryDrag.css"></style>

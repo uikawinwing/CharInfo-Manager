@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue';
+import { computed, ref, onBeforeUnmount } from 'vue';
+import { portraitFrameStyle } from './portraitFrameStyle';
 import type { CharacterViewModel } from '../../../services/characterViewModel';
 import { useIllustratedPortrait } from '../core/useIllustratedPortrait';
 
@@ -20,6 +21,7 @@ const {
   vm: () => props.vm,
   debugEnabled: () => props.debugEnabled,
 });
+const framing = computed(() => portraitFrameStyle(props.vm.portraitFrames?.[activePortraitIndex.value]));
 const full = ref<HTMLDialogElement>();
 const enlarged = ref(false);
 function enlarge() {
@@ -41,6 +43,8 @@ onBeforeUnmount(() => full.value?.close());
       <video
         v-if="isVideoPortrait"
         :key="portraitMediaUrl"
+        data-portrait-media
+        v-bind="framing"
         :src="portraitMediaUrl"
         autoplay
         muted
@@ -52,6 +56,8 @@ onBeforeUnmount(() => full.value?.close());
       <img
         v-else
         :key="portraitMediaUrl"
+        data-portrait-media
+        v-bind="framing"
         :src="portraitMediaUrl"
         :alt="vm.nameText"
         referrerpolicy="no-referrer"

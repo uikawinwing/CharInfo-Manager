@@ -224,6 +224,7 @@ const props = withDefaults(
     playerLevel?: number | null;
     entranceQuoteOverride?: string;
     previewMode?: boolean;
+    immediatePreview?: boolean;
     previewData?: CharacterData;
     visualConfigOverride?: { characterName: string; config: unknown };
     generatedPortraitUrl?: string;
@@ -361,6 +362,12 @@ watch(
   () => {
     if (!props.previewMode) return;
     if (previewYamlRefreshTimer) clearTimeout(previewYamlRefreshTimer);
+    // Canvas gestures must update while the slider is moving, not only after the last input.
+    if (props.immediatePreview) {
+      previewYamlRefreshTimer = null;
+      void initFromYaml();
+      return;
+    }
     previewYamlRefreshTimer = setTimeout(() => {
       previewYamlRefreshTimer = null;
       void initFromYaml();
@@ -379,12 +386,15 @@ async function initFromYaml() {
   const yamlText = props.yamlText.trim();
 
   originalYamlText.value = yamlText;
-  sheetData.value = null;
+  // Keep the current portrait mounted while a valid editor draft is being refreshed.
+  if (!props.previewMode || !props.previewData) {
+    sheetData.value = null;
+    theme.value = null;
+  }
   parseError.value = null;
   parseMode.value = 'strict';
   parseWarnings.value = [];
   nameMatchWarning.value = '';
-  theme.value = null;
   previewBaseData = null;
   visualUpdateId++;
 

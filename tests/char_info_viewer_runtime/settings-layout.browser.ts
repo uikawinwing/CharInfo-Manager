@@ -50,6 +50,8 @@ for (const width of [1680, 1024, 393, 320]) {
             MAX_MAX_CARDS_PER_MESSAGE: 20,
             effectsEnabledDraft: true,
             themeModeDraft: 'dark',
+            imgbedSiteDraft: 'production',
+            IMGBED_SITES: { production: 'https://imgbed.uika.cc.cd', staging: 'https://imgbed-staging.uika.cc.cd' },
             activityDisplayDraft: 'inline',
             normalCardStyleDraft: 'legacy',
             fontSizeAdjustmentDraft: 0,
@@ -137,6 +139,8 @@ for (const width of [1680, 1024, 393, 320]) {
       assert.ok(await page.locator('.char-info-theme-dark').isVisible());
 
       assert.equal(await page.getByRole('link', { name: '登录 ImgBed' }).getAttribute('href'), 'https://imgbed.uika.cc.cd/account/');
+      await page.getByLabel('ImgBed 站点').selectOption('staging');
+      assert.equal(await page.getByRole('link', { name: '登录 ImgBed' }).getAttribute('href'), 'https://imgbed-staging.uika.cc.cd/account/');
       await page.getByRole('switch', { name: '启用图片来源优先级' }).check();
       assert.ok(await page.getByRole('textbox', { name: '第 1 个图片网站' }).isVisible());
       await navigation.getByRole('button', { name: '渲染与性能' }).click();

@@ -1,4 +1,16 @@
-export const IMG_BED_ORIGIN = 'https://imgbed.uika.cc.cd';
+declare const __CHARINFO_WEB_EDITOR__: boolean;
+import { IMGBED_SITES, type ImgbedSite } from '../../char_info_shared/imgbedSite.ts';
+
+// The website follows its own origin. ST selects once when opening its single overlay,
+// after the previous overlay and its upload and popup listeners have been destroyed.
+const webEditor = typeof __CHARINFO_WEB_EDITOR__ !== 'undefined' && __CHARINFO_WEB_EDITOR__;
+export let IMG_BED_ORIGIN = webEditor && location.origin === IMGBED_SITES.staging
+  ? IMGBED_SITES.staging : IMGBED_SITES.production;
+
+export function selectImgbedSite(site: ImgbedSite) {
+  if (!webEditor) IMG_BED_ORIGIN = site === 'staging' ? IMGBED_SITES.staging : IMGBED_SITES.production;
+}
+
 export const IMG_BED_CONNECTION_TIMEOUT_MS = 12 * 60 * 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

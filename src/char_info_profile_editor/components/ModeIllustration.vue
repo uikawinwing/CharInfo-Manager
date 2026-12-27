@@ -1,35 +1,27 @@
 <template>
   <svg class="mode-art" aria-hidden="true" viewBox="0 0 440 156" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
     <g transform="translate(220 82)">
-      <circle r="65" opacity=".38" />
-      <circle r="59" stroke-dasharray="1 5" opacity=".72" />
-      <ellipse rx="143" ry="34" transform="rotate(-12)" opacity=".25" />
-      <ellipse rx="130" ry="42" transform="rotate(15)" opacity=".19" />
-      <path v-for="n in 24" :key="n" d="M0-64v-5" :transform="`rotate(${n*15})`" opacity=".55" />
-      <g v-for="side in [-1,1]" :key="side" :transform="`scale(${side} 1)`">
-        <path d="M74 0h84m-68 4h33m-52-7 5 3-5 3-5-3zM146 0l7-3 9 3-9 3z" opacity=".68" />
-        <path d="M88-23q9 0 9-12 0 12 9 12-9 0-9 12 0-12-9-12M106 25q6 0 6-8 0 8 6 8-6 0-6 8 0-8-6-8" fill="currentColor" stroke="none" />
-        <path d="M142-18l25-16 19 8M129 39l27 8 26-21" opacity=".28" />
-        <circle v-for="([x,y], i) in stars" :key="i" :cx="x" :cy="y" :r="i % 3 ? 1 : 1.9" fill="currentColor" stroke="none" />
-      </g>
-      <g v-if="quick" stroke-width="1.8">
-        <path d="M-48 38v-46a48 48 0 0196 0v46l-48 23z" fill="var(--art-base)" />
-        <path d="M-42 34v-42a42 42 0 0184 0v42L0 54z" stroke-width=".8" />
-        <path d="M-38 31l24-28 9 10 11-16 32 34L0 49z" fill="currentColor" opacity=".22" />
-        <path d="M-39 32l25-29 9 10m-16 22L6-4l33 36M-4 11l7-2 5 6 3-7 9 3M-31 36q23-10 45 5M-10 42q18-13 39-9" />
-        <path d="M3-36q-16 15 2 24a15 15 0 11-2-24Z" fill="currentColor" stroke="none" />
-        <path d="M17-27q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9M41-49q1 17 15 17-15 0-15 17 0-17-15-17 14 0 15-17" fill="currentColor" stroke="none" />
-        <path d="M-54 22l6 6 6-6-6-6zM42 22l6 6 6-6-6-6z" fill="var(--art-base)" />
-      </g>
-      <g v-else stroke-width="1.7">
-        <path d="M-59 4q29-7 59 8 27-15 59-8l7 37Q31 34 5 49h-10q-26-15-61-8z" fill="var(--art-base)" />
-        <g v-for="side in [-1,1]" :key="side" :transform="`scale(${side} 1)`">
-          <path d="M0 11Q18-6 51-3l6 35q-30-3-57 12Z" fill="var(--art-base)" />
-          <path d="M0 42Q19 18 47 26M0 45Q29 29 61 36M12 11q12-7 30-7m-31 13q12-7 32-7m-33 13q9-7 26-7" stroke-width="1" opacity=".75" />
+      <g v-if="quick">
+        <g transform="skewX(-16)" stroke-width="2">
+          <path d="M-164-25h91m-121 23h120m-78 24h83m-50 17h61M83-32h57M78 9h103M66 32h58" opacity=".48" />
+          <path d="M-125-13h74m-96 23h65m139-27h57M42 22h55" stroke-width="4" />
         </g>
-        <path d="M-7 27Q-5-30 47-60l-4 20-10 9 9-4Q35-5 3 6l-11 25Z" fill="var(--art-base)" />
-        <path d="M-7 24Q6-18 41-53M8-7l2-15m6 5 13-5m-6-5 1-13M3 4l15-7" />
-        <path d="M-28-45q0 15 13 15-13 0-13 15 0-15-13-15 13 0 13-15M-8-57q0 8 7 8-7 0-7 8 0-8-7-8 7 0 7-8" fill="currentColor" stroke="none" />
+        <path d="M-58 31A65 65 0 0139-52M58-28A65 65 0 01-40 51" stroke-dasharray="74 7 3 8" stroke-width="2" />
+        <path d="M-2-57h49L9-9h33l-76 69 18-51h-30Z" fill="currentColor" stroke-width="2" />
+        <path d="M-29 1 3-47h21" stroke="var(--art-base)" stroke-width="3" opacity=".55" />
+        <path d="M84-56v17m-8-8h16M-81 37v14m-7-7h14" stroke-width="2" />
+      </g>
+      <g v-else stroke-width="2.5">
+        <path d="M-182 0h92M93 0h89M-147-7h36m221 14h36" opacity=".5" />
+        <g v-for="side in [-1,1]" :key="side" :transform="`scale(${side} 1)`">
+          <path d="M112 0l8-5 8 5-8 5zM146 0l4-3 4 3-4 3z" fill="currentColor" />
+        </g>
+        <rect x="-66" y="-50" width="132" height="100" rx="10" fill="var(--art-base)" />
+        <path d="M-51-8a15 15 0 1 0 30 0 15 15 0 1 0-30 0M-57 29q3-19 21-19t21 19Z" fill="currentColor" stroke="none" />
+        <path d="M-5-22h54M-5 0h54M-5 22h54" />
+        <g fill="var(--art-base)" stroke-width="4"><circle cx="12" cy="-22" r="6"/><circle cx="37" r="6"/><circle cx="18" cy="22" r="6"/></g>
+        <path d="M40 40 79 1l12 12-39 39-18 6Z" fill="currentColor" stroke="var(--art-base)" stroke-width="5" />
+        <path d="M71 9l12 12M41 39l12 12" stroke="var(--art-base)" />
       </g>
     </g>
   </svg>
@@ -37,5 +29,4 @@
 
 <script setup lang="ts">
 defineProps<{ quick?: boolean }>();
-const stars = [[142,-18],[167,-34],[186,-26],[156,47],[129,39],[182,26],[77,38],[123,-47],[160,14],[64,-51],[193,4],[98,53]];
 </script>

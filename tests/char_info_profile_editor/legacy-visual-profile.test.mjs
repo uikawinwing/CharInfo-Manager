@@ -210,5 +210,7 @@ test('角色档案编辑器对 importable legacy 解除写入阻塞，并启用�
   assert.match(profileEditorSource, /class="migration-banner"/);
   assert.match(profileEditorSource, /legacyVisualInspection\.value\.state !== 'importable'/);
   assert.match(profileEditorSource, /upsertManagedEjsBlockWithLegacyMigration/);
-  assert.match(profileEditorSource, /升级、保存并立即生效/);
+  const fullEditor = await readFile(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
+  assert.match(profileEditorSource, /migration: legacyVisualInspection\.value\.state === 'importable'/);
+  assert.match(fullEditor, /session\?\.migration\s*\? '升级、保存并立即生效'/);
 });

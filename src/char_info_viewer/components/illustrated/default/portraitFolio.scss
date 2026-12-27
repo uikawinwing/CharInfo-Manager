@@ -1,5 +1,8 @@
+@use './portraitFrame';
+
 // The creator's dyes are mixed into a player-controlled page, never used as body ink.
 .portrait-folio {
+  @include portraitFrame.apply(base);
   --serif: var(--ci-normal-title);
   --pf-base: var(--ci-surface, #182235);
   --pf-ink: var(--ci-text, #f4f3ee);
@@ -117,6 +120,10 @@
     min-width: 0;
     min-height: 0;
     container: pf-leaf / inline-size;
+    // Let the frame and the page share the full scrollable height.
+    display: grid;
+    grid-template: minmax(max-content, 1fr) / minmax(0, 1fr);
+    > * { grid-area: 1 / 1; }
     overflow: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
@@ -136,8 +143,7 @@
     }
   }
   .pf-ornament {
-    position: absolute;
-    inset: 0;
+    position: relative;
     overflow: hidden;
     z-index: -1;
     pointer-events: none;
@@ -418,6 +424,7 @@
   }
 }
 @mixin portrait-mobile {
+  @include portraitFrame.apply(mobile);
   .pf-spread {
     display: block;
     min-height: 0;

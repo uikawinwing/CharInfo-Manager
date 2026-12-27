@@ -237,7 +237,7 @@ test('生成的 UUID 文件名对用户隐藏，手机列表保持紧凑行布�
   view.app.unmount();
 });
 
-test('未连接时必须显式点击连接，已有授权时不重复登录', async () => {
+test('未连接时只准备授权入口，本地选图不上传，已有授权时不重复登录', async () => {
   let prepared = 0;
   const fresh = mount({
     subscribe(fn) {
@@ -250,9 +250,12 @@ test('未连接时必须显式点击连接，已有授权时不重复登录', as
     },
   });
   await flush();
-  assert.equal(prepared, 0);
-  click(fresh.root, '连接 ImgBed');
+  assert.equal(prepared, 1);
+  choose(fresh.root, [new File(['data'], 'pending.png', { type: 'image/png' })]);
   await flush();
+  assert.ok(fresh.panel.pendingPreview);
+  assert.equal(fresh.calls.length, 0);
+
   assert.equal(prepared, 1);
   fresh.app.unmount();
   const resumed = mount({
@@ -293,7 +296,7 @@ test('上传完成允许 ImgBed 以 WebP 展示 URL 返回同一张 PNG，不误
   clearRemoteGalleryCache();
 });
 
-test('可在图片管理页改名并点击上传，成功后自动回填远程图库 URL', async () => {
+test('本地改名不会上传，保存时才上传，成功后自动回填远程图库 URL', async () => {
   clearRemoteGalleryCache();
   fetchPack();
   const view = mount();
@@ -308,7 +311,8 @@ test('可在图片管理页改名并点击上传，成功后自动回填远程�
   assert.ok(title);
   title.onInput({ target: { value: '新的主立绘' } });
   await flush();
-  click(view.root, '上传并保存图库');
+  assert.equal(view.calls.length, 0);
+  await view.panel.save();
   await flush();
   assert.equal(view.calls.length, 1);
   assert.equal(view.calls[0].files[0].title, '新的主立绘');
@@ -327,7 +331,8 @@ test('新相册可明确确认当前账号以继续待上传文件', async () =>
   await flush();
   await assert.rejects(view.panel.save(), /账号已改变/);
   click(view.root, '确认使用当前账号（保留文件）');
-  click(view.root, '上传并保存图库');
+  assert.equal(view.calls.length, 0);
+  await view.panel.save();
   await flush();
   assert.equal(view.calls.length, 1);
   assert.equal(view.props.remoteGalleryUrl, url);
@@ -510,6 +515,32 @@ test('选文件后改为其他远程 URL，不能用旧队列覆盖新地址', a
   view.app.unmount();
 });
 
+test('拖动待上传图片到已有图片前，只在保存时提交新顺序', async () => {
+  clearRemoteGalleryCache();
+  const pack = publicPack();
+  const added = { ...item, id: 'second', url: 'https://example.com/b.png' };
+  pack.gallery.unshift({ title: '新图', sources: [added.url] });
+  globalThis.fetch = async () => Response.json(pack);
+  const view = mount({ save: async input => {
+    view.calls.push(input);
+    return { ...result, items: [added, item] };
+  } }, url);
+  await flush();
+  choose(view.root, [new File(['data'], 'b.png', { type: 'image/png' })]);
+  await flush();
+  const list = walk(view.root, entry => entry.tag === 'ul' && entry.class === 'upload-media-list');
+  const [existing, pending] = list.children.filter(entry => entry.tag === 'li');
+  const grip = walk(pending, entry => entry.class === 'drag-grip');
+  grip.onDragstart({ dataTransfer: { setData() {} } });
+  await nextTick();
+  existing.onDrop({ preventDefault() {} });
+  await flush();
+  assert.equal(view.calls.length, 0);
+  await view.panel.save();
+  assert.deepEqual(view.calls[0].order, [{ uploadId: view.calls[0].files[0].id }, { itemId: item.id }]);
+  view.app.unmount();
+});
+
 test('复用相册并提交移除及新增后的顺序', async () => {
   clearRemoteGalleryCache();
   fetchPack();
@@ -541,7 +572,7 @@ test('切换角色或取消后迟到的上传结果不能回写', async () => {
     const saving = view.panel.save();
     await flush();
     if (action === 'switch') view.props.characterName = '新角色';
-    else click(view.root, '取消操作');
+    else view.panel.cancel();
     finish(result);
     await assert.rejects(saving, /取消或角色已改变/);
     assert.equal(view.props.remoteGalleryUrl, '');
@@ -549,14 +580,15 @@ test('切换角色或取消后迟到的上传结果不能回写', async () => {
   }
 });
 
-test('切换角色后可放弃尚未上传的草稿并选择新文件', async () => {
+test('新建图库改名后仍可预览、移除并重选文件', async () => {
   const view = mount();
   await flush();
   choose(view.root, [new File(['a'], 'a.png', { type: 'image/png' })]);
   await flush();
   view.props.characterName = '新角色';
   await flush();
-  click(view.root, '放弃更改并重新读取');
+  assert.ok(view.panel.hasPendingMedia);
+  click(view.root, '取消待上传');
   await flush();
   assert.ok(!walk(view.root, item => item.text?.includes('a.png')));
   choose(view.root, [new File(['b'], 'b.png', { type: 'image/png' })]);

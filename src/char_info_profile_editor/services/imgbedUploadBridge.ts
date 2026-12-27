@@ -95,7 +95,7 @@ function validAlbumId(value: string): boolean {
   return canonicalImgbedGalleryUrl(value)?.endsWith(`/${value}`) === true;
 }
 
-function validItems(value: unknown): value is ImgbedGalleryItem[] {
+export function validItems(value: unknown): value is ImgbedGalleryItem[] {
   if (!Array.isArray(value) || value.length > 500) return false;
   const ids = new Set<string>();
   return value.every(item => {
@@ -192,9 +192,19 @@ export function createImgbedUploadBridge(hostWindow: Window, parentOrigin = host
         data.protocol === IMG_BED_UPLOAD_PROTOCOL &&
         data.version === 1 &&
         data.connectionId === connectionId &&
-        data.type === 'launcher.ready'
+        (data.type === 'launcher.ready' || data.type === 'launcher.idle')
       ) {
         launcher.style.visibility = 'visible';
+        hostWindow.clearInterval(launcherTimer);
+        if (data.type === 'launcher.idle' && finishLauncher) {
+          hostWindow.clearTimeout(launcherReadyTimer);
+          launcherReadyTimer = hostWindow.setTimeout(
+            () => finishLauncher?.(new ImgbedUploadError('timeout')),
+            IMG_BED_UPLOAD_OPERATION_TIMEOUT_MS,
+          );
+          setState({ status: 'connecting' });
+          return;
+        }
         finishLauncher?.();
       }
       return;
@@ -366,6 +376,7 @@ export function createImgbedUploadBridge(hostWindow: Window, parentOrigin = host
         'target.postMessage(message, origin);',
       ) as (target: Window, message: Record<string, unknown>, origin: string) => void;
       const url = new URL('/charinfo-upload/launcher', IMG_BED_ORIGIN);
+      url.searchParams.set('wait_for_click', '1');
       url.searchParams.set('parent_origin', parentOrigin);
       url.searchParams.set('connection_id', connectionId);
       launcher = container.ownerDocument.createElement('iframe');
@@ -530,7 +541,7 @@ export function createImgbedUploadBridge(hostWindow: Window, parentOrigin = host
         await ensureFrame();
         setState({ status: 'connecting', message: '正在准备 ImgBed 登录入口…' });
         await showLauncher(container);
-        setState({ status: 'connecting' });
+        setState({ status: 'connecting', message: '请在新窗口确认连接。' });
         await request('auth.connect');
       } catch (error) {
         if (state.status === 'connecting') setState({ status: 'error', message: (error as Error).message });
@@ -629,4 +640,5 @@ export function createImgbedUploadBridge(hostWindow: Window, parentOrigin = host
   };
 }
 
-export type ImgbedUploadBridge = ReturnType<typeof createImgbedUploadBridge>;
+type EmbeddedBridge = ReturnType<typeof createImgbedUploadBridge>;
+export type ImgbedUploadBridge = EmbeddedBridge | (Omit<EmbeddedBridge, 'connect' | 'disconnect'> & { website: true });

@@ -39,6 +39,8 @@ const runtimeRoot = await readFile(
   'utf8',
 );
 const runtime = await readFile(new URL('../../src/char_info_viewer_runtime/runtime.ts', import.meta.url), 'utf8');
+const fullEditor = await readFile(new URL('../../src/char_info_profile_editor/FullEditor.vue', import.meta.url), 'utf8');
+const editorStyles = await readFile(new URL('../../src/char_info_profile_editor/editor.scss', import.meta.url), 'utf8');
 const editor = await readFile(new URL('../../src/char_info_profile_editor/App.vue', import.meta.url), 'utf8');
 const galleryStep = await readFile(
   new URL('../../src/char_info_profile_editor/components/GalleryStep.vue', import.meta.url),
@@ -163,27 +165,24 @@ test('设置页提供只读故障诊断入口，不加入 Q5 缓存版本检查'
 });
 
 test('Q6/Q7 在角色档案编辑器提供就地信息气泡', () => {
-  assert.match(editor, /aria-label="作者资料说明"/u);
-  assert.match(editor, /作者、版本和作者说明都可选，不影响角色卡显示/u);
+  assert.match(fullEditor, /aria-label="作者资料说明"/u);
+  assert.match(fullEditor, /角色资料库会优先显示这里填写的作者和版本。留空时，会尝试从世界书条目标题读取。/u);
   assert.match(editor, /aria-label="角色条目搜索说明"/u);
   assert.match(editor, /这里会搜索所选世界书的全部条目/u);
   assert.match(editor, /角色资料库只收录带角色标签的条目/u);
 });
 
 test('移动端信息气泡固定在视口内并允许长内容滚动', () => {
-  assert.match(editor, /:deep\(\.info-bubble-panel\) \{\s*position: fixed;[^}]*right: calc\(16px \+ var\(--ci-mobile-safe-right\)\);[^}]*left: calc\(16px \+ var\(--ci-mobile-safe-left\)\);/u);
-  assert.match(editor, /max-height: min\(60dvh, 420px\);/u);
-  assert.match(editor, /overflow-y: auto;/u);
-  assert.match(editor, /touch-action: pan-y;/u);
+  assert.match(editorStyles, /:deep\(\.info-bubble-panel\) \{\s*position: fixed;[^}]*right: calc\(16px \+ var\(--ci-mobile-safe-right\)\);[^}]*left: calc\(16px \+ var\(--ci-mobile-safe-left\)\);/u);
+  assert.match(editorStyles, /max-height: min\(60dvh, 420px\);/u);
+  assert.match(editorStyles, /overflow-y: auto;/u);
+  assert.match(editorStyles, /touch-action: pan-y;/u);
 });
 
-test('移动端上一步保持单行且角色姓名必填标记紧贴标签', () => {
-  assert.match(editor, /field-label-main">角色姓名 <b aria-hidden="true">\*<\/b><\/span>/u);
-  assert.match(editor, /\.wizard-step-actions \{[\s\S]*grid-template-columns: minmax\(104px, auto\) minmax\(0, 1fr\);/u);
-  assert.match(editor, /\.wizard-step-actions \.wizard-back-button \{[\s\S]*white-space: nowrap;[\s\S]*word-break: keep-all;/u);
-  assert.match(editor, /class="secondary-button wizard-back-button"/u);
-  assert.match(galleryStep, /class="secondary-button wizard-back-button"/u);
-  assert.match(galleryStep, /\.step-actions \.wizard-back-button \{[\s\S]*white-space: nowrap;[\s\S]*word-break: keep-all;/u);
+test('画布保留保存入口与姓名必填标记，图库不再单独切换步骤', () => {
+  assert.match(fullEditor, /field-label-main">角色姓名 <b aria-hidden="true">\*<\/b><\/span>/u);
+  assert.match(fullEditor, /<template #footer>[\s\S]*class="save-bar"/u);
+  assert.doesNotMatch(galleryStep, /wizard-back-button|下一步：装扮与保存/u);
 });
 
 test('旧视觉资料的迁移提示与当前档案版本一致', async () => {

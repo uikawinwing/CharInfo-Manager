@@ -430,6 +430,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     state.settings.maxCardsPerMessage = nextSettings.maxCardsPerMessage;
     state.settings.unlimitedCardsPerMessage = nextSettings.unlimitedCardsPerMessage;
     state.settings.effectsEnabled = nextSettings.effectsEnabled;
+    state.settings.imgbedSite = nextSettings.imgbedSite;
     state.settings.forceMobileLayout = nextSettings.forceMobileLayout;
     state.settings.activityDisplay = nextSettings.activityDisplay;
     state.settings.normalCardStyle = nextSettings.normalCardStyle;
@@ -484,6 +485,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
       openProfileEditor({
         worldbookName,
         entryUid,
+        imgbedSite: state.settings.imgbedSite,
         forceMobileLayout: state.settings.forceMobileLayout,
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,
@@ -507,6 +509,7 @@ export function createCharInfoRuntime(updates: UpdateController = createUpdateCo
     try {
       openProfileEditor({
         ...(name ? { initialCharacterName: name } : {}),
+        imgbedSite: state.settings.imgbedSite,
         forceMobileLayout: state.settings.forceMobileLayout,
         themeMode: state.settings.themeMode,
         fontSizeAdjustment: state.settings.fontSizeAdjustment,

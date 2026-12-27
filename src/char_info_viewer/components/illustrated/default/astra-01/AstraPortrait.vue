@@ -3,6 +3,7 @@
     class="astra-art"
     :class="{ 'is-wide': ratio >= 1.22, 'is-square': ratio >= 0.84 && ratio < 1.22, 'is-expanded': expanded }"
     :style="{ '--art-ratio': ratio }"
+    :data-force-mobile="forceMobileLayout || undefined"
     @keydown.esc="expanded = false"
   >
     <canvas ref="backdrop" width="40" height="40" aria-hidden="true" />
@@ -19,6 +20,8 @@
         :key="url + (sampleRemote ? '-cors' : '')"
         :crossorigin="sampleRemote ? 'anonymous' : undefined"
         :src="url"
+        data-portrait-media
+        v-bind="framing"
         :aria-label="vm.nameText"
         muted
         autoplay
@@ -33,6 +36,8 @@
         :key="url + (sampleRemote ? '-cors' : '')"
         :crossorigin="sampleRemote ? 'anonymous' : undefined"
         :src="url"
+        data-portrait-media
+        v-bind="framing"
         :alt="vm.nameText"
         decoding="async"
         referrerpolicy="no-referrer"
@@ -68,6 +73,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, ref, watch, type Component } from 'vue';
+import { portraitFrameStyle } from '../portraitFrameStyle';
 import { astraFrame, astraSampling } from './autoPalette';
 import type { CharacterViewModel } from '../../../../services/characterViewModel';
 import type { IllustratedPortraitController } from '../../core/useIllustratedPortrait';
@@ -96,6 +102,7 @@ function mediaFailed() {
   else props.portrait.onPortraitLoadError();
 }
 const expanded = ref(false);
+const framing = computed(() => expanded.value ? undefined : portraitFrameStyle(props.vm.portraitFrames?.[props.portrait.activePortraitIndex.value]));
 const ratio = ref(0.66);
 function captureCurrentFrame() {
   const source = media.value;
@@ -122,6 +129,7 @@ function loaded() {
 defineExpose({ captureCurrentFrame });
 </script>
 <style scoped lang="scss">
+@use '../portraitFrame';
 .astra-art {
   position: relative;
   isolation: isolate;
@@ -325,6 +333,15 @@ i {
     .pages svg {
       width: 24px;
     }
+  }
+}
+.astra-art:not(.is-expanded) {
+  @include portraitFrame.apply(base);
+  @container char-info-viewer (max-width: 900px) {
+    @include portraitFrame.apply(mobile);
+  }
+  &[data-force-mobile] {
+    @include portraitFrame.apply(mobile);
   }
 }
 </style>

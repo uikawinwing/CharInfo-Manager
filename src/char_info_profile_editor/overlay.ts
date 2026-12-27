@@ -8,7 +8,8 @@ import {
   DEFAULT_VIEWER_FORCE_MOBILE_LAYOUT,
 } from '../char_info_shared/viewerUiDefaults';
 import App from './App.vue';
-import { createImgbedBridge } from './services/imgbedBridge';
+import type { ImgbedSite } from '../char_info_shared/imgbedSite';
+import { createImgbedBridge, selectImgbedSite } from './services/imgbedBridge';
 import { createImgbedUploadBridge } from './services/imgbedUploadBridge';
 
 const MANAGER_IFRAME_SRCDOC =
@@ -23,6 +24,7 @@ export type ProfileEditorOverlay = {
 };
 
 export type ProfileEditorOverlayOptions = {
+  imgbedSite?: ImgbedSite;
   forceMobileLayout?: boolean;
   themeMode?: CharInfoThemeMode;
   fontSizeAdjustment?: number;
@@ -36,6 +38,7 @@ export type ProfileEditorOverlayOptions = {
 };
 
 type ProfileEditorController = {
+  setForceMobileLayout(value: boolean): void;
   confirmDiscard(): boolean;
 };
 
@@ -152,6 +155,7 @@ export function createProfileEditorOverlay(
         mountPoint.id = 'char-info-profile-editor';
         iframeDocument.body.appendChild(mountPoint);
 
+        selectImgbedSite(options.imgbedSite ?? 'production');
         imgbedBridge = createImgbedBridge(hostWindow);
         imgbedUploadBridge = createImgbedUploadBridge(window, hostWindow.location.origin);
         mountedApp = createApp(App, {
@@ -187,6 +191,7 @@ export function createProfileEditorOverlay(
 
   const setForceMobileLayout = (value: boolean) => {
     forceMobileLayout = value;
+    managerController?.setForceMobileLayout(value);
     managerRootElement?.classList.toggle('force-mobile-layout', value);
   };
 
