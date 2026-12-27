@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
+const runtimeSettings = require('../../src/char_info_viewer_runtime/runtimeSettings.ts');
 const repo = path.resolve(import.meta.dirname, '../..');
 
 function loadModule(relativePath, modules = {}) {
@@ -42,6 +43,7 @@ const theme = {
 };
 const guided = loadModule('src/char_info_viewer_runtime/guidedTroubleshooting.ts', {
   '../char_info_shared/characterName.ts': names,
+  './runtimeSettings': runtimeSettings,
   '../char_info_viewer/runtime/charInfoMessage': projection,
   '../char_info_viewer/services/yamlParser': { parseCharacterYaml: parse },
   '../char_info_viewer/services/themeService': theme,
@@ -55,7 +57,7 @@ const raw = '<gametxt><char_info>\n姓名: Iris\n生命层级: 第一层级\n</c
 const candidate = { key: '3:0:0', messageId: 3, swipeId: 0, ordinal: 0, name: 'Iris', yamlText: raw, rawText: raw };
 const opts = (overrides = {}) => ({
   symptom: 'portrait_missing', candidate, origin: 'unknown', expectation: 'unknown',
-  editorIssue: 'entry', maxCards: 4, active: true, mounted: true,
+  editorIssue: 'entry', maxCards: 4, activeFloorLimit: 6, requiredFloorLimit: 1, active: true, mounted: true,
   chatVariables: {}, mountDiagnostics: [], ...overrides,
 });
 
@@ -220,4 +222,37 @@ test('technical cache issue does not invent a guaranteed cause', async () => {
 test('missing selected card does not silently use another character', async () => {
   const result = await guided.runWizardAnalysis(opts({ candidate: null }));
   assert.equal(result.code, 'NO_CARD_SELECTED');
+});
+
+test('single-floor self-check counts eligible cards and suggests the required card limit', async () => {
+  const card = candidate.yamlText.replace(/<\/?gametxt>/g, '');
+  const crowded = { ...candidate, rawText: `<think>${card}</think><gametxt>${card.repeat(5)}</gametxt>` };
+  const options = opts({ symptom: 'single_floor_limit', candidate: crowded, mounted: false });
+  const result = await guided.runWizardAnalysis(options);
+  assert.equal(result.code, 'CARD_LIMIT_EXCEEDED');
+  assert.match(result.reason, /5 张角色卡.*最多支持 4 张/);
+  assert.match(result.steps[0], /调到 5 或以上/);
+  assert.equal((await guided.runWizardAnalysis({ ...options, maxCards: 5 })).code, 'CARD_LIMIT_NOT_EXCEEDED');
+  assert.equal((await guided.runWizardAnalysis({ ...options, maxCards: Number.MAX_SAFE_INTEGER })).code, 'CARD_LIMIT_NOT_EXCEEDED');
+
+  const overMaximum = { ...candidate, rawText: `<gametxt>${card.repeat(runtimeSettings.MAX_MAX_CARDS_PER_MESSAGE + 1)}</gametxt>` };
+  const highCount = await guided.runWizardAnalysis({ ...options, candidate: overMaximum });
+  assert.match(highCount.steps[0], /单层最大渲染数量」设为 0/);
+});
+
+test('history self-check distinguishes unloaded, reachable, and out-of-range floors', async () => {
+  const options = opts({ symptom: 'history_card', requiredFloorLimit: 8, active: false, mounted: false });
+  const result = await guided.runWizardAnalysis(options);
+  assert.equal(result.code, 'HISTORY_FLOOR_OUTSIDE_RANGE');
+  assert.match(result.reason, /为 6.*最近 8 层/);
+  assert.match(result.steps[0], /调到 8 或以上/);
+
+  const far = await guided.runWizardAnalysis({ ...options, requiredFloorLimit: runtimeSettings.MAX_ACTIVE_FLOOR_LIMIT + 1 });
+  assert.equal(far.code, 'HISTORY_FLOOR_BEYOND_MAX');
+  assert.match(far.steps[0], /显示楼层数」设为 0/);
+  const unloaded = await guided.runWizardAnalysis({ ...options, candidate: null, requiredFloorLimit: null });
+  assert.equal(unloaded.code, 'HISTORY_FLOOR_NOT_SELECTED');
+  assert.match(unloaded.steps[0], /加载更早的消息/);
+  const visible = await guided.runWizardAnalysis({ ...options, activeFloorLimit: 8, active: true, mounted: true });
+  assert.equal(visible.code, 'HISTORY_FLOOR_VISIBLE');
 });

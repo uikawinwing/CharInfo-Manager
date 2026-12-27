@@ -1,3 +1,4 @@
+import { projectCharInfoMessage } from '../char_info_viewer/runtime/charInfoMessage';
 import { parseCharacterYaml } from '../char_info_viewer/services/yamlParser';
 import { matchCharacterProfile } from '../char_info_shared/characterName.ts';
 import {
@@ -6,10 +7,13 @@ import {
   resolveCharacterVisualConfigWithExtensions,
 } from '../char_info_viewer/services/themeService';
 import { diagnosePromptTemplate, probeMediaSource, runCharInfoDiagnostics, type DiagnosticCheck } from './diagnostics';
+import { MAX_ACTIVE_FLOOR_LIMIT, MAX_MAX_CARDS_PER_MESSAGE } from './runtimeSettings';
 import type { RuntimeMountDiagnosticEntry } from './types';
 
 export type WizardSymptom =
   | 'viewer_missing'
+  | 'single_floor_limit'
+  | 'history_card'
   | 'portrait_missing'
   | 'portrait_broken'
   | 'editor_or_worldbook'
@@ -45,6 +49,8 @@ export type WizardOptions = {
   expectation: WizardExpectation;
   editorIssue: WizardEditorIssue;
   maxCards: number;
+  activeFloorLimit: number;
+  requiredFloorLimit: number | null;
   active: boolean;
   mounted: boolean;
   chatVariables: Record<string, unknown>;
@@ -53,6 +59,8 @@ export type WizardOptions = {
 
 export const WIZARD_SYMPTOMS: { value: WizardSymptom; title: string }[] = [
   { value: 'viewer_missing', title: '角色卡没出现，或者位置不对' },
+  { value: 'single_floor_limit', title: '同一楼层角色卡太多，整楼都没显示' },
+  { value: 'history_card', title: '想看较早消息里的角色卡' },
   { value: 'portrait_missing', title: '角色卡有了，但没有角色图片' },
   { value: 'portrait_broken', title: '有图片位置，但图片加载不出来' },
   { value: 'editor_or_worldbook', title: '编辑器、世界书或保存有问题' },
@@ -110,6 +118,58 @@ function legacyProfile(variables: Record<string, unknown>, name: string): string
 
 export async function runWizardAnalysis(options: WizardOptions): Promise<WizardFinding> {
   const { symptom, candidate, chatVariables } = options;
+  if (symptom === 'history_card') {
+    const { activeFloorLimit, requiredFloorLimit } = options;
+    if (!candidate || requiredFloorLimit === null) {
+      return finding('HISTORY_FLOOR_NOT_SELECTED', 'info', '先找到要查看的旧消息',
+        `查看器只在最近 ${activeFloorLimit} 条已加载的消息里显示角色卡。`,
+        ['如果列表里没有那条消息，回到聊天向上滚动，加载更早的消息。', '回到自检，选中那条消息里的角色卡再检查。']);
+    }
+    if (!options.active) {
+      const evidence = [`消息 #${candidate.messageId} · 从最新消息往前数第 ${requiredFloorLimit} 条`];
+      if (requiredFloorLimit > MAX_ACTIVE_FLOOR_LIMIT) {
+        return finding('HISTORY_FLOOR_BEYOND_MAX', 'info', '这条消息超出常规显示范围',
+          `这条消息需要显示最近 ${requiredFloorLimit} 层，常规上限为 ${MAX_ACTIVE_FLOOR_LIMIT}。`,
+          ['在「渲染与性能」把「显示楼层数」设为 0，显示所有已加载的楼层。消息较多时可能变慢。'], evidence);
+      }
+      return finding('HISTORY_FLOOR_OUTSIDE_RANGE', 'confirmed', '旧消息超出当前显示范围',
+        `当前「显示楼层数」为 ${activeFloorLimit}，这条消息需要至少显示最近 ${requiredFloorLimit} 层。`,
+        [`把「显示楼层数」调到 ${requiredFloorLimit} 或以上，再回到该楼层查看。`], evidence);
+    }
+  }
+  if (symptom === 'single_floor_limit' || symptom === 'history_card') {
+    const { maxCards } = options;
+    const unlimited = maxCards === Number.MAX_SAFE_INTEGER;
+    if (!candidate) {
+      return finding('CARD_LIMIT_FLOOR_NOT_SELECTED', 'info', '先选择要检查的楼层',
+        unlimited ? '当前「单层最大渲染数量」为 0，不限张数。' : `当前每层最多支持 ${maxCards} 张角色卡，超出时整层会跳过角色卡显示。`,
+        ['在聊天里找到那条消息，再回到自检选中该楼层。']);
+    }
+
+    const { cards } = projectCharInfoMessage({
+      messageId: candidate.messageId,
+      swipeId: candidate.swipeId,
+      text: candidate.rawText,
+      maxCards: Number.MAX_SAFE_INTEGER,
+    });
+    const evidence = [`消息 #${candidate.messageId} · 识别到 ${cards.length} 张角色卡`];
+    if (cards.length > maxCards) {
+      const steps = cards.length <= MAX_MAX_CARDS_PER_MESSAGE
+        ? [`把「单层最大渲染数量」调到 ${cards.length} 或以上。`]
+        : [`常规上限最高为 ${MAX_MAX_CARDS_PER_MESSAGE} 张。需要显示这一层的全部角色卡时，把「单层最大渲染数量」设为 0。`];
+      if (!options.active) steps.push('如果是较早的消息，再用「想看较早消息里的角色卡」检查显示范围。');
+      return finding('CARD_LIMIT_EXCEEDED', 'confirmed', '这条消息的角色卡超过单楼层上限',
+        `这条消息有 ${cards.length} 张角色卡，当前每层最多支持 ${maxCards} 张，因此会跳过整层的角色卡。`,
+        steps, evidence);
+    }
+    if (symptom === 'history_card' && options.mounted) {
+      return finding('HISTORY_FLOOR_VISIBLE', 'info', '这条旧消息已在显示范围内',
+        '查看器已在这条消息里显示角色卡。', ['回到聊天中的对应楼层查看。'], evidence);
+    }
+    return finding('CARD_LIMIT_NOT_EXCEEDED', 'info', '这条消息的卡片数量可以显示',
+      unlimited ? '当前「单层最大渲染数量」为 0，不限张数。' : `识别到 ${cards.length} 张角色卡，当前每层最多支持 ${maxCards} 张。`,
+      ['如果仍看不到，选择「角色卡没出现，或者位置不对」继续检查。'], evidence);
+  }
   if (symptom === 'version_cache') {
     return finding('VERSION_MANUAL', 'info', '需要检查当前实际运行的脚本',
       '目前不能可靠地从聊天页面判断是否命中 TT 的缓存或存在重复脚本。',

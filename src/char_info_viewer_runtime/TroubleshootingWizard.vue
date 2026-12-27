@@ -33,15 +33,18 @@
       <div v-else-if="phase === 'questions'" class="ci-help-panel">
         <p class="ci-help-caption">第二步 · 告诉我们一点情况</p>
         <label v-if="needsCard" class="ci-help-field">
-          <strong>是哪一张角色卡？</strong>
+          <strong>{{ symptom === 'single_floor_limit' ? '哪一条消息里的角色卡没显示？' : '是哪一张角色卡？' }}</strong>
           <select v-model="selectedCardKey">
-            <option value="none">找不到对应的角色卡</option>
+            <option value="none">{{ symptom === 'single_floor_limit' ? '找不到对应的消息' : '找不到对应的角色卡' }}</option>
             <option v-for="item in candidates" :key="item.key" :value="item.key">
-              消息 #{{ item.messageId }} · {{ item.name }}
+              消息 #{{ item.messageId }}{{ symptom === 'single_floor_limit' ? '' : ' · ' + item.name }}
             </option>
           </select>
         </label>
-        <p v-if="needsCard && candidates.length === 0" class="ci-help-hint">
+        <p v-if="symptom === 'history_card'" class="ci-help-hint">
+          列表只包含已加载的消息。找不到旧卡时，先回到聊天加载更早的消息。
+        </p>
+        <p v-else-if="needsCard && candidates.length === 0" class="ci-help-hint">
           当前已加载的聊天里没找到完整角色卡。角色卡没出现的话，可以返回上一步选择「角色卡没出现」。
         </p>
 
@@ -194,13 +197,18 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function loadCandidates(): void {
-  const previouslySelected = selectedCardKey.value;
-  const ids = Array.from(window.parent.document.querySelectorAll<HTMLElement>('#chat > .mes[mesid]'))
+function loadedMessageIds(): number[] {
+  return Array.from(window.parent.document.querySelectorAll<HTMLElement>('#chat > .mes[mesid]'))
     .map(element => Number(element.getAttribute('mesid')))
     .filter(id => Number.isInteger(id) && id >= 0);
+}
+
+function loadCandidates(ids = loadedMessageIds()): void {
+  const previouslySelected = selectedCardKey.value;
+  const history = symptom.value === 'history_card';
+  const singleFloor = symptom.value === 'single_floor_limit';
   const results: WizardCandidate[] = [];
-  for (const messageId of ids.slice(-35).reverse()) {
+  for (const messageId of (history ? [...ids] : ids.slice(-35)).reverse()) {
     try {
       const message = getChatMessages(messageId)[0];
       if (!message || message.role !== 'assistant' || message.is_hidden || typeof message.message !== 'string') continue;
@@ -212,13 +220,13 @@ function loadCandidates(): void {
       const projection = projectCharInfoMessage({
         messageId, swipeId, text: message.message, maxCards: Number.MAX_SAFE_INTEGER,
       });
-      for (const card of projection.cards) {
-        const parsed = parseCharacterYaml(card.content);
-        const name = parsed.success && typeof parsed.data.姓名 === 'string'
+      for (const card of singleFloor ? projection.cards.slice(0, 1) : projection.cards) {
+        const parsed = singleFloor ? null : parseCharacterYaml(card.content);
+        const name = singleFloor ? '' : parsed?.success && typeof parsed.data.姓名 === 'string'
           ? parsed.data.姓名.trim()
           : card.content.match(/(?:^|\n)\s*(?:姓名|名字)\s*[:：]\s*(.+)/u)?.[1]?.trim() ?? '无法解析姓名';
         results.push({
-          key: card.id,
+          key: singleFloor ? String(messageId) : card.id,
           messageId,
           swipeId,
           ordinal: card.ordinal,
@@ -227,9 +235,9 @@ function loadCandidates(): void {
           rawText: message.message,
         });
       }
-      if (!projection.cards.length) {
+      if (!projection.cards.length && !history) {
         results.push({
-          key: String(messageId) + ':' + swipeId + ':-1',
+          key: singleFloor ? String(messageId) : `${messageId}:${swipeId}:-1`,
           messageId, swipeId, ordinal: -1,
           name: hasCharInfo ? '有标签但找不到完整角色卡' : '最近的消息（没有角色卡标签）',
           yamlText: '', rawText: message.message,
@@ -240,8 +248,8 @@ function loadCandidates(): void {
     }
   }
   candidates.value = results;
-  selectedCardKey.value = previouslySelected === 'none' || results.some(item => item.key === previouslySelected)
-    ? previouslySelected : results[0]?.key ?? '';
+  selectedCardKey.value = results.some(item => item.key === previouslySelected)
+    ? previouslySelected : history || singleFloor || previouslySelected === 'none' ? 'none' : results[0]?.key ?? 'none';
 }
 
 function openProfileEditor(): void {
@@ -250,7 +258,7 @@ function openProfileEditor(): void {
 
 function toggleWizard(): void {
   open.value = !open.value;
-  if (open.value) loadCandidates();
+  if (open.value && phase.value === 'questions') loadCandidates();
 }
 
 function advance(): void {
@@ -279,25 +287,27 @@ async function checkIssue(): Promise<void> {
   resolved.value = false;
   finding.value = null;
   try {
-    loadCandidates();
+    const loaded = loadedMessageIds();
+    loadCandidates(loaded);
     const candidate = selectedCandidate.value;
-  const loaded = Array.from(window.parent.document.querySelectorAll<HTMLElement>('#chat > .mes[mesid]'))
-    .map(element => Number(element.getAttribute('mesid')))
-    .filter(Number.isInteger).sort((a, b) => a - b);
-  const activeIds = new Set(selectRecentMessageIds(loaded, props.state.settings.activeFloorLimit));
-  const raw = getVariables({ type: 'chat' });
-  const options: WizardOptions = {
-    symptom: symptom.value,
-    candidate,
-    origin: origin.value,
-    expectation: expectation.value,
-    editorIssue: editorIssue.value,
-    maxCards: props.state.settings.unlimitedCardsPerMessage ? Number.MAX_SAFE_INTEGER : props.state.settings.maxCardsPerMessage,
-    active: candidate ? activeIds.has(candidate.messageId) : false,
-    mounted: candidate ? props.state.messages.some(message => message.messageId === candidate.messageId) : false,
-    chatVariables: asRecord(raw) ?? {},
-    mountDiagnostics: props.state.mountDiagnostics,
-  };
+    const floorIndex = candidate ? loaded.indexOf(candidate.messageId) : -1;
+    const requiredFloorLimit = floorIndex < 0 ? null : loaded.length - floorIndex;
+    const { activeFloorLimit, maxCardsPerMessage, unlimitedCardsPerMessage } = props.state.settings;
+    const options: WizardOptions = {
+      symptom: symptom.value,
+      candidate,
+      origin: origin.value,
+      expectation: expectation.value,
+      editorIssue: editorIssue.value,
+      maxCards: unlimitedCardsPerMessage ? Number.MAX_SAFE_INTEGER : maxCardsPerMessage,
+      activeFloorLimit,
+      requiredFloorLimit,
+      active: !!candidate && selectRecentMessageIds(loaded, activeFloorLimit).includes(candidate.messageId),
+      mounted: candidate ? props.state.messages.some(message => message.messageId === candidate.messageId &&
+        (symptom.value !== 'history_card' || message.cards.some(card => card.key === candidate.key))) : false,
+      chatVariables: asRecord(getVariables({ type: 'chat' })) ?? {},
+      mountDiagnostics: props.state.mountDiagnostics,
+    };
     lastOptions.value = options;
     finding.value = await runWizardAnalysis(options);
   } catch (error) {
