@@ -700,6 +700,43 @@
               <div class="char-info-settings-rows">
                 <label>
                   <span>
+                    <strong>对白美化</strong>
+                    <small>仅处理带有 say 标签的对白。无图时保留原文或显示引号。</small>
+                  </span>
+                  <select v-model="dialogueModeDraft" aria-label="对白美化" @change="applySettings">
+                    <option value="off">关闭</option>
+                    <option value="images">仅有图片的角色</option>
+                    <option value="all">全部角色</option>
+                  </select>
+                </label>
+                <label v-if="dialogueModeDraft !== 'off'">
+                  <span>
+                    <strong>潜台词</strong>
+                    <small>点击带点线的词，查看或收起上方的小字。</small>
+                  </span>
+                  <select v-model="subtextModeDraft" aria-label="潜台词" @change="applySettings">
+                    <option value="always">始终显示</option>
+                    <option value="click">点击显示</option>
+                    <option value="hidden">隐藏</option>
+                  </select>
+                </label>
+                <label class="char-info-settings-switch">
+                  <span>
+                    <strong>折叠心声</strong>
+                    <small>点击姓名旁或正文中的心声入口展开。关闭时保留酒馆原文。</small>
+                  </span>
+                  <input v-model="thoughtEnabledDraft" type="checkbox" @change="applySettings" />
+                </label>
+                <label v-if="thoughtEnabledDraft">
+                  <span><strong>默认心声主题</strong></span>
+                  <select v-model="thoughtThemeDraft" aria-label="默认心声主题" @change="applySettings">
+                    <option value="paper">旧信笺</option>
+                    <option value="mist">紫藤雾</option>
+                    <option value="sea">月下海</option>
+                  </select>
+                </label>
+                <label>
+                  <span>
                     <strong>文字大小</strong>
                     <small>只调整角色卡文字，不放大立绘或卡片尺寸。</small>
                   </span>
@@ -1111,6 +1148,10 @@ const viewerWindowRef = ref<HTMLElement | null>(null);
 const viewerWindowPosition = ref<{ left: number; top: number } | null>(null);
 const floorLimitDraft = ref(props.state.settings.activeFloorLimit);
 const maxCardsPerMessageDraft = ref(props.state.settings.maxCardsPerMessage);
+const dialogueModeDraft = ref(props.state.settings.dialogueMode);
+const subtextModeDraft = ref(props.state.settings.subtextMode);
+const thoughtEnabledDraft = ref(props.state.settings.thoughtEnabled);
+const thoughtThemeDraft = ref(props.state.settings.thoughtTheme);
 const effectsEnabledDraft = ref(props.state.settings.effectsEnabled);
 const imgbedSiteDraft = ref(props.state.settings.imgbedSite);
 const forceMobileLayoutDraft = ref(props.state.settings.forceMobileLayout);
@@ -1518,6 +1559,10 @@ function keepFloatingUiInViewport(): void {
 function replaceSettingsDraft(settings: CharInfoUiSettings): void {
   floorLimitDraft.value = settings.activeFloorLimit;
   maxCardsPerMessageDraft.value = settings.maxCardsPerMessage;
+  dialogueModeDraft.value = settings.dialogueMode;
+  subtextModeDraft.value = settings.subtextMode;
+  thoughtEnabledDraft.value = settings.thoughtEnabled;
+  thoughtThemeDraft.value = settings.thoughtTheme;
   effectsEnabledDraft.value = settings.effectsEnabled;
   imgbedSiteDraft.value = settings.imgbedSite;
   forceMobileLayoutDraft.value = settings.forceMobileLayout;
@@ -1553,6 +1598,10 @@ function applySettings(): void {
     activeFloorLimit: Number(floorLimitDraft.value),
     maxCardsPerMessage: Number(maxCardsPerMessageDraft.value),
     unlimitedCardsPerMessage: Number(maxCardsPerMessageDraft.value) === 0,
+    dialogueMode: dialogueModeDraft.value,
+    subtextMode: subtextModeDraft.value,
+    thoughtEnabled: thoughtEnabledDraft.value,
+    thoughtTheme: thoughtThemeDraft.value,
     effectsEnabled: effectsEnabledDraft.value,
     imgbedSite: imgbedSiteDraft.value,
     forceMobileLayout: forceMobileLayoutDraft.value,

@@ -128,11 +128,11 @@ test('聊天 DOM 观察器使用 SillyTavern 宿主页的构造器，避免 ifra
   assert.doesNotMatch(viewerRuntimeSource, /new MutationObserver\(/);
 });
 
-test('聊天 DOM 观察器在无已挂载卡片时先于 mutations 遍历返回', () => {
+test('聊天 DOM 观察器在无已挂载卡片或对白时先于 mutations 遍历返回', () => {
   const observerCallback = viewerRuntimeSource.match(
     /mutationObserver = new window\.parent\.MutationObserver\(mutations => \{([\s\S]*?)\n {4}\}\);/u,
   )?.[1] ?? '';
-  const earlyReturnIndex = observerCallback.indexOf('if (mountedMessages.size === 0) return;');
+  const earlyReturnIndex = observerCallback.indexOf('if (mountedMessages.size === 0 && !speech.size) return;');
   const mutationTraversalIndex = observerCallback.indexOf('mutations.forEach');
 
   assert.ok(earlyReturnIndex >= 0);

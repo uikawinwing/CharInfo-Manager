@@ -38,6 +38,10 @@ export const MIN_FONT_SIZE_ADJUSTMENT = -1;
 export const MAX_FONT_SIZE_ADJUSTMENT = 4;
 
 export type CharInfoUiSettings = {
+  dialogueMode: 'off' | 'images' | 'all';
+  subtextMode: 'click' | 'always' | 'hidden';
+  thoughtEnabled: boolean;
+  thoughtTheme: 'paper' | 'mist' | 'sea';
   activeFloorLimit: number;
   maxCardsPerMessage: number;
   unlimitedCardsPerMessage: boolean;
@@ -69,6 +73,10 @@ export type CharInfoFloatingButtonPosition = {
 };
 
 const DEFAULT_SETTINGS: CharInfoUiSettings = {
+  dialogueMode: 'off',
+  subtextMode: 'click',
+  thoughtEnabled: false,
+  thoughtTheme: 'paper',
   activeFloorLimit: DEFAULT_ACTIVE_FLOOR_LIMIT,
   maxCardsPerMessage: DEFAULT_MAX_CARDS_PER_MESSAGE,
   unlimitedCardsPerMessage: true,
@@ -101,6 +109,10 @@ const CollapseRuleSchema = z.union([
 
 const SettingsSchema = z
   .object({
+    dialogueMode: z.enum(['off', 'images', 'all']).catch(DEFAULT_SETTINGS.dialogueMode),
+    subtextMode: z.enum(['click', 'always', 'hidden']).catch(DEFAULT_SETTINGS.subtextMode),
+    thoughtEnabled: z.boolean().catch(DEFAULT_SETTINGS.thoughtEnabled),
+    thoughtTheme: z.enum(['paper', 'mist', 'sea']).catch(DEFAULT_SETTINGS.thoughtTheme),
     activeFloorLimit: z.coerce
       .number()
       .int()

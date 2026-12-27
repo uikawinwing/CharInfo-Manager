@@ -104,12 +104,12 @@ test('runtime replaces an older loaded instance without refreshing native messag
   assert.match(bootstrapSource, /delete host\.CHAR_INFO_VIEWER_RUNTIME/);
 });
 
-test('runtime mutation observer skips all mutation traversal until a card is mounted', () => {
+test('runtime mutation observer skips all mutation traversal until a card or speech block is mounted', () => {
   const observerCallback = runtimeSource.match(
     /mutationObserver = new window\.parent\.MutationObserver\(mutations => \{([\s\S]*?)\n {4}\}\);/u,
   )?.[1];
 
-  assert.match(observerCallback ?? '', /^\s*if \(mountedMessages\.size === 0\) return;/u);
+  assert.match(observerCallback ?? '', /^\s*if \(mountedMessages\.size === 0 && !speech\.size\) return;/u);
   assert.match(observerCallback ?? '', /target\.closest\('\[data-char-info-runtime-owned\]'\)/u);
   assert.match(
     observerCallback ?? '',
